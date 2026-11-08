@@ -1,51 +1,45 @@
-[versions]
-neoforge = "21.1.233"
-neoforge-range = "[21,)"
-moddev = "2.0.74"
-parchment = "2024.11.17"
-minecraft = "1.21.1"
-minecraft-range = "[1.21.1]"
+# TaCZ 26.3 port baseline.
+# Verified 2026-11-08: NeoForge 26.3.0.101 (release), MDG 2.0.148 (latest),
+# Gradle >= 9.1.0, Java 25. Parchment is intentionally absent (26.1+ ships
+# official parameter names; no obfuscation).
 
-simplebedrockmodel = "2.6.2-neoforge-mc1.21.1"
-mae = "1.1.4"
+[versions]
+neoforge = "26.3.0.101"
+neoforge-range = "[26.3,)"
+minecraft = "26.3"
+minecraft-range = "[26.3,)"
+moddev = "2.0.148"
+
+# --- Pure Java libs: no MC version coupling, safe to carry over -------------
 commons-math = "3.6.1"
 luaj = "3.0.8-figura"
 bcel = "6.6.1"
+mae = "1.1.4"
+commonmark = "0.21.0"
+junit = "5.10.2"
+junit-platform = "1.10.2"
 
-cloth-config = "15.0.140"
-player-animation-lib = "2.0.1+1.21.1"
-sodium = "0.8.13+mc1.21.1"
-iris-modrinth = "1.8.14-beta.1+1.21.1-neoforge"
-acceleratedrendering-curseforge = "8448200"
-carry-on-modrinth = "2.2.2"
-shoulder-surfing-reloaded-modrinth = "1.21.1-4.7.0+neoforge"
-framework-curseforge = "6531439"
-controllable-curseforge = "6277379"
-jei = "19.21.0.247"
-emi = "1.1.24+1.21.1"
+# --- Blocked / pending on 26.3: keep coordinates for later recovery --------
+# simplebedrockmodel 2.6.2-neoforge-mc1.21.1 : NO 26.x build. 16 files depend on it.
+# player-animation-lib 2.0.1+1.21.1        : no official 26.3 NeoForge build found. 8 files.
+# cloth-config 26.3.159+neoforge           : available, restore in M6.
+# jei 31.15.0.81 for NeoForge 26.3        : available (needs MezzConfig). 12 files.
+# emi                                     : verify per-version. 4 files.
+# iris / sodium 26.3                      : available; Oculus/Embeddium compat is dead. 3 files.
+# shoulder-surfing-reloaded 26.3-5.x      : available.
+# controllable / framework 26.3           : available.
+# carry-on 2.12.1                         : available (>=26.3.0.37-beta fix).
+# accelerated-rendering / sable / create  : no 26.x build; drop the compat layer.
 
 [libraries]
-com-github-mcmodderanchor-simplebedrockmodel = { module = "com.github.mcmodderanchor:simplebedrockmodel", version.ref = "simplebedrockmodel" }
-com-maydaymemory-mae = { module = "com.maydaymemory:mae", version.ref = "mae" }
 org-apache-commons-math3 = { module = "org.apache.commons:commons-math3", version.ref = "commons-math" }
 com-github-figuraMC-luaj-core = { module = "com.github.FiguraMC.luaj:luaj-core", version.ref = "luaj" }
 com-github-figuraMC-luaj-jse = { module = "com.github.FiguraMC.luaj:luaj-jse", version.ref = "luaj" }
 org-apache-bcel = { module = "org.apache.bcel:bcel", version.ref = "bcel" }
-
-me-shedaniel-cloth-config-neoforge = { module = "me.shedaniel.cloth:cloth-config-neoforge", version.ref = "cloth-config" }
-dev-kosmx-player-animation-lib-forge = { module = "dev.kosmx.player-anim:player-animation-lib-forge", version.ref = "player-animation-lib" }
-net-caffeinemc-sodium-neoforge = { module = "net.caffeinemc:sodium-neoforge", version.ref = "sodium" }
-net-caffeinemc-sodium-neoforge-mod = { module = "net.caffeinemc:sodium-neoforge-mod", version.ref = "sodium" }
-maven-modrinth-iris = { module = "maven.modrinth:iris", version.ref = "iris-modrinth" }
-curse-maven-acceleratedrendering = { module = "curse.maven:accelerated-rendering-1314021", version.ref = "acceleratedrendering-curseforge" }
-maven-modrinth-carry-on = { module = "maven.modrinth:carry-on", version.ref = "carry-on-modrinth" }
-maven-modrinth-shoulder-surfing-reloaded = { module = "maven.modrinth:shoulder-surfing-reloaded", version.ref = "shoulder-surfing-reloaded-modrinth" }
-curse-maven-framework = { module = "curse.maven:framework-549225", version.ref = "framework-curseforge" }
-curse-maven-controllable = { module = "curse.maven:controllable-317269", version.ref = "controllable-curseforge" }
-mezz-jei-common-api = { module = "mezz.jei:jei-1.21.1-common-api", version.ref = "jei" }
-mezz-jei-neoforge-api = { module = "mezz.jei:jei-1.21.1-neoforge-api", version.ref = "jei" }
-mezz-jei-neoforge = { module = "mezz.jei:jei-1.21.1-neoforge", version.ref = "jei" }
-emi-neoforge = { module = "dev.emi:emi-neoforge", version.ref = "emi" }
+com-maydaymemory-mae = { module = "com.maydaymemory:mae", version.ref = "mae" }
+org-commonmark-commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit-platform" }
 
 [plugins]
 moddev = { id = "net.neoforged.moddev", version.ref = "moddev" }

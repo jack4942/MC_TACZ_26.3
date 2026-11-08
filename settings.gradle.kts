@@ -1,10 +1,15 @@
-import java.net.URI
-
 pluginManagement {
     repositories {
         mavenCentral()
         gradlePluginPortal()
-        maven("https://maven.neoforged.net/releases")
+        maven("https://neoforged.forgecdn.net/releases")
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
+        maven("https://neoforged.forgecdn.net/releases")
     }
 }
 

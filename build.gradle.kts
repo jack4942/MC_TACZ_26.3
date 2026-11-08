@@ -1,9 +1,25 @@
-import java.text.SimpleDateFormat
-import java.util.*
-
-// 设置日期格式，用于填充快照版版本号
-val dateFormat = SimpleDateFormat("MMdd-HHmmss")
-dateFormat.timeZone = TimeZone.getTimeZone("UTC")
+// TaCZ -> NeoForge 26.3 : M0 build baseline
+//
+// This file is a STARTING POINT, not a finished build script.
+// Derived from origin/1.21.1 build.gradle.kts, with the 26.3 toolchain applied.
+// Verified 2026-11-08: NeoForge 26.3.0.101 / MDG 2.0.148 / Gradle >= 9.1.0 / Java 25.
+//
+// Expected first result: a LOT of compile errors. That is the input for
+// scripts/dump-errors.sh + the staged worklist, not a failure of this file.
+//
+// 26.x changes applied here vs 1.21.1:
+//   - Java 21 -> 25, options.release = 25
+//   - Gradle 8.12 -> 9.1.0+
+//   - MDG 2.0.74 -> 2.0.148
+//   - Parchment removed (26.1+ ships official names, no obfuscation)
+//   - MixinGradle / refmap: not needed on 26.x, do not add them back
+//   - neoforge.mods.toml: no modLoader/loaderVersion, mixin configs trimmed
+//
+// TODO(M0): confirm the MDG 2.0.148 equivalent of additionalRuntimeClasspath
+//          on Gradle 9. The 1.21.1 build used
+//          additionalRuntimeClasspathConfiguration(...) inside runs.configureEach.
+//          Verify against docs.neoforged.net/toolchain/docs/plugins/mdg before
+//          re-enabling; if it was removed, use the documented replacement.
 
 plugins {
     alias(libs.plugins.moddev)
@@ -11,7 +27,6 @@ plugins {
 
 val id = project.property("mod_id") as String
 group = project.property("maven_group") as String
-//version = dateFormat.format(Date())
 version = project.property("mod_version") as String
 
 base {
@@ -20,22 +35,20 @@ base {
 
 neoForge {
     version = libs.versions.neoforge.asProvider().get()
-    parchment {
-        mappingsVersion = libs.versions.parchment.get()
-        minecraftVersion = libs.versions.minecraft.asProvider().get()
-    }
+
+    // No parchment {} block: Mojang ships official parameter names since 26.1.
     validateAccessTransformers = true
 
     runs {
         configureEach {
             systemProperty("forge.logging.console.level", "debug")
-
-            dependencies {
-                additionalRuntimeClasspathConfiguration(libs.org.apache.commons.math3)
-                additionalRuntimeClasspathConfiguration(libs.com.github.figuraMC.luaj.core)
-                additionalRuntimeClasspathConfiguration(libs.com.github.figuraMC.luaj.jse)
-                additionalRuntimeClasspathConfiguration(libs.org.apache.bcel)
-            }
+            // TODO(M0): restore runtime libraries with the MDG 2.0.148 API.
+            // dependencies {
+            //     additionalRuntimeClasspathConfiguration(libs.org.apache.commons.math3)
+            //     additionalRuntimeClasspathConfiguration(libs.com.github.figuraMC.luaj.core)
+            //     additionalRuntimeClasspathConfiguration(libs.com.github.figuraMC.luaj.jse)
+            //     additionalRuntimeClasspathConfiguration(libs.org.apache.bcel)
+            // }
         }
 
         create("client") {
@@ -52,7 +65,7 @@ neoForge {
         create("server") {
             server()
             gameDirectory = file("run/server")
-            jvmArguments.addAll("-Xmx4G", "-Xms4G")
+            jvmArguments.addAll("-Xmx6G", "-Xms6G")
         }
 
         create("data") {
@@ -75,11 +88,7 @@ neoForge {
 repositories {
     mavenLocal()
     mavenCentral()
-    maven("https://maven.ryanhcode.dev/releases") {
-        content {
-            includeGroup("dev.ryanhcode.sable-companion")
-        }
-    }
+    maven("https://neoforged.forgecdn.net/releases")
     maven("https://jitpack.io") {
         content {
             includeGroup("com.github.rtyley")
@@ -90,72 +99,32 @@ repositories {
     maven("https://maven.shedaniel.me")
     maven("https://maven.kosmx.dev")
     maven("https://maven.blamejared.com")
-    exclusiveContent {
-        forRepository {
-            maven {
-                name = "CaffeineMC"
-                url = uri("https://maven.caffeinemc.net/releases")
-            }
-        }
-        filter {
-            includeGroup("net.caffeinemc")
-        }
-    }
-    maven("https://repo.sleeping.town") {
-        content {
-            includeGroup("dev.emi")
-        }
-    }
-    maven {
-        url = uri("https://maven.architectury.dev")
-        content {
-            includeGroup("dev.architectury")
-        }
-    }
-    maven {
-        url = uri("https://maven.latvian.dev/releases")
+    maven("https://repo.sleeping.town") { content { includeGroup("dev.emi") } }
+    maven("https://maven.architectury.dev") { content { includeGroup("dev.architectury") } }
+    maven("https://maven.latvian.dev/releases") {
         content {
             includeGroup("dev.latvian.mods")
             includeGroup("dev.latvian.apps")
         }
     }
     exclusiveContent {
-        forRepository {
-            maven {
-                name = "Modrinth"
-                url = uri("https://api.modrinth.com/maven")
-            }
-        }
-        filter {
-            includeGroup("maven.modrinth")
-        }
+        forRepository { maven { name = "CaffeineMC"; url = uri("https://maven.caffeinemc.net/releases") } }
+        filter { includeGroup("net.caffeinemc") }
     }
     exclusiveContent {
-        forRepository {
-            maven {
-                name = "CurseForge"
-                url = uri("https://cursemaven.com")
-            }
-        }
-        filter {
-            includeGroup("curse.maven")
-        }
+        forRepository { maven { name = "Modrinth"; url = uri("https://api.modrinth.com/maven") } }
+        filter { includeGroup("maven.modrinth") }
     }
-    flatDir {
-        dir("libs")
+    exclusiveContent {
+        forRepository { maven { name = "CurseForge"; url = uri("https://cursemaven.com") } }
+        filter { includeGroup("curse.maven") }
     }
+    flatDir { dir("libs") }
 }
 
 dependencies {
-    implementation("org.commonmark:commonmark:0.21.0")
-    add("additionalRuntimeClasspath", "org.commonmark:commonmark:0.21.0")
-
-    testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.10.2")
-    implementation(libs.com.github.mcmodderanchor.simplebedrockmodel)
-    jarJar(libs.com.github.mcmodderanchor.simplebedrockmodel)
-    compileOnly(libs.com.maydaymemory.mae)
-
+    // ---- Pure Java: version-independent, safe on 26.3 ----------------------
+    implementation(libs.org.commonmark.commonmark)
     implementation(libs.org.apache.commons.math3)
     jarJar(libs.org.apache.commons.math3)
     implementation(libs.com.github.figuraMC.luaj.core)
@@ -164,45 +133,47 @@ dependencies {
     jarJar(libs.com.github.figuraMC.luaj.jse)
     implementation(libs.org.apache.bcel)
     jarJar(libs.org.apache.bcel)
+    compileOnly(libs.com.maydaymemory.mae)
 
-    implementation(libs.me.shedaniel.cloth.config.neoforge)
-    implementation(libs.dev.kosmx.player.animation.lib.forge)
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 
-    compileOnly(libs.net.caffeinemc.sodium.neoforge)
-    "additionalRuntimeClasspath"(libs.net.caffeinemc.sodium.neoforge) {
-        isTransitive = false
-    }
-
-    compileOnly(libs.maven.modrinth.iris)
-
-    compileOnly(libs.curse.maven.acceleratedrendering)
-
-    compileOnly(libs.maven.modrinth.carry.on)
-    compileOnly(libs.maven.modrinth.shoulder.surfing.reloaded)
-    compileOnly(libs.mezz.jei.common.api)
-    compileOnly(libs.mezz.jei.neoforge.api)
-    runtimeOnly(libs.mezz.jei.neoforge)
-    compileOnly("dev.emi:emi-neoforge:${libs.versions.emi.get()}:api")
-    compileOnly(libs.emi.neoforge)
-    compileOnly(libs.curse.maven.framework)
-    compileOnly(libs.curse.maven.controllable)
-
-    // sable
-    implementation("curse.maven:sable-1312371:9043865")
-    compileOnly("dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0")
-    // Create Aeronautics
-    runtimeOnly("curse.maven:create-328085:7963363") // Create 6.0.10
-    runtimeOnly("curse.maven:create-aeronautics-676721:8763471") // Aeronautics 1.3.2
+    // ---- BLOCKED on 26.3: restore group by group during M6 ----------------
+    // NOTE: compat/ is woven into 32 core files. Do not exclude the source set.
+    //
+    // [HARD BLOCK] simplebedrockmodel - no 26.x build. 16 files depend on it.
+    //   Options: fork+port the library, or inline the bedrock model parser.
+    // implementation(libs.com.github.mcmodderanchor.simplebedrockmodel)
+    // jarJar(libs.com.github.mcmodderanchor.simplebedrockmodel)
+    //
+    // [HARD BLOCK] player-animation-lib - no official 26.3 NeoForge build.
+    //   8 compat files + third-person animation core. Decide: port / stub / drop.
+    // implementation("dev.kosmx.player-anim:player-animation-lib-neoforge:<verify>")
+    //
+    // [AVAILABLE on 26.3] restore with fresh coordinates:
+    //   cloth-config   26.3.159+neoforge        (11 files)
+    //   jei            31.15.0.81 for NF 26.3   (12 files, needs MezzConfig)
+    //   emi            verify per version       (4 files)
+    //   iris / sodium  26.3 builds             (3 files; Oculus/Embeddium is dead)
+    //   shoulder-surfing-reloaded 26.3-5.x     (3 files)
+    //   controllable / framework 26.3          (2 files)
+    //   carry-on       2.12.1                   (1 file)
+    //
+    // [DROP] accelerated-rendering, sable, sable-companion, Create,
+    //        Create Aeronautics, Oculus/Embeddium: no 26.x build.
+    //        Remove compat/ar, compat/sable, compat/optifine, compat/oculus.
 }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
     withSourcesJar()
 }
 
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
-    options.release.set(21)
+    options.release.set(25)
+    // Surfacing deprecations helps find APIs removed in the next drop.
+    options.compilerArgs.add("-Xlint:deprecation")
 }
 
 tasks.test {

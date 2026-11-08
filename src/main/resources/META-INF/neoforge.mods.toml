@@ -1,7 +1,7 @@
-modLoader = "javafml"
-loaderVersion = "[1,)"
-logoFile = "logo.png"
-authors = "Serene Wave Studio | Timeless Squad; NeoForge port contributors: MUKSC/TACZ-1.21.1"
+# TaCZ 26.3 port baseline.
+# 26.x: FML no longer needs modLoader / loaderVersion here (official guidance).
+# Values below are expanded by tasks.processResources from gradle.properties.
+
 license = "GPL3 / CC BY-NC-ND 4.0"
 
 [[mods]]
@@ -11,14 +11,16 @@ displayName = "${name}"
 description = '''
 '''
 
+# Only the core mixin config is enabled at M0.
+# TODO(M6): re-add these once the corresponding ecosystems have 26.3 builds AND
+#          every injection target has been re-verified against 26.2/26.3 sources.
+# [[mixins]]
+# config = "tacz.compat.acceleratedrendering.mixins.json"
+# [[mixins]]
+# config = "tacz.compat.iris.mixins.json"
+
 [[mixins]]
 config = "tacz.mixins.json"
-
-[[mixins]]
-config = "tacz.compat.acceleratedrendering.mixins.json"
-
-[[mixins]]
-config = "tacz.compat.iris.mixins.json"
 
 [[dependencies."${id}"]]
 modId = "neoforge"
@@ -33,3 +35,6 @@ type = "REQUIRED"
 versionRange = "${minecraft_version}"
 ordering = "NONE"
 side = "BOTH"
+
+# TODO(M0): verify the dependency-block schema against the 26.3 FML docs
+#          (loaderVersion / type / side keys have changed across drops).
