@@ -19,12 +19,20 @@ commonmark = "0.21.0"
 junit = "5.10.2"
 junit-platform = "1.10.2"
 
-# --- Blocked / pending on 26.3: keep coordinates for later recovery --------
+# --- Restored on 26.3 (coordinates verified 2026-11-08 via maven metadata) --
+cloth-config = "26.3.159"
+jei = "31.17.0.109"
+#   me.shedaniel.cloth:cloth-config-neoforge  -> maven.shedaniel.me (pom+jar 200)
+#   mezz.jei:jei-26.3-{common-api,neoforge-api,neoforge} -> maven.blamejared.com
+#   NOTE: on 26.3 the JEI API is a SEPARATE ARTIFACT (...-api), not an
+#   "-api" classifier like on 1.21.1. Do not append a classifier here.
+
+# --- Blocked on 26.3: keep coordinates for later recovery ------------------
 # simplebedrockmodel 2.6.2-neoforge-mc1.21.1 : NO 26.x build. 16 files depend on it.
 # player-animation-lib 2.0.1+1.21.1        : no official 26.3 NeoForge build found. 8 files.
-# cloth-config 26.3.159+neoforge           : available, restore in M6.
-# jei 31.15.0.81 for NeoForge 26.3        : available (needs MezzConfig). 12 files.
-# emi                                     : verify per-version. 4 files.
+# emi                                     : NO 26.x build AT ALL (verified via
+#   Modrinth API: neoforge artifacts stop at 1.1.24+1.21.1, fabric 26.3 = 0).
+#   4 files in compat/emi, zero references from core -> excluded from compile.
 # iris / sodium 26.3                      : available; Oculus/Embeddium compat is dead. 3 files.
 # shoulder-surfing-reloaded 26.3-5.x      : available.
 # controllable / framework 26.3           : available.
@@ -40,6 +48,12 @@ com-maydaymemory-mae = { module = "com.maydaymemory:mae", version.ref = "mae" }
 org-commonmark-commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit-platform" }
+
+# 26.3 ecosystem, verified 2026-11-08.
+cloth-config-neoforge = { module = "me.shedaniel.cloth:cloth-config-neoforge", version.ref = "cloth-config" }
+jei-common-api = { module = "mezz.jei:jei-26.3-common-api", version.ref = "jei" }
+jei-neoforge-api = { module = "mezz.jei:jei-26.3-neoforge-api", version.ref = "jei" }
+jei-neoforge = { module = "mezz.jei:jei-26.3-neoforge", version.ref = "jei" }
 
 [plugins]
 moddev = { id = "net.neoforged.moddev", version.ref = "moddev" }

@@ -138,22 +138,24 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
 
+    // ---- Restored on 26.3 (coordinates verified via maven metadata, 2026-11-08)
+    implementation(libs.cloth.config.neoforge)
+    compileOnly(libs.jei.common.api)
+    compileOnly(libs.jei.neoforge.api)
+    runtimeOnly(libs.jei.neoforge)
+
     // ---- BLOCKED on 26.3: restore group by group during M6 ----------------
-    // NOTE: compat/ is woven into 32 core files. Do not exclude the source set.
+    // NOTE: compat/ is woven into 32 core files. Only compat/emi is safe to
+    // exclude (see sourceSets exclusion below); the others must be ported.
     //
     // [HARD BLOCK] simplebedrockmodel - no 26.x build. 16 files depend on it.
     //   Options: fork+port the library, or inline the bedrock model parser.
-    // implementation(libs.com.github.mcmodderanchor.simplebedrockmodel)
-    // jarJar(libs.com.github.mcmodderanchor.simplebedrockmodel)
-    //
     // [HARD BLOCK] player-animation-lib - no official 26.3 NeoForge build.
     //   8 compat files + third-person animation core. Decide: port / stub / drop.
-    // implementation("dev.kosmx.player-anim:player-animation-lib-neoforge:<verify>")
+    // [HARD BLOCK] emi - NO 26.x build at all (neoforge stops at 1.21.1).
+    //   4 files in compat/emi, excluded from compile below.
     //
-    // [AVAILABLE on 26.3] restore with fresh coordinates:
-    //   cloth-config   26.3.159+neoforge        (11 files)
-    //   jei            31.15.0.81 for NF 26.3   (12 files, needs MezzConfig)
-    //   emi            verify per version       (4 files)
+    // [AVAILABLE on 26.3] restore with fresh coordinates when needed:
     //   iris / sodium  26.3 builds             (3 files; Oculus/Embeddium is dead)
     //   shoulder-surfing-reloaded 26.3-5.x     (3 files)
     //   controllable / framework 26.3          (2 files)
@@ -168,6 +170,14 @@ java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
     withSourcesJar()
 }
+
+// EMI has no 26.x build (verified 2026-11-08 via Modrinth API: its NeoForge
+// artifacts stop at 1.1.24+1.21.1, and there are zero 26.3 Fabric artifacts).
+// The 4 classes under compat/emi are referenced ONLY from within that package
+// (no core file, no mixin config, no service entry points at them), so keeping
+// them out of the compile is safe and fully reversible. Restore this exclude
+// as soon as EMI ships a 26.3 build.
+sourceSets["main"].java.exclude("com/tacz/guns/compat/emi/**")
 
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
