@@ -20,8 +20,8 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.neoforged.neoforge.client.gui.GuiLayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.Identifier;
@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.text.DecimalFormat;
 
-public class GunHudOverlay implements LayeredDraw.Layer {
+public class GunHudOverlay implements GuiLayer {
     private static final Identifier SEMI = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/hud/fire_mode_semi.png");
     private static final Identifier AUTO = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/hud/fire_mode_auto.png");
     private static final Identifier BURST = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/hud/fire_mode_burst.png");
@@ -48,7 +48,7 @@ public class GunHudOverlay implements LayeredDraw.Layer {
     private static final int MAX_AMMO_COUNT = ClientAmmoCount.MAX_DISPLAY_COUNT;
 
     @Override
-    public void render(GuiGraphics graphics, DeltaTracker delta) {
+    public void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
         if (!RenderConfig.GUN_HUD_ENABLE.get()) {
@@ -127,12 +127,12 @@ public class GunHudOverlay implements LayeredDraw.Layer {
         // 数字
         poseStack.pushPose();
         poseStack.scale(1.5f, 1.5f, 1);
-        graphics.drawString(font, currentAmmoCountText, (width - 70) / 1.5f, (height - 43) / 1.5f, ammoCountColor, false);
+        graphics.text(font, currentAmmoCountText, (width - 70) / 1.5f, (height - 43) / 1.5f, ammoCountColor, false);
         poseStack.popPose();
 
         poseStack.pushPose();
         poseStack.scale(0.8f, 0.8f, 1);
-        graphics.drawString(font, inventoryAmmoCountText, (width - 68 + mc.font.width(currentAmmoCountText) * 1.5f) / 0.8f, (height - 43) / 0.8f, inventoryAmmoCountColor, false);
+        graphics.text(font, inventoryAmmoCountText, (width - 68 + mc.font.width(currentAmmoCountText) * 1.5f) / 0.8f, (height - 43) / 0.8f, inventoryAmmoCountColor, false);
         poseStack.popPose();
 
         // 模组版本信息
@@ -142,7 +142,7 @@ public class GunHudOverlay implements LayeredDraw.Layer {
         // 文本
         poseStack.pushPose();
         poseStack.scale(0.5f, 0.5f, 1);
-        graphics.drawString(font, debugInfo, (int) ((width - 70) / 0.5f), (int) ((height - 29f) / 0.5f), 0xffaaaaaa);
+        graphics.text(font, debugInfo, (int) ((width - 70) / 0.5f), (int) ((height - 29f) / 0.5f), 0xffaaaaaa);
         poseStack.popPose();
 
         // 图标渲染

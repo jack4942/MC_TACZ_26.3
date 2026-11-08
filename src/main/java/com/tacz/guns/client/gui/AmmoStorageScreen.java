@@ -6,7 +6,7 @@ import com.tacz.guns.inventory.AmmoStorageMenu;
 import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.ClientMessageAmmoStorageClick;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -28,7 +28,7 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+    protected void renderBg(GuiGraphicsExtractor graphics, float partialTick, int mouseX, int mouseY) {
         RenderSystem.setShaderColor(1, 1, 1, 1);
         int storageHeight = CONTAINER_ROWS * 18 + 17 + AmmoStorageMenu.STATUS_HEIGHT;
         graphics.blit(CONTAINER_LOCATION, leftPos, topPos, 0, 0, imageWidth, 17);
@@ -43,7 +43,7 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
             AmmoStorageEntry entry = entries.get(i);
             int x = leftPos + AmmoStorageMenu.INVENTORY_X + i % AmmoStorageMenu.STORAGE_COLUMNS * 18;
             int y = topPos + AmmoStorageMenu.STORAGE_Y + i / AmmoStorageMenu.STORAGE_COLUMNS * 18;
-            graphics.renderItem(entry.sample(), x, y);
+            graphics.item(entry.sample(), x, y);
             renderSizeLabel(graphics, x, y, formatCount(entry.count()));
         }
         int hovered = getVirtualCell(mouseX, mouseY);
@@ -55,16 +55,16 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics, mouseX, mouseY, partialTick);
-        super.render(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
     }
 
     @Override
-    protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (isHovering(8, 17, 160, 21, mouseX, mouseY)) {
-            graphics.renderComponentTooltip(font, List.of(
+            graphics.setComponentTooltipForNextFrame(font, List.of(
                     Component.translatable("gui.tacz.ammo_storage.capacity_detail", menu.getUsedStacks(), menu.getCapacityStacks()),
                     Component.translatable("gui.tacz.ammo_storage.free_capacity", Math.max(0, menu.getCapacityStacks() - menu.getUsedStacks()))
             ), mouseX, mouseY);
@@ -80,7 +80,7 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
             graphics.renderTooltip(font, tooltip, entry.sample().getTooltipImage(), entry.sample(), mouseX, mouseY);
             return;
         }
-        super.renderTooltip(graphics, mouseX, mouseY);
+        super.extractTooltip(graphics, mouseX, mouseY);
     }
 
     @Override
@@ -122,11 +122,11 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
         return -1;
     }
 
-    private void renderCapacity(GuiGraphics graphics) {
+    private void renderCapacity(GuiGraphicsExtractor graphics) {
         Component capacity = Component.translatable("gui.tacz.ammo_storage.capacity", menu.getUsedStacks(), menu.getCapacityStacks());
         Component types = Component.translatable("gui.tacz.ammo_storage.types", menu.getEntries().size(), AmmoStorageMenu.STORAGE_SLOT_COUNT);
-        graphics.drawString(font, capacity, leftPos + 8, topPos + 18, 0x404040, false);
-        graphics.drawString(font, types, leftPos + imageWidth - 8 - font.width(types), topPos + 18,
+        graphics.text(font, capacity, leftPos + 8, topPos + 18, 0x404040, false);
+        graphics.text(font, types, leftPos + imageWidth - 8 - font.width(types), topPos + 18,
                 menu.getEntries().size() == AmmoStorageMenu.STORAGE_SLOT_COUNT ? 0xAA3030 : 0x404040, false);
         int x = leftPos + 8;
         int y = topPos + 31;
@@ -157,12 +157,12 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
         return decimal == 0 || whole >= 10 ? whole + suffix : whole + "." + decimal + suffix;
     }
 
-    private void renderSizeLabel(GuiGraphics graphics, int x, int y, String text) {
+    private void renderSizeLabel(GuiGraphicsExtractor graphics, int x, int y, String text) {
         float scale = 0.666F;
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 200);
         graphics.pose().scale(scale, scale, 1);
-        graphics.drawString(font, text, (int) ((x + 17 - font.width(text) * scale) / scale),
+        graphics.text(font, text, (int) ((x + 17 - font.width(text) * scale) / scale),
                 (int) ((y + 12) / scale), 0xFFFFFFFF, true);
         graphics.pose().popPose();
     }

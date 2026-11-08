@@ -23,7 +23,7 @@ import com.tacz.guns.util.AttachmentDataUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
@@ -314,7 +314,7 @@ public class ClientGunTooltip implements ClientTooltipComponent {
     }
 
     @Override
-    public void renderImage(Font pFont, int pX, int pY, GuiGraphics guiGraphics) {
+    public void renderImage(Font pFont, int pX, int pY, GuiGraphicsExtractor guiGraphics) {
         IGun iGun = IGun.getIGunOrNull(this.gun);
         if (iGun == null) {
             return;
@@ -324,7 +324,7 @@ public class ClientGunTooltip implements ClientTooltipComponent {
             if (shouldShow(GunTooltipPart.DESCRIPTION) && this.desc != null) {
                 yOffset += this.desc.size() * 10 + 2;
             }
-            guiGraphics.renderItem(ammo, pX, yOffset + 4);
+            guiGraphics.item(ammo, pX, yOffset + 4);
         }
     }
 

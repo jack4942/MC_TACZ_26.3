@@ -8,18 +8,18 @@ import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.neoforged.neoforge.client.gui.GuiLayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
-public class KillAmountOverlay implements LayeredDraw.Layer {
+public class KillAmountOverlay implements GuiLayer {
     private static long killTimestamp = -1L;
     private static int killAmount = 0;
 
     @Override
-    public void render(GuiGraphics graphics, DeltaTracker delta) {
+    public void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
         if (!RenderConfig.KILL_AMOUNT_ENABLE.get()) {
@@ -65,7 +65,7 @@ public class KillAmountOverlay implements LayeredDraw.Layer {
         poseStack.pushPose();
         {
             poseStack.scale(0.5f, 0.5f, 1);
-            graphics.drawString(mc.font, text, (int) (width - fontWith / 2.0f), (height - 45) * 2 - 1, color);
+            graphics.text(mc.font, text, (int) (width - fontWith / 2.0f), (height - 45) * 2 - 1, color);
         }
         poseStack.popPose();
         RenderSystem.disableBlend();

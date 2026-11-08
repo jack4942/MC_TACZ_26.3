@@ -1,6 +1,6 @@
 package com.tacz.guns.client.gui.toast;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastComponent;
 import net.minecraft.network.chat.Component;
@@ -25,7 +25,7 @@ public class GunLevelUpToast implements Toast {
 
     @NotNull
     @Override
-    public Visibility render(@NotNull GuiGraphics gui, ToastComponent toastComponent, long timeSinceLastVisible) {
+    public Visibility render(@NotNull GuiGraphicsExtractor gui, ToastComponent toastComponent, long timeSinceLastVisible) {
         // todo 这个类没有实际使用，先不管了
 //        RenderSystem.setShader(GameRenderer::getPositionTexShader);
 //        RenderSystem.setShaderTexture(0, TEXTURE);

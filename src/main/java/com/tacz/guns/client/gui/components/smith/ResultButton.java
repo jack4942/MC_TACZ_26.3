@@ -3,7 +3,7 @@ package com.tacz.guns.client.gui.components.smith;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.tacz.guns.GunMod;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -23,7 +23,7 @@ public class ResultButton extends Button {
     }
 
     @Override
-    protected void renderWidget(@NotNull GuiGraphics gui, int pMouseX, int pMouseY, float pPartialTick) {
+    protected void extractContents(@NotNull GuiGraphicsExtractor gui, int pMouseX, int pMouseY, float pPartialTick) {
         RenderSystem.enableDepthTest();
 
         if (isSelected) {
@@ -40,7 +40,7 @@ public class ResultButton extends Button {
             }
         }
         Minecraft mc = Minecraft.getInstance();
-        gui.renderItem(stack, this.getX() + 1, this.getY());
+        gui.item(stack, this.getX() + 1, this.getY());
 
         Component hoverName = this.stack.getHoverName();
         renderScrollingString(gui, mc.font, hoverName, this.getX() + 20, this.getY() + 4, this.getX() + 92, this.getY() + 13, 0xFFFFFF);

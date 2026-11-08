@@ -13,8 +13,8 @@ import com.tacz.guns.resource.pojo.data.gun.GunHeatData;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.neoforged.neoforge.client.gui.GuiLayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FastColor;
@@ -22,13 +22,13 @@ import net.minecraft.world.item.ItemStack;
 
 import java.text.DecimalFormat;
 
-public class HeatBarOverlay implements LayeredDraw.Layer {
+public class HeatBarOverlay implements GuiLayer {
     private static final Identifier HEATBASE = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/hud/heat_base.png");
     private static final DecimalFormat HEAT_FORMAT_PERCENT = new DecimalFormat("0.0%");
     private static float heatScale = 0.25f;
 
     @Override
-    public void render(GuiGraphics graphics, DeltaTracker delta) {
+    public void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
         if (!RenderConfig.GUN_HUD_ENABLE.get()) {
@@ -71,7 +71,7 @@ public class HeatBarOverlay implements LayeredDraw.Layer {
         }
     }
 
-    public static void renderOverheat(float heatPercentage, GuiGraphics pGraphics, int w, int h,
+    public static void renderOverheat(float heatPercentage, GuiGraphicsExtractor pGraphics, int w, int h,
                                boolean locked, int tickCount) {
         int barColor = getHeatColor(heatPercentage, locked, tickCount);
         pGraphics.fill(w / 2 - 30, h / 2 + 30, w / 2 - 30 + (int) (heatPercentage * 60), h / 2 + 34, barColor);
@@ -89,7 +89,7 @@ public class HeatBarOverlay implements LayeredDraw.Layer {
         String percentString = locked ? "!OVERHEAT!" : HEAT_FORMAT_PERCENT.format(heatPercentage);
         int color = locked ? (tickCount % 20 < 10 ? 0xFFFF0000 : 0xFFFFFF00) : 0xFFFFFFFF;
 
-        pGraphics.drawString(font, percentString, w / 2 - (font.width(percentString) / 2), h / 2 + 38, color, true);
+        pGraphics.text(font, percentString, w / 2 - (font.width(percentString) / 2), h / 2 + 38, color, true);
     }
 
     public static int getHeatColor(float percent, boolean locked, int tickCount) {

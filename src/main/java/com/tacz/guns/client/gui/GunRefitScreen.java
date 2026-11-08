@@ -21,7 +21,7 @@ import com.tacz.guns.util.SlotAdapterHelper;
 import com.tacz.guns.util.VariantHelper;
 import com.tacz.guns.util.VirtualOemAttachment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
@@ -122,25 +122,25 @@ public class GunRefitScreen extends Screen {
     protected void renderBlurredBackground(float partialTick) { }
 
     @Override
-    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
 
     }
 
     @Override
-    public void render(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float pPartialTick) {
-        super.render(graphics, mouseX, mouseY, pPartialTick);
+    public void extractRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float pPartialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, pPartialTick);
 
         if (!HIDE_GUN_PROPERTY_DIAGRAMS) {
             GunPropertyDiagrams.draw(graphics, font, 11, 11);
         }
 
         this.renderables.stream().filter(w -> w instanceof IComponentTooltip).forEach(w -> ((IComponentTooltip) w)
-                .renderTooltip(component -> graphics.renderComponentTooltip(font, component, mouseX, mouseY)));
+                .renderTooltip(component -> graphics.setComponentTooltipForNextFrame(font, component, mouseX, mouseY)));
         this.renderables.stream().filter(w -> w instanceof IStackTooltip).forEach(w -> ((IStackTooltip) w)
                 .renderTooltip(stack -> renderAttachmentTooltip(graphics, stack, mouseX, mouseY)));
     }
 
-    private void renderAttachmentTooltip(GuiGraphics graphics, ItemStack stack, int mouseX, int mouseY) {
+    private void renderAttachmentTooltip(GuiGraphicsExtractor graphics, ItemStack stack, int mouseX, int mouseY) {
         if (!isBuiltinOemAttachment(stack)) {
             graphics.renderTooltip(font, stack, mouseX, mouseY);
             return;

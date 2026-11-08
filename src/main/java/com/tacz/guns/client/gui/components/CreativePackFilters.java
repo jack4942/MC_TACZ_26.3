@@ -8,7 +8,7 @@ import com.tacz.guns.client.resource.ClientAssetsManager;
 import com.tacz.guns.client.resource.pojo.PackInfo;
 import com.tacz.guns.config.client.RenderConfig;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -249,7 +249,7 @@ public class CreativePackFilters {
         }
 
         @Override
-        public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             if (option == null) {
                 return;
             }
@@ -268,10 +268,10 @@ public class CreativePackFilters {
                 // UVs cover the full image, independently of its pixel dimensions.
                 graphics.blit(option.logo(), getX() + 8, getY() + 5, 0, 0, 16, 16, 16, 16);
             } else {
-                graphics.renderItem(option.icon(), getX() + 8, getY() + 5);
+                graphics.item(option.icon(), getX() + 8, getY() + 5);
             }
             if (isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard()) {
-                graphics.renderOutline(getX() + 5, getY() + 3, 22, 20, 0xFFFFFFFF);
+                graphics.outline(getX() + 5, getY() + 3, 22, 20, 0xFFFFFFFF);
             }
         }
     }

@@ -3,7 +3,7 @@ package com.tacz.guns.client.tooltip;
 import com.tacz.guns.inventory.tooltip.AmmoStorageTooltip;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
@@ -50,10 +50,10 @@ public class ClientAmmoStorageTooltip implements ClientTooltipComponent {
     }
 
     @Override
-    public void renderImage(Font font, int x, int y, GuiGraphics guiGraphics) {
+    public void renderImage(Font font, int x, int y, GuiGraphicsExtractor guiGraphics) {
         int yOffset = y;
         for (AmmoStorageTooltip.Entry entry : tooltip.getEntries()) {
-            guiGraphics.renderItem(entry.ammo(), x, yOffset + 5);
+            guiGraphics.item(entry.ammo(), x, yOffset + 5);
             yOffset += ENTRY_HEIGHT;
         }
     }

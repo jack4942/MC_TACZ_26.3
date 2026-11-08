@@ -3,14 +3,15 @@ package com.tacz.guns.client.gui.overlay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.gui.GuiLayer;
 
 @net.neoforged.fml.common.EventBusSubscriber(value = Dist.CLIENT)
-public class DisplayCaseLockHintOverlay implements net.minecraft.client.gui.LayeredDraw.Layer {
+public class DisplayCaseLockHintOverlay implements GuiLayer {
     private static final int DISPLAY_TICKS = 40;
     private static final int Y_OFFSET = 32;
     private static Component message = Component.empty();
@@ -22,7 +23,7 @@ public class DisplayCaseLockHintOverlay implements net.minecraft.client.gui.Laye
     }
 
     @Override
-    public void render(GuiGraphics graphics, net.minecraft.client.DeltaTracker delta) {
+    public void render(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker delta) {
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
         if (ticksRemaining <= 0) {
@@ -30,7 +31,7 @@ public class DisplayCaseLockHintOverlay implements net.minecraft.client.gui.Laye
         }
         Minecraft minecraft = Minecraft.getInstance();
         Font font = minecraft.font;
-        graphics.drawString(font, message, (int) ((width - font.width(message)) / 2.0F), (int) (height / 2.0F + Y_OFFSET), ChatFormatting.YELLOW.getColor(), false);
+        graphics.text(font, message, (int) ((width - font.width(message)) / 2.0F), (int) (height / 2.0F + Y_OFFSET), ChatFormatting.YELLOW.getColor(), false);
     }
 
     @SubscribeEvent
