@@ -7,7 +7,7 @@ import com.tacz.guns.api.item.IGun;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
@@ -20,16 +20,16 @@ public interface AmmoBoxItemDataAccessor extends IAmmoBox {
     String LEVEL_TAG = "Level";
 
     @Override
-    default ResourceLocation getAmmoId(ItemStack ammoBox) {
+    default Identifier getAmmoId(ItemStack ammoBox) {
         CompoundTag tag = ammoBox.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).getUnsafe();
         if (tag.contains(AMMO_ID_TAG, Tag.TAG_STRING)) {
-            return ResourceLocation.parse(tag.getString(AMMO_ID_TAG));
+            return Identifier.parse(tag.getString(AMMO_ID_TAG));
         }
         return DefaultAssets.EMPTY_AMMO_ID;
     }
 
     @Override
-    default void setAmmoId(ItemStack ammoBox, ResourceLocation ammoId) {
+    default void setAmmoId(ItemStack ammoBox, Identifier ammoId) {
         ammoBox.update(DataComponents.CUSTOM_DATA, CustomData.EMPTY, data -> data.update(tag -> {
             tag.putString(AMMO_ID_TAG, ammoId.toString());
         }));
@@ -64,11 +64,11 @@ public interface AmmoBoxItemDataAccessor extends IAmmoBox {
             if (isAllTypeCreative(ammoBox)) {
                 return true;
             }
-            ResourceLocation ammoId = iAmmoBox.getAmmoId(ammoBox);
+            Identifier ammoId = iAmmoBox.getAmmoId(ammoBox);
             if (ammoId.equals(DefaultAssets.EMPTY_AMMO_ID)) {
                 return false;
             }
-            ResourceLocation gunId = iGun.getGunId(gun);
+            Identifier gunId = iGun.getGunId(gun);
             return TimelessAPI.getCommonGunIndex(gunId).map(gunIndex -> gunIndex.getGunData().getAmmoId().equals(ammoId)).orElse(false);
         }
         return false;

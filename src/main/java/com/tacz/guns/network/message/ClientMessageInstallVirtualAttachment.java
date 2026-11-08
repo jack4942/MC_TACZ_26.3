@@ -10,7 +10,7 @@ import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.resource.modifier.AttachmentPropertyManager;
 import com.tacz.guns.util.VirtualOemAttachment;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 
 public class ClientMessageInstallVirtualAttachment implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
     public static final net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<ClientMessageInstallVirtualAttachment> TYPE =
-            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tacz", "client_message_install_virtual_attachment"));
+            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "client_message_install_virtual_attachment"));
     public static final net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, ClientMessageInstallVirtualAttachment> STREAM_CODEC =
             net.minecraft.network.codec.StreamCodec.of((buf, message) -> encode(message, buf), ClientMessageInstallVirtualAttachment::decode);
     @Override
@@ -27,9 +27,9 @@ public class ClientMessageInstallVirtualAttachment implements net.minecraft.netw
 
     private final int gunSlotIndex;
     private final AttachmentType attachmentType;
-    private final ResourceLocation attachmentId;
+    private final Identifier attachmentId;
 
-    public ClientMessageInstallVirtualAttachment(int gunSlotIndex, AttachmentType attachmentType, ResourceLocation attachmentId) {
+    public ClientMessageInstallVirtualAttachment(int gunSlotIndex, AttachmentType attachmentType, Identifier attachmentId) {
         this.gunSlotIndex = gunSlotIndex;
         this.attachmentType = attachmentType;
         this.attachmentId = attachmentId;

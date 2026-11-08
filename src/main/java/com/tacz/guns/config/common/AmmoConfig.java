@@ -1,7 +1,7 @@
 package com.tacz.guns.config.common;
 
 import com.google.common.collect.Lists;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.List;
@@ -72,7 +72,7 @@ public class AmmoConfig {
 
         builder.comment("Entity type IDs protected from bullets and ammo explosions when EnableBulletDamageIgnoreList is enabled.");
         BULLET_DAMAGE_IGNORE_LIST = builder.defineListAllowEmpty("BulletDamageIgnoreList", Lists.newArrayList(DEFAULT_BULLET_DAMAGE_IGNORE_LIST),
-                value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
+                value -> value instanceof String id && Identifier.tryParse(id) != null);
 
         builder.comment("Global bullet speed modifier, the init speed of the bullet will be multiplied by this value, default is 2.0");
         builder.comment("This is to compensate the side effects introduced while fixing the shooter variable input issue");

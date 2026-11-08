@@ -9,7 +9,7 @@ import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -132,7 +132,7 @@ public final class ThirdPersonMuzzleParticleManager {
      * @param muzzleWorld 枪口世界矩阵（含旋转），不能只取平移分量——粒子的发射方向要经它变换到世界空间，
      *                    丢掉旋转后方向就成了世界坐标里定死的一条，枪一转就跟不上。
      */
-    private static void spawnEffect(ClientLevel level, Matrix4f muzzleWorld, ResourceLocation definitionId,
+    private static void spawnEffect(ClientLevel level, Matrix4f muzzleWorld, Identifier definitionId,
                                     float scale, float speedScale, float smokeParticleCount, float smokeSize,
                                     @Nullable MuzzleParticleManager.SmokeDirection smokeDirection) {
         ParticleEffectDefinition definition = ParticleDefinitionLoader.getInstance().getDefinition(definitionId);

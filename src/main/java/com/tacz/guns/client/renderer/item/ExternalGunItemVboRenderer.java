@@ -8,7 +8,7 @@ import com.tacz.guns.client.renderer.external.ExternalGunAppearance;
 import com.tacz.guns.client.renderer.external.ExternalGunEffects;
 import com.tacz.guns.config.client.RenderConfig;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
@@ -16,7 +16,7 @@ import java.time.Duration;
 
 /** 第三人称手持、掉落物及固定展示枪械的即时 VBO 渲染入口。 */
 public class ExternalGunItemVboRenderer {
-    private static final ResourceLocation OWNER = ResourceLocation.fromNamespaceAndPath("tacz", "external_item_guns");
+    private static final Identifier OWNER = Identifier.fromNamespaceAndPath("tacz", "external_item_guns");
     private static boolean wasEnabled;
     private static final Duration IDLE_RETENTION = Duration.ofSeconds(300);
 

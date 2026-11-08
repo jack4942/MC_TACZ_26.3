@@ -2,7 +2,7 @@ package com.tacz.guns.entity.shooter;
 
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.item.IGun;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import org.luaj.vm2.LuaError;
@@ -15,7 +15,7 @@ public class GunScriptGuard {
     private GunScriptGuard() {
     }
 
-    public static void run(ShooterDataHolder data, LivingEntity shooter, @Nullable ResourceLocation gunId,
+    public static void run(ShooterDataHolder data, LivingEntity shooter, @Nullable Identifier gunId,
                            String operation, Runnable action) {
         run(data, shooter, gunId, operation, () -> {
             action.run();
@@ -23,7 +23,7 @@ public class GunScriptGuard {
         }, null);
     }
 
-    public static <T> T run(ShooterDataHolder data, LivingEntity shooter, @Nullable ResourceLocation gunId,
+    public static <T> T run(ShooterDataHolder data, LivingEntity shooter, @Nullable Identifier gunId,
                             String operation, Supplier<T> action, T fallback) {
         if (data.gunScriptFailed) {
             return fallback;
@@ -48,7 +48,7 @@ public class GunScriptGuard {
         }
     }
 
-    private static boolean hasGunId(@Nullable ItemStack stack, ResourceLocation gunId) {
+    private static boolean hasGunId(@Nullable ItemStack stack, Identifier gunId) {
         if (stack == null || stack.isEmpty()) {
             return false;
         }

@@ -7,7 +7,7 @@ import com.tacz.guns.resource.pojo.data.attachment.SlotAdapterData;
 import com.tacz.guns.resource.pojo.data.attachment.VariantData;
 import com.tacz.guns.resource.pojo.data.block.BlockData;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.luaj.vm2.LuaTable;
 
@@ -15,45 +15,45 @@ import java.util.Map;
 import java.util.Set;
 
 public interface ICommonResourceProvider {
-    @Nullable GunData getGunData(ResourceLocation id);
+    @Nullable GunData getGunData(Identifier id);
 
-    @Nullable AttachmentData getAttachmentData(ResourceLocation attachmentId);
+    @Nullable AttachmentData getAttachmentData(Identifier attachmentId);
 
-    @Nullable VariantData getAttachmentVariantData(ResourceLocation variantDataId);
+    @Nullable VariantData getAttachmentVariantData(Identifier variantDataId);
 
-    @Nullable SlotAdapterData getSlotAdapterData(ResourceLocation adapterDataId);
+    @Nullable SlotAdapterData getSlotAdapterData(Identifier adapterDataId);
 
-    @Nullable BlockData getBlockData(ResourceLocation id);
+    @Nullable BlockData getBlockData(Identifier id);
 
-    @Nullable RecipeFilter getRecipeFilter(ResourceLocation id);
+    @Nullable RecipeFilter getRecipeFilter(Identifier id);
 
-    @Nullable CommonGunIndex getGunIndex(ResourceLocation gunId);
+    @Nullable CommonGunIndex getGunIndex(Identifier gunId);
 
-    @Nullable CommonAmmoIndex getAmmoIndex(ResourceLocation ammoId);
+    @Nullable CommonAmmoIndex getAmmoIndex(Identifier ammoId);
 
-    @Nullable CommonAttachmentIndex getAttachmentIndex(ResourceLocation attachmentId);
+    @Nullable CommonAttachmentIndex getAttachmentIndex(Identifier attachmentId);
 
-    @Nullable CommonAttachmentVariantIndex getAttachmentVariantIndex(ResourceLocation variantId);
+    @Nullable CommonAttachmentVariantIndex getAttachmentVariantIndex(Identifier variantId);
 
-    @Nullable CommonSlotAdapterIndex getSlotAdapterIndex(ResourceLocation adapterId);
+    @Nullable CommonSlotAdapterIndex getSlotAdapterIndex(Identifier adapterId);
 
-    @Nullable CommonBlockIndex getBlockIndex(ResourceLocation blockId);
+    @Nullable CommonBlockIndex getBlockIndex(Identifier blockId);
 
-    @Nullable public LuaTable getScript(ResourceLocation scriptId);
+    @Nullable public LuaTable getScript(Identifier scriptId);
 
-    Set<Map.Entry<ResourceLocation, CommonGunIndex>> getAllGuns();
+    Set<Map.Entry<Identifier, CommonGunIndex>> getAllGuns();
 
-    Set<Map.Entry<ResourceLocation, CommonAmmoIndex>> getAllAmmos();
+    Set<Map.Entry<Identifier, CommonAmmoIndex>> getAllAmmos();
 
-    Set<Map.Entry<ResourceLocation, CommonAttachmentIndex>> getAllAttachments();
+    Set<Map.Entry<Identifier, CommonAttachmentIndex>> getAllAttachments();
 
-    Set<Map.Entry<ResourceLocation, CommonAttachmentVariantIndex>> getAllAttachmentVariants();
+    Set<Map.Entry<Identifier, CommonAttachmentVariantIndex>> getAllAttachmentVariants();
 
-    Set<Map.Entry<ResourceLocation, CommonSlotAdapterIndex>> getAllSlotAdapters();
+    Set<Map.Entry<Identifier, CommonSlotAdapterIndex>> getAllSlotAdapters();
 
-    Set<Map.Entry<ResourceLocation, CommonBlockIndex>> getAllBlocks();
+    Set<Map.Entry<Identifier, CommonBlockIndex>> getAllBlocks();
 
-    Set<String> getAttachmentTags(ResourceLocation registryName);
+    Set<String> getAttachmentTags(Identifier registryName);
 
-    Set<String> getAllowAttachmentTags(ResourceLocation registryName);
+    Set<String> getAllowAttachmentTags(Identifier registryName);
 }

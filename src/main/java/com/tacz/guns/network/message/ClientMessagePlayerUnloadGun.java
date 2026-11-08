@@ -8,7 +8,7 @@ import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.resource.pojo.data.gun.Bolt;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
@@ -16,16 +16,16 @@ import java.util.function.Supplier;
 
 public class ClientMessagePlayerUnloadGun implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
     public static final net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<ClientMessagePlayerUnloadGun> TYPE =
-            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tacz", "client_message_player_unload_gun"));
+            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "client_message_player_unload_gun"));
     public static final net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, ClientMessagePlayerUnloadGun> STREAM_CODEC =
             net.minecraft.network.codec.StreamCodec.of((buf, message) -> encode(message, buf), ClientMessagePlayerUnloadGun::decode);
     @Override
     public net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<? extends net.minecraft.network.protocol.common.custom.CustomPacketPayload> type() { return TYPE; }
 
     private final int slot;
-    private final ResourceLocation gunId;
+    private final Identifier gunId;
 
-    public ClientMessagePlayerUnloadGun(int slot, ResourceLocation gunId) {
+    public ClientMessagePlayerUnloadGun(int slot, Identifier gunId) {
         this.slot = slot;
         this.gunId = gunId;
     }

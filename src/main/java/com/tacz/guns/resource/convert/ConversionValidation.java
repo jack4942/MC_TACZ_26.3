@@ -7,7 +7,7 @@ import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DynamicOps;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.Set;
 
@@ -60,10 +60,10 @@ public final class ConversionValidation {
 
     private static String validationItem(String value, PackConversionPlan report, String path) {
         if (value.startsWith("#")) {
-            ResourceLocation.parse(value.substring(1));
+            Identifier.parse(value.substring(1));
             return value;
         }
-        ResourceLocation id = ResourceLocation.parse(value);
+        Identifier id = Identifier.parse(value);
         if (BuiltInRegistries.ITEM.containsKey(id)) return value;
         if (report != null) report.deferItem(value, path);
         return "minecraft:stone";

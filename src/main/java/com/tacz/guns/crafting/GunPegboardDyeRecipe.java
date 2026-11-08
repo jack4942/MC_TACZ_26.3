@@ -3,7 +3,7 @@ package com.tacz.guns.crafting;
 import com.tacz.guns.item.GunPegboardItem;
 import com.tacz.guns.init.ModRecipe;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.component.DyedItemColor;

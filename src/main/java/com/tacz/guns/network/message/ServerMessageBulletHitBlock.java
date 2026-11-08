@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 
 public class ServerMessageBulletHitBlock implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
     public static final net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<ServerMessageBulletHitBlock> TYPE =
-            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tacz", "server_message_bullet_hit_block"));
+            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "server_message_bullet_hit_block"));
     public static final net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, ServerMessageBulletHitBlock> STREAM_CODEC =
             net.minecraft.network.codec.StreamCodec.of((buf, message) -> encode(message, buf), ServerMessageBulletHitBlock::decode);
     @Override

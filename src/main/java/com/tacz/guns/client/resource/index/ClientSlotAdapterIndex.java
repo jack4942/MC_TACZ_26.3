@@ -14,7 +14,7 @@ import com.tacz.guns.client.resource.pojo.model.BedrockModelPOJO;
 import com.tacz.guns.resource.index.CommonSlotAdapterIndex;
 import com.tacz.guns.resource.pojo.SlotAdapterIndexPOJO;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
@@ -27,7 +27,7 @@ public class ClientSlotAdapterIndex {
     private Component name;
     private AttachmentDisplay display;
     private @Nullable BedrockAttachmentModel adapterModel;
-    private @Nullable ResourceLocation modelTexture;
+    private @Nullable Identifier modelTexture;
 
     private final ExternalModelAssets externalModels = new ExternalModelAssets();
     private final ClientAssetLoadTask<ExternalGunModel> externalModel = externalModels.add(
@@ -60,7 +60,7 @@ public class ClientSlotAdapterIndex {
     }
 
     private static void checkDisplay(SlotAdapterIndexPOJO pojo, ClientSlotAdapterIndex index) {
-        ResourceLocation displayId = pojo.getDisplay();
+        Identifier displayId = pojo.getDisplay();
         Preconditions.checkArgument(displayId != null, "index object missing display field");
         AttachmentDisplay display = ClientAssetsManager.INSTANCE.getSlotAdapterDisplay(displayId);
         Preconditions.checkArgument(display != null, "there is no corresponding display file");
@@ -180,7 +180,7 @@ public class ClientSlotAdapterIndex {
         return externalModels;
     }
 
-    public @Nullable ResourceLocation getModelTexture() {
+    public @Nullable Identifier getModelTexture() {
         ensureModelsLoaded();
         return modelTexture;
     }

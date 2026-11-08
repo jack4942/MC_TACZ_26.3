@@ -5,7 +5,7 @@ import com.google.gson.JsonObject;
 import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.network.DataType;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class GunDataManager extends CommonDataManager<GunData> {
     private static final String EXCLUSIVE_ATTACHMENTS = "exclusive_attachments";
@@ -31,7 +31,7 @@ public class GunDataManager extends CommonDataManager<GunData> {
         }
         JsonObject exclusiveAttachments = exclusiveElement.getAsJsonObject();
         exclusiveAttachments.entrySet().forEach(entry -> {
-            ResourceLocation attachmentId = ResourceLocation.tryParse(entry.getKey());
+            Identifier attachmentId = Identifier.tryParse(entry.getKey());
             if (attachmentId == null) {
                 return;
             }

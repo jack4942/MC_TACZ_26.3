@@ -15,7 +15,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
@@ -26,9 +26,9 @@ import java.util.function.Consumer;
 
 /** A screen-local content pack filter; the registered creative tabs keep their full contents. */
 public class CreativePackFilters {
-    private static final ResourceLocation TAB_SPRITE = ResourceLocation.withDefaultNamespace("recipe_book/tab");
-    private static final ResourceLocation SELECTED_TAB_SPRITE = ResourceLocation.withDefaultNamespace("recipe_book/tab_selected");
-    private static final ResourceLocation ALL_PACKS_ICON = ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/creative_pack_all.png");
+    private static final Identifier TAB_SPRITE = Identifier.withDefaultNamespace("recipe_book/tab");
+    private static final Identifier SELECTED_TAB_SPRITE = Identifier.withDefaultNamespace("recipe_book/tab_selected");
+    private static final Identifier ALL_PACKS_ICON = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/creative_pack_all.png");
     private static final int VISIBLE_PACKS = 3;
     private static final int TAB_HEIGHT = 26;
     private static final int TAB_SPACING = 29;
@@ -78,7 +78,7 @@ public class CreativePackFilters {
             hideWidgets();
             return;
         }
-        ResourceLocation tabId = BuiltInRegistries.CREATIVE_MODE_TAB.getKey(tab);
+        Identifier tabId = BuiltInRegistries.CREATIVE_MODE_TAB.getKey(tab);
         if (tabId == null || !GunMod.MOD_ID.equals(tabId.getNamespace()) || tab.getType() != CreativeModeTab.Type.CATEGORY) {
             hideWidgets();
             return;
@@ -106,7 +106,7 @@ public class CreativePackFilters {
             Component name = info == null || info.getName() == null || info.getName().isBlank()
                     || "custom.tacz.error.no_name".equals(info.getName())
                     ? Component.literal(namespace) : Component.translatable(info.getName());
-            ResourceLocation logo = info == null ? null : info.getLogo(namespace);
+            Identifier logo = info == null ? null : info.getLogo(namespace);
             if (logo != null && Minecraft.getInstance().getResourceManager().getResource(logo).isEmpty()) {
                 logo = null;
             }
@@ -146,7 +146,7 @@ public class CreativePackFilters {
         return groups;
     }
 
-    static ResourceLocation getContentId(ItemStack stack) {
+    static Identifier getContentId(ItemStack stack) {
         if (stack.getItem() instanceof IGun gun) {
             return gun.getGunId(stack);
         }
@@ -160,7 +160,7 @@ public class CreativePackFilters {
             return block.getBlockId(stack);
         }
         if (stack.getItem() instanceof IAmmoBox box) {
-            ResourceLocation ammoId = box.getAmmoId(stack);
+            Identifier ammoId = box.getAmmoId(stack);
             if (!DefaultAssets.EMPTY_AMMO_ID.equals(ammoId)) {
                 return ammoId;
             }
@@ -225,7 +225,7 @@ public class CreativePackFilters {
     }
 
     private record FilterOption(@Nullable String namespace, Component name, ItemStack icon,
-                                @Nullable ResourceLocation logo, List<ItemStack> items) {
+                                @Nullable Identifier logo, List<ItemStack> items) {
     }
 
     private class PackFilterButton extends Button {
@@ -255,7 +255,7 @@ public class CreativePackFilters {
             }
             boolean selected = Objects.equals(option.namespace(), selections.get(currentTab));
             RenderSystem.enableBlend();
-            ResourceLocation background = selected ? SELECTED_TAB_SPRITE : TAB_SPRITE;
+            Identifier background = selected ? SELECTED_TAB_SPRITE : TAB_SPRITE;
             int backgroundWidth = selected ? 31 : 28;
             int sourceWidth = selected ? 35 : 30;
             // Both sprites are 35x27; the unselected tab has five transparent columns on the right.

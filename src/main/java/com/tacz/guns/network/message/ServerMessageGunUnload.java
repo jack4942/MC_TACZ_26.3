@@ -4,7 +4,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import com.tacz.guns.client.sound.SoundPlayManager;
 import net.minecraft.client.Minecraft;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -14,16 +14,16 @@ import java.util.function.Supplier;
 /** 仅在服务端确认本次主动卸弹实际减少了枪内弹药后发送给操作者。 */
 public class ServerMessageGunUnload implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
     public static final net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<ServerMessageGunUnload> TYPE =
-            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tacz", "server_message_gun_unload"));
+            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "server_message_gun_unload"));
     public static final net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, ServerMessageGunUnload> STREAM_CODEC =
             net.minecraft.network.codec.StreamCodec.of((buf, message) -> encode(message, buf), ServerMessageGunUnload::decode);
     @Override
     public net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<? extends net.minecraft.network.protocol.common.custom.CustomPacketPayload> type() { return TYPE; }
 
-    private final ResourceLocation gunId;
-    private final ResourceLocation gunDisplayId;
+    private final Identifier gunId;
+    private final Identifier gunDisplayId;
 
-    public ServerMessageGunUnload(ResourceLocation gunId, ResourceLocation gunDisplayId) {
+    public ServerMessageGunUnload(Identifier gunId, Identifier gunDisplayId) {
         this.gunId = gunId;
         this.gunDisplayId = gunDisplayId;
     }

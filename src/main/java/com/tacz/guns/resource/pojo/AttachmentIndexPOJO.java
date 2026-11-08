@@ -2,7 +2,7 @@ package com.tacz.guns.resource.pojo;
 
 import com.google.gson.annotations.SerializedName;
 import com.tacz.guns.api.item.attachment.AttachmentType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nullable;
 
@@ -18,10 +18,10 @@ public class AttachmentIndexPOJO {
     private boolean builtinAttachment = false;
 
     @SerializedName("display")
-    private ResourceLocation display;
+    private Identifier display;
 
     @SerializedName("data")
-    private ResourceLocation data;
+    private Identifier data;
 
     @SerializedName("type")
     private AttachmentType type;
@@ -45,11 +45,11 @@ public class AttachmentIndexPOJO {
         return builtinAttachment;
     }
 
-    public ResourceLocation getDisplay() {
+    public Identifier getDisplay() {
         return display;
     }
 
-    public ResourceLocation getData() {
+    public Identifier getData() {
         return data;
     }
 

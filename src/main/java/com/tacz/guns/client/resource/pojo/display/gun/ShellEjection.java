@@ -2,15 +2,15 @@ package com.tacz.guns.client.resource.pojo.display.gun;
 
 import com.google.gson.annotations.SerializedName;
 import com.tacz.guns.client.resource.pojo.display.IDisplay;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.joml.Vector3f;
 
 public class ShellEjection {
     @SerializedName("model")
-    private ResourceLocation modelLocation;
+    private Identifier modelLocation;
 
     @SerializedName("texture")
-    private ResourceLocation modelTexture;
+    private Identifier modelTexture;
 
     @SerializedName("initial_velocity")
     private Vector3f initialVelocity = new Vector3f(8.0f, 5.0f, -0.5f);
@@ -33,11 +33,11 @@ public class ShellEjection {
         }
     }
 
-    public ResourceLocation getModelLocation() {
+    public Identifier getModelLocation() {
         return modelLocation;
     }
 
-    public ResourceLocation getModelTexture() {
+    public Identifier getModelTexture() {
         return modelTexture;
     }
 

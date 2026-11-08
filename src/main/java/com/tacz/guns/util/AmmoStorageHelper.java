@@ -3,7 +3,7 @@ package com.tacz.guns.util;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IAmmo;
 import com.tacz.guns.api.item.builder.AmmoItemBuilder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
@@ -20,7 +20,7 @@ public final class AmmoStorageHelper {
     }
 
     @Nullable
-    public static ResourceLocation getAmmoId(ItemStack stack) {
+    public static Identifier getAmmoId(ItemStack stack) {
         if (stack.getItem() instanceof IAmmo ammo) {
             return ammo.getAmmoId(stack);
         }
@@ -28,7 +28,7 @@ public final class AmmoStorageHelper {
     }
 
     public static int getSort(ItemStack stack) {
-        ResourceLocation id = getAmmoId(stack);
+        Identifier id = getAmmoId(stack);
         if (id == null) {
             return Integer.MAX_VALUE;
         }
@@ -36,14 +36,14 @@ public final class AmmoStorageHelper {
     }
 
     public static int getStackSize(ItemStack stack) {
-        ResourceLocation id = getAmmoId(stack);
+        Identifier id = getAmmoId(stack);
         if (id == null) {
             return stack.getMaxStackSize();
         }
         return TimelessAPI.getCommonAmmoIndex(id).map(index -> index.getStackSize()).orElse(stack.getMaxStackSize());
     }
 
-    public static ItemStack createAmmoStack(ResourceLocation ammoId, int count) {
+    public static ItemStack createAmmoStack(Identifier ammoId, int count) {
         return AmmoItemBuilder.create().setId(ammoId).setCount(count).build();
     }
 }

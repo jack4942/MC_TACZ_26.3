@@ -16,7 +16,7 @@ import java.util.function.Supplier;
 
 public class ServerMessageGunFirePost implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
     public static final net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<ServerMessageGunFirePost> TYPE =
-            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tacz", "server_message_gun_fire_post"));
+            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "server_message_gun_fire_post"));
     public static final net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, ServerMessageGunFirePost> STREAM_CODEC =
             net.minecraft.network.codec.StreamCodec.of((buf, message) -> encode(message, buf), ServerMessageGunFirePost::decode);
     @Override

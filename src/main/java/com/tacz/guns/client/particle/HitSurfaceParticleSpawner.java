@@ -20,7 +20,7 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
@@ -105,7 +105,7 @@ public final class HitSurfaceParticleSpawner {
     @Nullable
     private static Integer getAmmoBlockParticleCount(String ammoId) {
         try {
-            return TimelessAPI.getClientAmmoIndex(ResourceLocation.parse(ammoId))
+            return TimelessAPI.getClientAmmoIndex(Identifier.parse(ammoId))
                     .map(ammoIndex -> ammoIndex.getHitBlockParticleCount())
                     .orElse(null);
         } catch (Exception ignored) {
@@ -116,13 +116,13 @@ public final class HitSurfaceParticleSpawner {
     @Nullable
     private static List<HitSurfaceParticle> getDisplayParticles(String ammoId, String gunId, String gunDisplayId) {
         try {
-            ResourceLocation gunDisplayLocation = ResourceLocation.parse(gunDisplayId);
-            ResourceLocation gunLocation = ResourceLocation.parse(gunId);
+            Identifier gunDisplayLocation = Identifier.parse(gunDisplayId);
+            Identifier gunLocation = Identifier.parse(gunId);
             var gunDisplay = TimelessAPI.getGunDisplay(gunDisplayLocation, gunLocation);
             if (gunDisplay.isPresent() && gunDisplay.get().getHitSurfaceParticles() != null) {
                 return gunDisplay.get().getHitSurfaceParticles();
             }
-            return TimelessAPI.getClientAmmoIndex(ResourceLocation.parse(ammoId))
+            return TimelessAPI.getClientAmmoIndex(Identifier.parse(ammoId))
                     .map(ammoIndex -> ammoIndex.getHitSurfaceParticles())
                     .orElse(null);
         } catch (Exception ignored) {
@@ -207,7 +207,7 @@ public final class HitSurfaceParticleSpawner {
 
     private static String normalizeParticleId(String particleName) {
         String firstToken = particleName.split("\\s+", 2)[0];
-        ResourceLocation id = ResourceLocation.tryParse(firstToken);
+        Identifier id = Identifier.tryParse(firstToken);
         if (id == null) {
             return firstToken;
         }

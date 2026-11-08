@@ -8,7 +8,7 @@ import com.tacz.guns.resource.modifier.custom.AdsModifier;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -28,7 +28,7 @@ public class LocalPlayerAim {
         if (!(mainHandItem.getItem() instanceof IGun iGun)) {
             return;
         }
-        ResourceLocation gunId = iGun.getGunId(mainHandItem);
+        Identifier gunId = iGun.getGunId(mainHandItem);
         TimelessAPI.getClientGunIndex(gunId).ifPresent(gunIndex -> {
             if (isAim && shouldBlockAim(gunIndex.getGunData())) {
                 if (data.clientIsAiming) {
@@ -63,7 +63,7 @@ public class LocalPlayerAim {
         if (GunTime.nowMillis() - data.clientDrawTimestamp < 0) {
             data.clientIsAiming = false;
         }
-        ResourceLocation gunId = iGun.getGunId(mainHandItem);
+        Identifier gunId = iGun.getGunId(mainHandItem);
         TimelessAPI.getCommonGunIndex(gunId).ifPresentOrElse(index -> {
             if (shouldBlockAim(index.getGunData())) {
                 data.clientIsAiming = false;

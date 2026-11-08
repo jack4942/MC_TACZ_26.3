@@ -1,14 +1,14 @@
 package com.tacz.guns.client.resource.pojo.display;
 
 import com.google.gson.*;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Type;
 
 public class SoundData {
-    private final ResourceLocation sound;
+    private final Identifier sound;
     @Nullable
     private final Float volume;
     @Nullable
@@ -16,7 +16,7 @@ public class SoundData {
     private final float volumeRandomRange;
     private final float pitchRandomRange;
 
-    private SoundData(ResourceLocation sound, @Nullable Float volume, @Nullable Float pitch, float volumeRandomRange, float pitchRandomRange) {
+    private SoundData(Identifier sound, @Nullable Float volume, @Nullable Float pitch, float volumeRandomRange, float pitchRandomRange) {
         this.sound = sound;
         this.volume = volume;
         this.pitch = pitch;
@@ -24,14 +24,14 @@ public class SoundData {
         this.pitchRandomRange = pitchRandomRange;
     }
 
-    public static SoundData of(ResourceLocation sound) {
+    public static SoundData of(Identifier sound) {
         return new SoundData(sound, null, null, 0, 0);
     }
 
     /**
      * 音效 id，同时也是 tacz_sounds 无对应音源时回退的原版 sound event id。
      */
-    public ResourceLocation getSound() {
+    public Identifier getSound() {
         return sound;
     }
 
@@ -109,7 +109,7 @@ public class SoundData {
                 if (!primitive.isString()) {
                     throw new JsonParseException("Sound must be a string id or an object, got: " + json);
                 }
-                ResourceLocation sound = context.deserialize(primitive, ResourceLocation.class);
+                Identifier sound = context.deserialize(primitive, Identifier.class);
                 if (sound == null) {
                     throw new JsonParseException("Sound id must not be null, got: " + json);
                 }
@@ -123,7 +123,7 @@ public class SoundData {
             if (idElement == null || !idElement.isJsonPrimitive() || !idElement.getAsJsonPrimitive().isString()) {
                 throw new JsonParseException("Sound object requires a string \"id\" field, got: " + json);
             }
-            ResourceLocation sound = context.deserialize(idElement, ResourceLocation.class);
+            Identifier sound = context.deserialize(idElement, Identifier.class);
             if (sound == null) {
                 throw new JsonParseException("Sound id must not be null, got: " + json);
             }

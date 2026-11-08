@@ -4,7 +4,7 @@ import com.tacz.guns.api.entity.ReloadState;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.resource.modifier.AttachmentCacheProperty;
 import com.tacz.guns.util.time.GunTime;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.luaj.vm2.LuaValue;
 
@@ -78,7 +78,7 @@ public class ShooterDataHolder {
      * draw 时确认的枪械 ID，拿来做简单检查
      */
     @Nullable
-    public ResourceLocation currentGunId = null;
+    public Identifier currentGunId = null;
     /** 当前持枪期间的脚本发生异常后暂停执行，下一次初始化或 draw 时恢复。 */
     public boolean gunScriptFailed = false;
     /**

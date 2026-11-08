@@ -18,7 +18,7 @@ import com.tacz.guns.util.*;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -42,7 +42,7 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
         super(pProperties);
     }
 
-    private static Comparator<Map.Entry<ResourceLocation, CommonGunIndex>> idNameSort() {
+    private static Comparator<Map.Entry<Identifier, CommonGunIndex>> idNameSort() {
         return ContentPackOrder.<CommonGunIndex>byNamespace().thenComparingInt(m -> m.getValue().getSort());
     }
 
@@ -140,7 +140,7 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
      * @return 是否满足换弹条件
      */
     public boolean canReload(LivingEntity shooter, ItemStack gunItem) {
-        ResourceLocation gunId = this.getGunId(gunItem);
+        Identifier gunId = this.getGunId(gunItem);
         CommonGunIndex gunIndex = TimelessAPI.getCommonGunIndex(gunId).orElse(null);
         if (gunIndex == null) {
             return false;
@@ -196,7 +196,7 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
         if (ammoCount <= 0) {
             return;
         }
-        ResourceLocation gunId = getGunId(gunItem);
+        Identifier gunId = getGunId(gunItem);
         TimelessAPI.getCommonGunIndex(gunId).ifPresent(index -> {
             // 如果使用的是虚拟备弹，返还至虚拟备弹
             if (useDummyAmmo(gunItem)) {
@@ -209,7 +209,7 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
                 return;
             }
 
-            ResourceLocation ammoId = index.getGunData().getAmmoId();
+            Identifier ammoId = index.getGunData().getAmmoId();
             // 创造模式类型的换弹，只填满子弹总数，不进行任何卸载弹药逻辑
             if (player.isCreative()) {
                 int maxAmmCount = AttachmentDataUtils.getAmmoCountWithAttachment(gunItem, index.getGunData());
@@ -306,7 +306,7 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
         IGun iGun = IGun.getIGunOrNull(gun);
         if (iGun != null && iAttachment != null) {
             AttachmentType attachmentType = iAttachment.getType(attachmentItem);
-            ResourceLocation attachmentId = iAttachment.getAttachmentId(attachmentItem);
+            Identifier attachmentId = iAttachment.getAttachmentId(attachmentItem);
             return SlotAdapterHelper.allowsAttachment(gun, attachmentType, attachmentId);
         }
         return false;
@@ -338,7 +338,7 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
     @Nonnull
     @OnlyIn(Dist.CLIENT)
     public Component getName(@Nonnull ItemStack stack) {
-        ResourceLocation gunId = this.getGunId(stack);
+        Identifier gunId = this.getGunId(stack);
         Optional<ClientGunIndex> gunIndex = TimelessAPI.getClientGunIndex(gunId);
         if (gunIndex.isPresent()) {
             return Component.translatable(gunIndex.get().getName());
@@ -406,7 +406,7 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
             Optional<CommonGunIndex> optional = TimelessAPI.getCommonGunIndex(this.getGunId(stack));
             if (optional.isPresent()) {
                 CommonGunIndex gunIndex = optional.get();
-                ResourceLocation ammoId = gunIndex.getGunData().getAmmoId();
+                Identifier ammoId = gunIndex.getGunData().getAmmoId();
                 return Optional.of(new GunTooltip(stack, iGun, ammoId, gunIndex));
             }
         }

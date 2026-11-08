@@ -17,7 +17,7 @@ import java.util.function.Supplier;
 public record ServerMessageAmmoStorageContents(int containerId, int capacityStacks, long usedStacks,
                                                List<AmmoStorageEntry> entries) implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
     public static final net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<ServerMessageAmmoStorageContents> TYPE =
-            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tacz", "server_message_ammo_storage_contents"));
+            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "server_message_ammo_storage_contents"));
     public static final net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, ServerMessageAmmoStorageContents> STREAM_CODEC =
             net.minecraft.network.codec.StreamCodec.of((buf, message) -> encode(message, buf), ServerMessageAmmoStorageContents::decode);
     @Override

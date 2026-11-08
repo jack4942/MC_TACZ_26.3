@@ -49,7 +49,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.*;
@@ -66,20 +66,20 @@ import javax.annotation.Nullable;
 import java.util.*;
 
 public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMenu> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/gun_smith_table.png");
-    private static final ResourceLocation SIDE = ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/gun_smith_table_side.png");
+    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/gun_smith_table.png");
+    private static final Identifier SIDE = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/gun_smith_table_side.png");
 
     private static final Comparator<RecipeSortKey> RECIPE_ORDER = Comparator
             .comparing(RecipeSortKey::namespace, ContentPackOrder.NAMESPACE_ORDER)
             .thenComparingInt(RecipeSortKey::sort)
             .thenComparing(RecipeSortKey::recipeId);
 
-    private final LinkedHashMap<ResourceLocation, TabConfig> recipeKeys = Maps.newLinkedHashMap();
-    private final Map<ResourceLocation, List<ResourceLocation>> recipes = Maps.newLinkedHashMap();
+    private final LinkedHashMap<Identifier, TabConfig> recipeKeys = Maps.newLinkedHashMap();
+    private final Map<Identifier, List<Identifier>> recipes = Maps.newLinkedHashMap();
 
     private int typePage;
-    private ResourceLocation selectedType = null;
-    private List<ResourceLocation> selectedRecipeList = new ArrayList<>();
+    private Identifier selectedType = null;
+    private List<Identifier> selectedRecipeList = new ArrayList<>();
 
     private int indexPage;
     private @Nullable RecipeHolder<GunSmithTableRecipe> selectedRecipe;
@@ -111,12 +111,12 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     private void classifyRecipes() {
         this.recipes.clear();
         this.recipeKeys.clear();
-        ResourceLocation blockId = menu.getBlockId();
+        Identifier blockId = menu.getBlockId();
         if (blockId == null) {
             return;
         }
-        Map<ResourceLocation, List<ResourceLocation>> recipes = Maps.newLinkedHashMap();
-        Map<ResourceLocation, TabConfig> recipeKeys = Maps.newLinkedHashMap();
+        Map<Identifier, List<Identifier>> recipes = Maps.newLinkedHashMap();
+        Map<Identifier, TabConfig> recipeKeys = Maps.newLinkedHashMap();
 
         TimelessAPI.getCommonBlockIndex(blockId).ifPresent(blockIndex -> {
             var tabs = blockIndex.getData().getTabs();
@@ -129,8 +129,8 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             }
         });
 
-        List<Pair<ResourceLocation, ResourceLocation>> recipeIds = Lists.newArrayList();
-        Map<ResourceLocation, RecipeSortKey> recipeSortKeys = new HashMap<>();
+        List<Pair<Identifier, Identifier>> recipeIds = Lists.newArrayList();
+        Map<Identifier, RecipeSortKey> recipeSortKeys = new HashMap<>();
 
         if (Minecraft.getInstance().level != null) {
             RecipeManager recipeManager = Minecraft.getInstance().level.getRecipeManager();
@@ -138,7 +138,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             Set<String> namespaces = filterList != null ? filterList.namespaceList() : null;
             for (RecipeHolder<GunSmithTableRecipe> holder : recipeList) {
                 GunSmithTableRecipe recipe = holder.value();
-                ResourceLocation id = holder.id();
+                Identifier id = holder.id();
                 if (namespaces != null && !namespaces.contains(id.getNamespace())) {
                     continue;
                 }
@@ -149,7 +149,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                     continue;
                 }
 
-                ResourceLocation groupName = recipe.getResult().getGroup();
+                Identifier groupName = recipe.getResult().getGroup();
                 if (recipeKeys.containsKey(groupName)) {
                     recipeIds.add(Pair.of(groupName, id));
                     recipeSortKeys.put(id, getRecipeSortKey(holder));
@@ -167,13 +167,13 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             }
             return null;
         }).orElse(recipeIds).forEach(entry -> {
-            ResourceLocation groupName = entry.key();
+            Identifier groupName = entry.key();
             if (recipeKeys.containsKey(groupName)) {
                 recipes.computeIfAbsent(groupName, g -> Lists.newArrayList()).add(entry.value());
             }
         });
 
-        Comparator<ResourceLocation> recipeOrder = Comparator.comparing(recipeSortKeys::get, Comparator.nullsLast(RECIPE_ORDER));
+        Comparator<Identifier> recipeOrder = Comparator.comparing(recipeSortKeys::get, Comparator.nullsLast(RECIPE_ORDER));
         for (var entry : recipes.entrySet()) {
             if (!entry.getValue().isEmpty()) {
                 entry.getValue().sort(recipeOrder);
@@ -204,22 +204,22 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         ItemStack output = holder.value().getOutput();
         String recipeId = holder.id().toString();
         if (output.getItem() instanceof IGun gun) {
-            ResourceLocation id = gun.getGunId(output);
+            Identifier id = gun.getGunId(output);
             return TimelessAPI.getCommonGunIndex(id)
                     .map(index -> new RecipeSortKey(id.getNamespace(), index.getSort(), recipeId)).orElse(null);
         }
         if (output.getItem() instanceof IAmmo ammo) {
-            ResourceLocation id = ammo.getAmmoId(output);
+            Identifier id = ammo.getAmmoId(output);
             return TimelessAPI.getCommonAmmoIndex(id)
                     .map(index -> new RecipeSortKey(id.getNamespace(), index.getSort(), recipeId)).orElse(null);
         }
         if (output.getItem() instanceof IAttachment attachment) {
-            ResourceLocation id = attachment.getAttachmentId(output);
+            Identifier id = attachment.getAttachmentId(output);
             return TimelessAPI.getCommonAttachmentIndex(id)
                     .map(index -> new RecipeSortKey(id.getNamespace(), index.getSort(), recipeId)).orElse(null);
         }
         if (output.getItem() instanceof IBlock block) {
-            ResourceLocation id = block.getBlockId(output);
+            Identifier id = block.getBlockId(output);
             // Block indexes have no sort field; use recipe IDs within each namespace.
             return TimelessAPI.getCommonBlockIndex(id)
                     .map(index -> new RecipeSortKey(id.getNamespace(), 0, recipeId)).orElse(null);
@@ -291,7 +291,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     }
 
     private void applyRequestedRecipeSelection() {
-        ResourceLocation recipeId = this.menu.consumeRecipeSelection();
+        Identifier recipeId = this.menu.consumeRecipeSelection();
         if (recipeId == null || this.minecraft.level == null
                 || !this.menu.canSelectRecipe(recipeId, this.minecraft.level.getRecipeManager())) {
             return;
@@ -300,8 +300,8 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         if (recipe == null) {
             return;
         }
-        ResourceLocation type = recipe.value().getTab();
-        List<ResourceLocation> recipeList = this.recipes.get(type);
+        Identifier type = recipe.value().getTab();
+        List<Identifier> recipeList = this.recipes.get(type);
         if (recipeList == null || !recipeList.contains(recipeId)) {
             // User filters can hide a valid recipe; table restrictions still apply in classifyRecipes.
             this.filterList.clearFilters();
@@ -325,7 +325,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
     @SuppressWarnings("unchecked")
     @Nullable
-    private RecipeHolder<GunSmithTableRecipe> getSelectedRecipe(ResourceLocation recipeId) {
+    private RecipeHolder<GunSmithTableRecipe> getSelectedRecipe(Identifier recipeId) {
         if (Minecraft.getInstance().level != null) {
             RecipeManager recipeManager = Minecraft.getInstance().level.getRecipeManager();
             RecipeHolder<?> holder = recipeManager.byKey(recipeId).orElse(null);
@@ -450,7 +450,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             if (this.selectedRecipe != null) {
                 ItemStack output = selectedRecipe.value().getOutput();
                 Item item = output.getItem();
-                ResourceLocation id;
+                Identifier id;
                 if (item instanceof IGun iGun) {
                     id = iGun.getGunId(output);
                 } else if (item instanceof IAttachment iAttachment) {
@@ -488,7 +488,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 break;
             }
             int yOffset = topPos + 66 + 17 * i;
-            ResourceLocation recipeId = selectedRecipeList.get(finalIndex);
+            Identifier recipeId = selectedRecipeList.get(finalIndex);
             RecipeHolder<GunSmithTableRecipe> holder = getSelectedRecipe(recipeId);
             if (holder == null) {
                 continue;
@@ -512,7 +512,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 return;
             }
             TabConfig tabConfig = list.get(typeIndex);
-            ResourceLocation type = tabConfig.id();
+            Identifier type = tabConfig.id();
             int xOffset = leftPos + 157 + 24 * i;
 
             ItemStack icon = tabConfig.icon();
@@ -637,7 +637,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     private void renderPackInfo(GuiGraphics gui, RecipeHolder<GunSmithTableRecipe> holder) {
         ItemStack output = holder.value().getOutput();
         Item item = output.getItem();
-        ResourceLocation id;
+        Identifier id;
         if (item instanceof IGun iGun) {
             id = iGun.getGunId(output);
         } else if (item instanceof IAttachment iAttachment) {
@@ -697,7 +697,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
             poseStack.popPose();
         } else {
-            ResourceLocation recipeId = holder.id();
+            Identifier recipeId = holder.id();
             gui.drawString(font, Component.translatable("gui.tacz.gun_smith_table.error").withStyle(ChatFormatting.DARK_RED), leftPos + 6, topPos + 122, 0xAF0000, false);
             gui.drawString(font, Component.translatable("gui.tacz.gun_smith_table.error.id", recipeId.toString()).withStyle(ChatFormatting.DARK_RED), leftPos + 6, topPos + 134, 0xFFFFFF, false);
             PackInfo errorPackInfo = ClientAssetsManager.INSTANCE.getPackInfo(id);

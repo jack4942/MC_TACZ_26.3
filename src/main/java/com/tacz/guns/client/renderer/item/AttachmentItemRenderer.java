@@ -16,7 +16,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.apache.commons.lang3.tuple.Pair;
@@ -35,7 +35,7 @@ public class AttachmentItemRenderer extends BlockEntityWithoutLevelRenderer {
     @Override
     public void renderByItem(@Nonnull ItemStack stack, @Nonnull ItemDisplayContext transformType, @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource pBuffer, int pPackedLight, int pPackedOverlay) {
         if (stack.getItem() instanceof IAttachment iAttachment) {
-            ResourceLocation attachmentId = iAttachment.getAttachmentId(stack);
+            Identifier attachmentId = iAttachment.getAttachmentId(stack);
             poseStack.pushPose();
             TimelessAPI.getClientAttachmentIndex(attachmentId).ifPresentOrElse(attachmentIndex -> {
                 // GUI 特殊渲染
@@ -67,7 +67,7 @@ public class AttachmentItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     private void renderDefaultAttachment(@NotNull ItemDisplayContext transformType, @NotNull PoseStack poseStack, @NotNull MultiBufferSource pBuffer, int pPackedLight, int pPackedOverlay, ClientAttachmentIndex attachmentIndex, ClientAttachmentVariantIndex variant) {
         BedrockAttachmentModel model = attachmentIndex.getAttachmentModel();
-        ResourceLocation texture = attachmentIndex.getModelTexture();
+        Identifier texture = attachmentIndex.getModelTexture();
         if (variant != null && variant.isReplaceMode() && variant.getAttachmentModel() != null && variant.getModelTexture() != null) {
             model = variant.getAttachmentModel();
             texture = variant.getModelTexture();
@@ -75,7 +75,7 @@ public class AttachmentItemRenderer extends BlockEntityWithoutLevelRenderer {
         // 有模型？正常渲染
         if (model != null && texture != null) {
             // 调用低模
-            Pair<BedrockAttachmentModel, ResourceLocation> lodModel = attachmentIndex.getLodModel();
+            Pair<BedrockAttachmentModel, Identifier> lodModel = attachmentIndex.getLodModel();
             // 有低模、在高模渲染范围外、不是第一人称
             if (lodModel != null && !RenderDistance.inRenderHighPolyModelDistance(poseStack) && !transformType.firstPerson()) {
                 model = lodModel.getLeft();
@@ -102,7 +102,7 @@ public class AttachmentItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     private static void renderVariantOverlay(@NotNull ItemDisplayContext transformType, @NotNull PoseStack poseStack, int pPackedLight, int pPackedOverlay, ClientAttachmentVariantIndex variant, MultiBufferSource pBuffer) {
         BedrockAttachmentModel model = variant.getAttachmentModel();
-        ResourceLocation texture = variant.getModelTexture();
+        Identifier texture = variant.getModelTexture();
         if (model == null || texture == null) {
             return;
         }

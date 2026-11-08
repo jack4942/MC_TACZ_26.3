@@ -34,7 +34,7 @@ import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -162,7 +162,7 @@ public class FirstPersonRenderGunEvent {
         // 应用瞄准定位
         List<BedrockPart> idleNodePath = model.getIdleSightPath();
         List<BedrockPart> aimingNodePath = null;
-        ResourceLocation scopeId = iGun.getAttachmentId(stack, AttachmentType.SCOPE);
+        Identifier scopeId = iGun.getAttachmentId(stack, AttachmentType.SCOPE);
         if (scopeId.equals(DefaultAssets.EMPTY_ATTACHMENT_ID)) {
             scopeId = iGun.getBuiltInAttachmentId(stack, AttachmentType.SCOPE);
         }
@@ -288,12 +288,12 @@ public class FirstPersonRenderGunEvent {
         return matrix4f;
     }
 
-    private static Vector3f getScopeMountOffset(ItemStack gunItem, ResourceLocation scopeId,
+    private static Vector3f getScopeMountOffset(ItemStack gunItem, Identifier scopeId,
                                                 Optional<ClientAttachmentVariantIndex> scopeVariant) {
         Vector3f combinedOffset = new Vector3f();
         boolean hasOffset = false;
 
-        ResourceLocation adapterId = SlotAdapterHelper.getEffectiveSlotAdapter(gunItem, AttachmentType.SCOPE, scopeId);
+        Identifier adapterId = SlotAdapterHelper.getEffectiveSlotAdapter(gunItem, AttachmentType.SCOPE, scopeId);
         if (adapterId != null) {
             Vector3f adapterOffset = TimelessAPI.getClientSlotAdapterIndex(adapterId)
                     .map(ClientSlotAdapterIndex::getMountOffset)

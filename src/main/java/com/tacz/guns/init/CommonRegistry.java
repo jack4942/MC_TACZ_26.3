@@ -26,8 +26,8 @@ public final class CommonRegistry {
     @SubscribeEvent
     public static void registerCriteria(net.neoforged.neoforge.registries.RegisterEvent event) {
         event.register(net.minecraft.core.registries.Registries.TRIGGER_TYPE, helper -> {
-            helper.register(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tacz", "target_hit"), TargetHitTrigger.INSTANCE);
-            helper.register(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tacz", "gun_refit"), GunRefitTrigger.INSTANCE);
+            helper.register(net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "target_hit"), TargetHitTrigger.INSTANCE);
+            helper.register(net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "gun_refit"), GunRefitTrigger.INSTANCE);
         });
     }
 

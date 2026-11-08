@@ -37,7 +37,7 @@ import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.commands.arguments.ParticleArgument;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.registries.VanillaRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -57,7 +57,7 @@ import java.util.function.BiFunction;
  */
 @OnlyIn(Dist.CLIENT)
 public class GunDisplayInstance {
-    private final ResourceLocation displayId;
+    private final Identifier displayId;
     private final GunDisplay display;
     private @Nullable AdsPreset adsPreset;
     private final Object loadLock = new Object();
@@ -79,7 +79,7 @@ public class GunDisplayInstance {
 
     private String thirdPersonAnimation = "empty";
     private BedrockGunModel gunModel;
-    private @Nullable Pair<BedrockGunModel, ResourceLocation> lodModel;
+    private @Nullable Pair<BedrockGunModel, Identifier> lodModel;
 
     private final ExternalModelAssets externalModels = new ExternalModelAssets();
     private final ClientAssetLoadTask<ExternalGunModel> externalGunModel = externalModels.add(
@@ -90,7 +90,7 @@ public class GunDisplayInstance {
             }
     );
 
-    private final ClientAssetLoadTask<Pair<ExternalGunModel, ResourceLocation>> externalLodModel =
+    private final ClientAssetLoadTask<Pair<ExternalGunModel, Identifier>> externalLodModel =
             externalModels.add(
                     this::externalLodResource,
                     this::bakeExternalLodModel,
@@ -102,20 +102,20 @@ public class GunDisplayInstance {
     private LuaAnimationStateMachine<GunAnimationStateContext> animationStateMachine;
     private @Nullable LuaTable stateMachineParam;
 
-    private @Nullable ResourceLocation playerAnimator3rd = ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "rifle_default.player_animation");
+    private @Nullable Identifier playerAnimator3rd = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "rifle_default.player_animation");
     private boolean is3rdFixedHand = false;
     private Map<String, SoundData> sounds = Maps.newHashMap();
     private GunTransform transform = GunTransform.getDefault();
 
-    private ResourceLocation modelTexture;
-    private ResourceLocation slotTexture = MissingTextureAtlasSprite.getLocation();
-    private ResourceLocation hudTexture = MissingTextureAtlasSprite.getLocation();
-    private @Nullable ResourceLocation hudEmptyTexture;
+    private Identifier modelTexture;
+    private Identifier slotTexture = MissingTextureAtlasSprite.getLocation();
+    private Identifier hudTexture = MissingTextureAtlasSprite.getLocation();
+    private @Nullable Identifier hudEmptyTexture;
 
     private @Nullable ShellEjection shellEjection;
     private final ExternalShellRenderer externalShellRenderer = new ExternalShellRenderer();
     private @Nullable BedrockAmmoModel shellModel;
-    private @Nullable ResourceLocation shellTextureLocation;
+    private @Nullable Identifier shellTextureLocation;
     private @Nullable MuzzleFlash muzzleFlash;
     private LayerGunShow offhandShow = new LayerGunShow();
     private @Nullable Int2ObjectArrayMap<LayerGunShow> hotbarShow;
@@ -133,7 +133,7 @@ public class GunDisplayInstance {
     private @Nullable LaserConfig laserConfig;
     private boolean enableTransparency;
 
-    GunDisplayInstance(ResourceLocation displayId, GunDisplay display) {
+    GunDisplayInstance(Identifier displayId, GunDisplay display) {
         this.displayId = displayId;
         this.display = Objects.requireNonNull(display, "display");
         initBase(display);
@@ -142,11 +142,11 @@ public class GunDisplayInstance {
         }
     }
 
-    public static GunDisplayInstance create(ResourceLocation displayId, GunDisplay display)  throws IllegalArgumentException {
+    public static GunDisplayInstance create(Identifier displayId, GunDisplay display)  throws IllegalArgumentException {
         return new GunDisplayInstance(displayId, display);
     }
 
-    public ResourceLocation getDisplayId() {
+    public Identifier getDisplayId() {
         return displayId;
     }
 
@@ -401,8 +401,8 @@ public class GunDisplayInstance {
 
     // 基础数据直接读
     private void initBase(GunDisplay display) {
-        ResourceLocation presetId = display.getAdsPreset();
-        ResourceLocation legacyId = ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "legacy");
+        Identifier presetId = display.getAdsPreset();
+        Identifier legacyId = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "legacy");
         adsPreset = ClientAssetsManager.INSTANCE.getAdsPreset(presetId == null ? legacyId : presetId);
         if (adsPreset == null && presetId != null) {
             GunMod.LOGGER.warn("Missing ADS preset {} referenced by gun display {}; falling back to {}", presetId, displayId, legacyId);
@@ -470,12 +470,12 @@ public class GunDisplayInstance {
         String modelType = display.getModelType();
         BiFunction<BedrockModelPOJO, BedrockVersion, ? extends BedrockGunModel> constructor = GunModelTypeManager.getModelInstanceConstructor(modelType);
         // 检查模型
-        ResourceLocation modelLocation = display.getModelLocation();
+        Identifier modelLocation = display.getModelLocation();
         Preconditions.checkArgument(modelLocation != null, "display object missing model field");
         BedrockModelPOJO modelPOJO = ClientAssetsManager.INSTANCE.getBedrockModelPOJO(modelLocation);
         Preconditions.checkArgument(modelPOJO != null, "there is no corresponding model file");
         // 检查默认材质是否存在
-        ResourceLocation textureLocation = display.getModelTexture();
+        Identifier textureLocation = display.getModelTexture();
         Preconditions.checkArgument(textureLocation != null, "missing default texture");
         modelTexture = textureLocation;
         // 先判断是不是 1.10.0 版本基岩版模型文件
@@ -492,7 +492,7 @@ public class GunDisplayInstance {
     private void checkLod(GunDisplay display) {
         GunLod gunLod = display.getGunLod();
         if (gunLod != null) {
-            ResourceLocation texture = gunLod.getModelTexture();
+            Identifier texture = gunLod.getModelTexture();
             if (gunLod.getModelLocation() == null) {
                 return;
             }
@@ -517,7 +517,7 @@ public class GunDisplayInstance {
     }
 
     private void checkAnimation(GunDisplay display) {
-        ResourceLocation location = display.getAnimationLocation();
+        Identifier location = display.getAnimationLocation();
         AnimationController controller;
         if (location == null) {
             controller = new AnimationController(Lists.newArrayList(), gunModel);
@@ -534,7 +534,7 @@ public class GunDisplayInstance {
                 throw new IllegalArgumentException("animation not found: " + location);
             }
             // 将默认动画填入动画控制器
-            ResourceLocation defaultAnimation = display.getDefaultAnimation();
+            Identifier defaultAnimation = display.getDefaultAnimation();
             if (defaultAnimation != null) {
                 BedrockAnimationFile animationFile = ClientAssetsManager.INSTANCE.getBedrockAnimations(defaultAnimation);
                 if (animationFile == null) {
@@ -563,10 +563,10 @@ public class GunDisplayInstance {
             }
         }
         // 初始化动画状态机，将动画控制器封装进去。
-        ResourceLocation stateMachineLocation = display.getStateMachineLocation();
+        Identifier stateMachineLocation = display.getStateMachineLocation();
         if (stateMachineLocation == null) {
             // 如果没指定状态机，则使用默认状态机
-            stateMachineLocation = ResourceLocation.fromNamespaceAndPath("tacz", "default_state_machine");
+            stateMachineLocation = Identifier.fromNamespaceAndPath("tacz", "default_state_machine");
         }
         LuaTable script = ClientAssetsManager.INSTANCE.getScript(stateMachineLocation);
         if (script != null) {
@@ -594,14 +594,14 @@ public class GunDisplayInstance {
             return;
         }
         // 部分音效为默认音效，不存在则需要添加默认音效
-        soundMaps.putIfAbsent(SoundManager.DRY_FIRE_SOUND, SoundData.of(ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, SoundManager.DRY_FIRE_SOUND)));
-        soundMaps.putIfAbsent(SoundManager.FIRE_SELECT, SoundData.of(ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, SoundManager.FIRE_SELECT)));
-        soundMaps.putIfAbsent(SoundManager.HEAD_HIT_SOUND, SoundData.of(ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, SoundManager.HEAD_HIT_SOUND)));
-        soundMaps.putIfAbsent(SoundManager.FLESH_HIT_SOUND, SoundData.of(ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, SoundManager.FLESH_HIT_SOUND)));
-        soundMaps.putIfAbsent(SoundManager.KILL_SOUND, SoundData.of(ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, SoundManager.KILL_SOUND)));
-        soundMaps.putIfAbsent(SoundManager.MELEE_BAYONET, SoundData.of(ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "melee_bayonet/melee_bayonet_01")));
-        soundMaps.putIfAbsent(SoundManager.MELEE_STOCK, SoundData.of(ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "melee_stock/melee_stock_01")));
-        soundMaps.putIfAbsent(SoundManager.MELEE_PUSH, SoundData.of(ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "melee_stock/melee_stock_02")));
+        soundMaps.putIfAbsent(SoundManager.DRY_FIRE_SOUND, SoundData.of(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, SoundManager.DRY_FIRE_SOUND)));
+        soundMaps.putIfAbsent(SoundManager.FIRE_SELECT, SoundData.of(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, SoundManager.FIRE_SELECT)));
+        soundMaps.putIfAbsent(SoundManager.HEAD_HIT_SOUND, SoundData.of(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, SoundManager.HEAD_HIT_SOUND)));
+        soundMaps.putIfAbsent(SoundManager.FLESH_HIT_SOUND, SoundData.of(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, SoundManager.FLESH_HIT_SOUND)));
+        soundMaps.putIfAbsent(SoundManager.KILL_SOUND, SoundData.of(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, SoundManager.KILL_SOUND)));
+        soundMaps.putIfAbsent(SoundManager.MELEE_BAYONET, SoundData.of(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "melee_bayonet/melee_bayonet_01")));
+        soundMaps.putIfAbsent(SoundManager.MELEE_STOCK, SoundData.of(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "melee_stock/melee_stock_01")));
+        soundMaps.putIfAbsent(SoundManager.MELEE_PUSH, SoundData.of(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "melee_stock/melee_stock_02")));
         sounds.putAll(soundMaps);
     }
 
@@ -739,17 +739,17 @@ public class GunDisplayInstance {
     }
 
     @Nullable
-    public Pair<BedrockGunModel, ResourceLocation> getLodModel() {
+    public Pair<BedrockGunModel, Identifier> getLodModel() {
         ensureLodLoaded();
         return lodModel;
     }
 
     /** 与旧 LOD 选择对应的独立 SBM 模型，仍由调用方按距离选择。 */
-    public @Nullable Pair<ExternalGunModel, ResourceLocation> getExternalLodModel() {
+    public @Nullable Pair<ExternalGunModel, Identifier> getExternalLodModel() {
         return externalLodModel.getIfReady();
     }
 
-    private @Nullable Pair<ExternalGunModel, ResourceLocation> bakeExternalLodModel() {
+    private @Nullable Pair<ExternalGunModel, Identifier> bakeExternalLodModel() {
         if (lodLoadFailed) {
             return null;
         }
@@ -780,11 +780,11 @@ public class GunDisplayInstance {
         return externalModels;
     }
 
-    private ResourceLocation externalModelResource() {
+    private Identifier externalModelResource() {
         return display.getModelLocation();
     }
 
-    private ResourceLocation externalLodResource() {
+    private Identifier externalLodResource() {
         GunLod lod = display.getGunLod();
         if (lod != null && lod.getModelLocation() != null) {
             return lod.getModelLocation();
@@ -812,20 +812,20 @@ public class GunDisplayInstance {
         return transform;
     }
 
-    public ResourceLocation getSlotTexture() {
+    public Identifier getSlotTexture() {
         return slotTexture;
     }
 
-    public ResourceLocation getHUDTexture() {
+    public Identifier getHUDTexture() {
         return hudTexture;
     }
 
     @Nullable
-    public ResourceLocation getHudEmptyTexture() {
+    public Identifier getHudEmptyTexture() {
         return hudEmptyTexture;
     }
 
-    public ResourceLocation getModelTexture() {
+    public Identifier getModelTexture() {
         ensureModelLoaded();
         return modelTexture != null ? modelTexture : MissingTextureAtlasSprite.getLocation();
     }
@@ -850,7 +850,7 @@ public class GunDisplayInstance {
     }
 
     @Nullable
-    public ResourceLocation getShellTextureLocation() {
+    public Identifier getShellTextureLocation() {
         ensureModelLoaded();
         return shellTextureLocation;
     }
@@ -917,7 +917,7 @@ public class GunDisplayInstance {
         return showCrosshair;
     }
 
-    public @Nullable ResourceLocation getPlayerAnimator3rd() {
+    public @Nullable Identifier getPlayerAnimator3rd() {
         return playerAnimator3rd;
     }
 

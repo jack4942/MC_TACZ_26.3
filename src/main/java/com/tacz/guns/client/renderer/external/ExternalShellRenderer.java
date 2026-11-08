@@ -13,7 +13,7 @@ import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -48,7 +48,7 @@ public final class ExternalShellRenderer {
         if (shells.isEmpty()) return;
 
         BedrockAmmoModel model = display.getShellModel();
-        ResourceLocation texture = display.getShellTextureLocation();
+        Identifier texture = display.getShellTextureLocation();
         if (model == null || texture == null) {
             var ammoIndex = TimelessAPI.getClientAmmoIndex(gunData.getAmmoId()).orElse(null);
             if (ammoIndex == null) return;
@@ -74,7 +74,7 @@ public final class ExternalShellRenderer {
     }
 
     private static void renderShell(Shell shell, long now, ShellEjection ejection, BedrockAmmoModel model,
-                                    ResourceLocation texture, MultiBufferSource buffers,
+                                    Identifier texture, MultiBufferSource buffers,
                                     int packedLight, int packedOverlay) {
         PoseStack pose = new PoseStack();
         pose.last().pose().set(shell.pose);

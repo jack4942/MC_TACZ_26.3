@@ -6,7 +6,7 @@ import com.tacz.guns.client.resource.pojo.display.IDisplay;
 import com.tacz.guns.client.resource.pojo.display.LaserConfig;
 import com.tacz.guns.client.resource.pojo.display.SoundData;
 import com.tacz.guns.client.resource.pojo.display.gun.TextShow;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.joml.Vector3f;
 
 import javax.annotation.Nullable;
@@ -17,13 +17,13 @@ public class AttachmentDisplay implements IDisplay {
     private LaserConfig laserConfig;
 
     @SerializedName("slot")
-    private ResourceLocation slotTextureLocation;
+    private Identifier slotTextureLocation;
 
     @SerializedName("model")
-    private ResourceLocation model;
+    private Identifier model;
 
     @SerializedName("texture")
-    private ResourceLocation texture;
+    private Identifier texture;
 
     @SerializedName("lod")
     @Nullable
@@ -86,15 +86,15 @@ public class AttachmentDisplay implements IDisplay {
     @Nullable
     private Vector3f mountOffset;
 
-    public ResourceLocation getSlotTextureLocation() {
+    public Identifier getSlotTextureLocation() {
         return slotTextureLocation;
     }
 
-    public ResourceLocation getModel() {
+    public Identifier getModel() {
         return model;
     }
 
-    public ResourceLocation getTexture() {
+    public Identifier getTexture() {
         return texture;
     }
 

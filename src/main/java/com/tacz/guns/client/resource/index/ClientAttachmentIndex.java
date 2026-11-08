@@ -25,7 +25,7 @@ import com.tacz.guns.resource.pojo.data.attachment.AttachmentData;
 import com.tacz.guns.util.ColorHex;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.Nullable;
@@ -39,12 +39,12 @@ import java.util.concurrent.CompletionException;
 
 public class ClientAttachmentIndex {
     private final Object modelLoadLock = new Object();
-    private final Map<ResourceLocation, ClientAttachmentSkinIndex> skinIndexMap = Maps.newHashMap();
+    private final Map<Identifier, ClientAttachmentSkinIndex> skinIndexMap = Maps.newHashMap();
     private String name;
     private AttachmentDisplay display;
     private @Nullable BedrockAttachmentModel attachmentModel;
-    private @Nullable ResourceLocation modelTexture;
-    private @Nullable Pair<BedrockAttachmentModel, ResourceLocation> lodModel;
+    private @Nullable Identifier modelTexture;
+    private @Nullable Pair<BedrockAttachmentModel, Identifier> lodModel;
 
     private final ExternalModelAssets externalModels = new ExternalModelAssets();
     private final ClientAssetLoadTask<ExternalGunModel> externalModel = externalModels.add(
@@ -55,7 +55,7 @@ public class ClientAttachmentIndex {
             }
     );
 
-    private final ClientAssetLoadTask<Pair<ExternalGunModel, ResourceLocation>> externalLodModel =
+    private final ClientAssetLoadTask<Pair<ExternalGunModel, Identifier>> externalLodModel =
             externalModels.add(
                     this::externalLodResource,
                     this::bakeExternalLodModel,
@@ -64,7 +64,7 @@ public class ClientAttachmentIndex {
                     }
             );
 
-    private ResourceLocation slotTexture;
+    private Identifier slotTexture;
     private AttachmentData data;
     private float[] viewsFov;
     private float @Nullable [] zoom;
@@ -90,7 +90,7 @@ public class ClientAttachmentIndex {
     private ClientAttachmentIndex() {
     }
 
-    public static ClientAttachmentIndex getInstance(ResourceLocation registryName, AttachmentIndexPOJO indexPOJO) throws IllegalArgumentException {
+    public static ClientAttachmentIndex getInstance(Identifier registryName, AttachmentIndexPOJO indexPOJO) throws IllegalArgumentException {
         ClientAttachmentIndex index = new ClientAttachmentIndex();
         checkIndex(indexPOJO, index);
         AttachmentDisplay display = checkDisplay(indexPOJO, index);
@@ -112,7 +112,7 @@ public class ClientAttachmentIndex {
 
     @Nonnull
     private static AttachmentDisplay checkDisplay(AttachmentIndexPOJO indexPOJO, ClientAttachmentIndex index) {
-        ResourceLocation pojoDisplay = indexPOJO.getDisplay();
+        Identifier pojoDisplay = indexPOJO.getDisplay();
         Preconditions.checkArgument(pojoDisplay != null, "index object missing display field");
         AttachmentDisplay display = ClientAssetsManager.INSTANCE.getAttachmentDisplay(pojoDisplay);
         Preconditions.checkArgument(display != null, "there is no corresponding display file");
@@ -182,7 +182,7 @@ public class ClientAttachmentIndex {
     }
 
     private static void checkData(AttachmentIndexPOJO indexPOJO, ClientAttachmentIndex index) {
-        ResourceLocation dataId = indexPOJO.getData();
+        Identifier dataId = indexPOJO.getData();
         Preconditions.checkArgument(dataId != null, "index object missing pojoData field");
         AttachmentData data = CommonAssetsManager.get().getAttachmentData(dataId);
         Preconditions.checkArgument(data != null, "there is no corresponding data file");
@@ -289,7 +289,7 @@ public class ClientAttachmentIndex {
     }
 
     @Nullable
-    public static BedrockAttachmentModel getOrLoadAttachmentModel(@Nullable ResourceLocation modelLocation) {
+    public static BedrockAttachmentModel getOrLoadAttachmentModel(@Nullable Identifier modelLocation) {
         if (modelLocation == null) {
             return null;
         }
@@ -317,7 +317,7 @@ public class ClientAttachmentIndex {
     private static void checkLod(AttachmentDisplay display, ClientAttachmentIndex index) {
         AttachmentLod gunLod = display.getAttachmentLod();
         if (gunLod != null) {
-            ResourceLocation texture = gunLod.getModelTexture();
+            Identifier texture = gunLod.getModelTexture();
             if (gunLod.getModelLocation() == null) {
                 return;
             }
@@ -404,11 +404,11 @@ public class ClientAttachmentIndex {
     }
 
     @Nullable
-    public Pair<ExternalGunModel, ResourceLocation> getExternalLodModel() {
+    public Pair<ExternalGunModel, Identifier> getExternalLodModel() {
         return externalLodModel.getIfReady();
     }
 
-    private @Nullable Pair<ExternalGunModel, ResourceLocation> bakeExternalLodModel() {
+    private @Nullable Pair<ExternalGunModel, Identifier> bakeExternalLodModel() {
         if (!loadModelsForExternalCapture() || lodModel == null) {
             return null;
         }
@@ -428,7 +428,7 @@ public class ClientAttachmentIndex {
         return externalModels;
     }
 
-    private ResourceLocation externalLodResource() {
+    private Identifier externalLodResource() {
         AttachmentLod lod = display.getAttachmentLod();
         if (lod != null && lod.getModelLocation() != null) {
             return lod.getModelLocation();
@@ -437,18 +437,18 @@ public class ClientAttachmentIndex {
     }
 
     @Nullable
-    public ResourceLocation getModelTexture() {
+    public Identifier getModelTexture() {
         ensureModelsLoaded();
         return modelTexture;
     }
 
     @Nullable
-    public Pair<BedrockAttachmentModel, ResourceLocation> getLodModel() {
+    public Pair<BedrockAttachmentModel, Identifier> getLodModel() {
         ensureModelsLoaded();
         return lodModel;
     }
 
-    public ResourceLocation getSlotTexture() {
+    public Identifier getSlotTexture() {
         return slotTexture;
     }
 
@@ -474,7 +474,7 @@ public class ClientAttachmentIndex {
 
     @Deprecated
     @Nullable
-    public ClientAttachmentSkinIndex getSkinIndex(@Nullable ResourceLocation skinName) {
+    public ClientAttachmentSkinIndex getSkinIndex(@Nullable Identifier skinName) {
         return null;
     }
 

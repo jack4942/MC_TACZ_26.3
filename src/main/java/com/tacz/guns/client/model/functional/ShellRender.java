@@ -17,7 +17,7 @@ import com.tacz.guns.util.RenderHelper;
 import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3f;
@@ -55,7 +55,7 @@ public class ShellRender implements IFunctionalRenderer {
             return;
         }
         BedrockAmmoModel model = display.getShellModel();
-        ResourceLocation location = display.getShellTextureLocation();
+        Identifier location = display.getShellTextureLocation();
         if (model == null || location == null) {
             var ammoIndex = TimelessAPI.getClientAmmoIndex(gunData.getAmmoId()).orElse(null);
             if (ammoIndex == null) {
@@ -68,7 +68,7 @@ public class ShellRender implements IFunctionalRenderer {
             return;
         }
         BedrockAmmoModel shellModel = model;
-        ResourceLocation shellTexture = location;
+        Identifier shellTexture = location;
         long lifeTime = (long) (shellEjection.getLivingTime() * 1000);
 
         checkShellQueue(lifeTime);
@@ -91,7 +91,7 @@ public class ShellRender implements IFunctionalRenderer {
         });
     }
 
-    private void renderSingleShell(ItemDisplayContext transformType1, int light, int overlay, Data data, Vector3f initialVelocity, Vector3f acceleration, Vector3f angularVelocity, BedrockAmmoModel model, ResourceLocation location, MultiBufferSource bufferSource) {
+    private void renderSingleShell(ItemDisplayContext transformType1, int light, int overlay, Data data, Vector3f initialVelocity, Vector3f acceleration, Vector3f angularVelocity, BedrockAmmoModel model, Identifier location, MultiBufferSource bufferSource) {
         // 再检查一次
         if (data.epoch != GunTime.epoch() || data.normal == null && data.pose == null) {
             return;

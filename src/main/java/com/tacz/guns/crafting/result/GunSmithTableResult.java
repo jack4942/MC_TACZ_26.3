@@ -14,7 +14,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -25,7 +25,7 @@ public class GunSmithTableResult {
     public static final Codec<GunSmithTableResult> CODEC = ExtraCodecs.catchDecoderException(Codec.of(GunSmithTableResult::encode, GunSmithTableResult::decode));
     public static final StreamCodec<RegistryFriendlyByteBuf, GunSmithTableResult> STREAM_CODEC = StreamCodec.composite(
         ItemStack.OPTIONAL_STREAM_CODEC, GunSmithTableResult::getResult,
-        ResourceLocation.STREAM_CODEC, GunSmithTableResult::getGroup,
+        Identifier.STREAM_CODEC, GunSmithTableResult::getGroup,
         GunSmithTableResult::new
     );
 
@@ -43,16 +43,16 @@ public class GunSmithTableResult {
             }
             DataComponentPatch components = DataComponentPatch.CODEC.optionalFieldOf("components", DataComponentPatch.EMPTY)
                 .decode(ops, map).getOrThrow();
-            ResourceLocation tabOverride = Codec.STRING.optionalFieldOf("group").decode(ops, map).getOrThrow()
+            Identifier tabOverride = Codec.STRING.optionalFieldOf("group").decode(ops, map).getOrThrow()
                 .map(raw -> raw.contains(":") ? raw : GunMod.MOD_ID + ":" + raw)
-                .map(ResourceLocation::tryParse).orElse(null);
+                .map(Identifier::tryParse).orElse(null);
 
             GunSmithTableResult result;
             switch (typeName) {
                 case GunSmithTableResult.GUN,
                      GunSmithTableResult.AMMO,
                      GunSmithTableResult.ATTACHMENT -> {
-                    ResourceLocation id = ResourceLocation.CODEC.fieldOf("id").decode(ops, map).getOrThrow();
+                    Identifier id = Identifier.CODEC.fieldOf("id").decode(ops, map).getOrThrow();
                     RawGunTableResult raw = new RawGunTableResult(typeName, id, count);
                     if (extraTag != null) raw.setNbt(extraTag);
                     raw.setComponents(components);
@@ -88,12 +88,12 @@ public class GunSmithTableResult {
     public static final String CUSTOM = "custom";
 
     private ItemStack result = ItemStack.EMPTY;
-    private ResourceLocation group = null;
+    private Identifier group = null;
 
     @Nullable
     private RawGunTableResult raw = null;
 
-    public GunSmithTableResult(ItemStack result, @Nullable ResourceLocation group) {
+    public GunSmithTableResult(ItemStack result, @Nullable Identifier group) {
         this.result = result;
         this.group = group==null ? TabConfig.TAB_EMPTY : group;
     }
@@ -103,7 +103,7 @@ public class GunSmithTableResult {
         this.raw = raw;
     }
 
-    public GunSmithTableResult(@NotNull RawGunTableResult raw, @Nullable ResourceLocation group) {
+    public GunSmithTableResult(@NotNull RawGunTableResult raw, @Nullable Identifier group) {
         this.raw = raw;
         this.group = group==null ? TabConfig.TAB_EMPTY : group;
     }
@@ -123,7 +123,7 @@ public class GunSmithTableResult {
         return result;
     }
 
-    public ResourceLocation getGroup() {
+    public Identifier getGroup() {
         return group;
     }
 }

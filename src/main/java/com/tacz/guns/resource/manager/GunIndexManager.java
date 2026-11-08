@@ -6,7 +6,7 @@ import com.google.gson.JsonObject;
 import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.index.CommonGunIndex;
 import com.tacz.guns.resource.network.DataType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.profiling.ProfilerFiller;
 
@@ -18,10 +18,10 @@ public class GunIndexManager extends CommonDataManager<CommonGunIndex> {
     }
 
     @Override
-    protected void apply(Map<ResourceLocation, JsonElement> objects, ResourceManager resourceManager, ProfilerFiller profiler) {
+    protected void apply(Map<Identifier, JsonElement> objects, ResourceManager resourceManager, ProfilerFiller profiler) {
         super.apply(objects, resourceManager, profiler);
 
-        ImmutableMap.Builder<ResourceLocation, String> builder = ImmutableMap.builder();
+        ImmutableMap.Builder<Identifier, String> builder = ImmutableMap.builder();
         objects.forEach((id, element) -> {
             CommonGunIndex index = getData(id);
             if (index == null) {

@@ -8,7 +8,7 @@ import com.tacz.guns.resource.index.CommonSlotAdapterIndex;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,7 +22,7 @@ public final class SlotAdapterHelper {
     private SlotAdapterHelper() {
     }
 
-    public static void setSlotAdapter(ItemStack holder, AttachmentType type, ResourceLocation adapterId) {
+    public static void setSlotAdapter(ItemStack holder, AttachmentType type, Identifier adapterId) {
         if (holder.isEmpty() || type == null || adapterId == null) {
             return;
         }
@@ -36,7 +36,7 @@ public final class SlotAdapterHelper {
 
     @Nullable
     @SuppressWarnings("deprecation")
-    public static ResourceLocation getSlotAdapter(ItemStack holder, AttachmentType type) {
+    public static Identifier getSlotAdapter(ItemStack holder, AttachmentType type) {
         if (holder.isEmpty() || type == null) {
             return null;
         }
@@ -50,7 +50,7 @@ public final class SlotAdapterHelper {
         if (!adapters.contains(key, Tag.TAG_STRING)) {
             return null;
         }
-        return ResourceLocation.tryParse(adapters.getString(key));
+        return Identifier.tryParse(adapters.getString(key));
     }
 
     public static void removeSlotAdapter(ItemStack holder, AttachmentType type) {
@@ -70,13 +70,13 @@ public final class SlotAdapterHelper {
         }));
     }
 
-    public static boolean allowsDirectAttachment(ItemStack gun, ResourceLocation attachmentId) {
-        ResourceLocation hostGunId = getHostGunId(gun);
+    public static boolean allowsDirectAttachment(ItemStack gun, Identifier attachmentId) {
+        Identifier hostGunId = getHostGunId(gun);
         return hostGunId != null && attachmentId != null && AllowAttachmentTagMatcher.match(hostGunId, attachmentId);
     }
 
-    public static List<Map.Entry<ResourceLocation, CommonSlotAdapterIndex>> getAvailableSlotAdapters(ItemStack gun, AttachmentType attachmentType) {
-        ResourceLocation hostGunId = getHostGunId(gun);
+    public static List<Map.Entry<Identifier, CommonSlotAdapterIndex>> getAvailableSlotAdapters(ItemStack gun, AttachmentType attachmentType) {
+        Identifier hostGunId = getHostGunId(gun);
         if (hostGunId == null || attachmentType == null || attachmentType == AttachmentType.NONE) {
             return List.of();
         }
@@ -85,10 +85,10 @@ public final class SlotAdapterHelper {
             return List.of();
         }
 
-        LinkedHashMap<ResourceLocation, CommonSlotAdapterIndex> candidates = new LinkedHashMap<>();
-        Set<ResourceLocation> visitedTags = new HashSet<>();
+        LinkedHashMap<Identifier, CommonSlotAdapterIndex> candidates = new LinkedHashMap<>();
+        Set<Identifier> visitedTags = new HashSet<>();
         for (String value : allowList) {
-            ResourceLocation tagId = parseTag(value);
+            Identifier tagId = parseTag(value);
             if (tagId == null || !tagId.getPath().startsWith(ADAPTER_TAG_PATH_PREFIX)) {
                 continue;
             }
@@ -97,7 +97,7 @@ public final class SlotAdapterHelper {
         return candidates.entrySet().stream().map(entry -> Map.entry(entry.getKey(), entry.getValue())).toList();
     }
 
-    public static boolean isSlotAdapterAvailable(ItemStack gun, AttachmentType attachmentType, ResourceLocation adapterId) {
+    public static boolean isSlotAdapterAvailable(ItemStack gun, AttachmentType attachmentType, Identifier adapterId) {
         if (adapterId == null) {
             return false;
         }
@@ -105,19 +105,19 @@ public final class SlotAdapterHelper {
     }
 
     @Nullable
-    public static ResourceLocation getSelectedAvailableSlotAdapter(ItemStack gun, AttachmentType attachmentType) {
-        ResourceLocation selected = getSlotAdapter(gun, attachmentType);
+    public static Identifier getSelectedAvailableSlotAdapter(ItemStack gun, AttachmentType attachmentType) {
+        Identifier selected = getSlotAdapter(gun, attachmentType);
         if (selected == null) {
             return null;
         }
         return isSlotAdapterAvailable(gun, attachmentType, selected) ? selected : null;
     }
 
-    public static boolean allowsAttachment(ItemStack gun, AttachmentType attachmentType, ResourceLocation attachmentId) {
+    public static boolean allowsAttachment(ItemStack gun, AttachmentType attachmentType, Identifier attachmentId) {
         if (attachmentType == null || attachmentType == AttachmentType.NONE || attachmentId == null) {
             return false;
         }
-        ResourceLocation selected = getSelectedAvailableSlotAdapter(gun, attachmentType);
+        Identifier selected = getSelectedAvailableSlotAdapter(gun, attachmentType);
         if (selected == null) {
             return allowsDirectAttachment(gun, attachmentId);
         }
@@ -127,8 +127,8 @@ public final class SlotAdapterHelper {
     }
 
     @Nullable
-    public static ResourceLocation getEffectiveSlotAdapter(ItemStack gun, AttachmentType attachmentType, ResourceLocation attachmentId) {
-        ResourceLocation selected = getSelectedAvailableSlotAdapter(gun, attachmentType);
+    public static Identifier getEffectiveSlotAdapter(ItemStack gun, AttachmentType attachmentType, Identifier attachmentId) {
+        Identifier selected = getSelectedAvailableSlotAdapter(gun, attachmentType);
         if (selected == null || attachmentId == null) {
             return null;
         }
@@ -142,9 +142,9 @@ public final class SlotAdapterHelper {
         return getHostGunId(holder) != null;
     }
 
-    private static void expandAdapterTag(ResourceLocation tagId, AttachmentType attachmentType,
-                                         Set<ResourceLocation> visitedTags,
-                                         LinkedHashMap<ResourceLocation, CommonSlotAdapterIndex> candidates) {
+    private static void expandAdapterTag(Identifier tagId, AttachmentType attachmentType,
+                                         Set<Identifier> visitedTags,
+                                         LinkedHashMap<Identifier, CommonSlotAdapterIndex> candidates) {
         if (!visitedTags.add(tagId)) {
             return;
         }
@@ -153,12 +153,12 @@ public final class SlotAdapterHelper {
             return;
         }
         for (String value : content) {
-            ResourceLocation nestedTag = parseTag(value);
+            Identifier nestedTag = parseTag(value);
             if (nestedTag != null) {
                 expandAdapterTag(nestedTag, attachmentType, visitedTags, candidates);
                 continue;
             }
-            ResourceLocation adapterId = ResourceLocation.tryParse(value);
+            Identifier adapterId = Identifier.tryParse(value);
             if (adapterId == null || candidates.containsKey(adapterId)) {
                 continue;
             }
@@ -169,11 +169,11 @@ public final class SlotAdapterHelper {
     }
 
     @Nullable
-    private static ResourceLocation parseTag(String value) {
+    private static Identifier parseTag(String value) {
         if (value == null || !value.startsWith(TAG_PREFIX)) {
             return null;
         }
-        return ResourceLocation.tryParse(value.substring(TAG_PREFIX.length()));
+        return Identifier.tryParse(value.substring(TAG_PREFIX.length()));
     }
 
     private static String slotKey(AttachmentType type) {
@@ -181,7 +181,7 @@ public final class SlotAdapterHelper {
     }
 
     @Nullable
-    private static ResourceLocation getHostGunId(ItemStack holder) {
+    private static Identifier getHostGunId(ItemStack holder) {
         IGun gun = IGun.getIGunOrNull(holder);
         return gun == null ? null : gun.getGunId(holder);
     }

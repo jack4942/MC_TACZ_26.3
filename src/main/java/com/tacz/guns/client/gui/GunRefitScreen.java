@@ -25,7 +25,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import org.apache.commons.lang3.tuple.Pair;
@@ -35,10 +35,10 @@ import java.util.*;
 
 //@net.neoforged.fml.common.EventBusSubscriber(value = Dist.CLIENT, modid = GunMod.MOD_ID)
 public class GunRefitScreen extends Screen {
-    public static final ResourceLocation SLOT_TEXTURE = ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/refit_slot.png");
-    public static final ResourceLocation TURN_PAGE_TEXTURE = ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/refit_turn_page.png");
-    public static final ResourceLocation UNLOAD_TEXTURE = ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/refit_unload.png");
-    public static final ResourceLocation ICONS_TEXTURE = ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/refit_slot_icons.png");
+    public static final Identifier SLOT_TEXTURE = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/refit_slot.png");
+    public static final Identifier TURN_PAGE_TEXTURE = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/refit_turn_page.png");
+    public static final Identifier UNLOAD_TEXTURE = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/refit_unload.png");
+    public static final Identifier ICONS_TEXTURE = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/refit_slot_icons.png");
 
     public static final int ICON_UV_SIZE = 32;
     public static final int SLOT_SIZE = 18;
@@ -174,7 +174,7 @@ public class GunRefitScreen extends Screen {
             return;
         }
         AttachmentType attachmentType = RefitTransform.getCurrentTransformType();
-        Set<ResourceLocation> displayedAttachmentIds = new HashSet<>();
+        Set<Identifier> displayedAttachmentIds = new HashSet<>();
         List<RefitAttachmentEntry> attachmentEntries = new ArrayList<>();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack inventoryItem = inventory.getItem(i);
@@ -343,15 +343,15 @@ public class GunRefitScreen extends Screen {
         if (!(attachmentItem.getItem() instanceof IAttachment attachment)) {
             return;
         }
-        ResourceLocation attachmentId = attachment.getAttachmentId(attachmentItem);
-        List<Map.Entry<ResourceLocation, CommonAttachmentVariantIndex>> variants = TimelessAPI.getAllCommonAttachmentVariantIndex().stream()
+        Identifier attachmentId = attachment.getAttachmentId(attachmentItem);
+        List<Map.Entry<Identifier, CommonAttachmentVariantIndex>> variants = TimelessAPI.getAllCommonAttachmentVariantIndex().stream()
                 .filter(entry -> entry.getValue().appliesTo(attachmentId))
                 .sorted(Comparator.comparingInt(entry -> entry.getValue().getSort()))
                 .toList();
         if (variants.isEmpty()) {
             return;
         }
-        ResourceLocation current = VariantHelper.getVariant(attachmentItem);
+        Identifier current = VariantHelper.getVariant(attachmentItem);
         Component standardLabel = current == null
                 ? Component.literal("> ").append(Component.translatable("gui.tacz.refit.variant_default"))
                 : Component.translatable("gui.tacz.refit.variant_default");
@@ -360,8 +360,8 @@ public class GunRefitScreen extends Screen {
             this.init();
         }));
         int currentY = y + VARIANT_BUTTON_HEIGHT + VARIANT_BUTTON_SPACING;
-        for (Map.Entry<ResourceLocation, CommonAttachmentVariantIndex> entry : variants) {
-            ResourceLocation variantId = entry.getKey();
+        for (Map.Entry<Identifier, CommonAttachmentVariantIndex> entry : variants) {
+            Identifier variantId = entry.getKey();
             Component name = Component.translatable(entry.getValue().getPojo().getName());
             Component label = variantId.equals(current) ? Component.literal("> ").append(name) : name;
             this.addRenderableWidget(new FlatColorButton(x, currentY, VARIANT_BUTTON_WIDTH, VARIANT_BUTTON_HEIGHT, label, b -> {
@@ -374,12 +374,12 @@ public class GunRefitScreen extends Screen {
 
     private void addSlotAdapterButtons(AttachmentType type, ItemStack attachmentItem, Inventory inventory, int x, int y) {
         ItemStack gunItem = inventory.getItem(inventory.selected);
-        List<Map.Entry<ResourceLocation, CommonSlotAdapterIndex>> adapters = SlotAdapterHelper.getAvailableSlotAdapters(gunItem, type);
+        List<Map.Entry<Identifier, CommonSlotAdapterIndex>> adapters = SlotAdapterHelper.getAvailableSlotAdapters(gunItem, type);
         if (adapters.isEmpty()) {
             return;
         }
 
-        ResourceLocation attachmentId = null;
+        Identifier attachmentId = null;
         if (!attachmentItem.isEmpty()) {
             IAttachment attachment = IAttachment.getIAttachmentOrNull(attachmentItem);
             if (attachment == null || attachment.getType(attachmentItem) != type) {
@@ -388,8 +388,8 @@ public class GunRefitScreen extends Screen {
             attachmentId = attachment.getAttachmentId(attachmentItem);
         }
 
-        ResourceLocation current = SlotAdapterHelper.getSelectedAvailableSlotAdapter(gunItem, type);
-        ResourceLocation currentAttachmentId = attachmentId;
+        Identifier current = SlotAdapterHelper.getSelectedAvailableSlotAdapter(gunItem, type);
+        Identifier currentAttachmentId = attachmentId;
         int currentY = y;
 
         boolean noneSelected = current == null;
@@ -408,8 +408,8 @@ public class GunRefitScreen extends Screen {
         this.addRenderableWidget(noneButton);
         currentY += VARIANT_BUTTON_HEIGHT + VARIANT_BUTTON_SPACING;
 
-        for (Map.Entry<ResourceLocation, CommonSlotAdapterIndex> entry : adapters) {
-            ResourceLocation adapterId = entry.getKey();
+        for (Map.Entry<Identifier, CommonSlotAdapterIndex> entry : adapters) {
+            Identifier adapterId = entry.getKey();
             Component name = Component.translatable(entry.getValue().getPojo().getName());
             Component label = adapterId.equals(current) ? Component.literal("> ").append(name) : name;
             FlatColorButton adapterButton = new FlatColorButton(x, currentY, VARIANT_BUTTON_WIDTH, VARIANT_BUTTON_HEIGHT, label, b -> {
@@ -445,8 +445,8 @@ public class GunRefitScreen extends Screen {
         this.init();
     }
 
-    private static List<ItemStack> getVirtualOemAttachments(ItemStack gunItem, IGun iGun, AttachmentType type, Set<ResourceLocation> excludedAttachmentIds) {
-        ResourceLocation currentAttachmentId = iGun.getAttachmentId(gunItem, type);
+    private static List<ItemStack> getVirtualOemAttachments(ItemStack gunItem, IGun iGun, AttachmentType type, Set<Identifier> excludedAttachmentIds) {
+        Identifier currentAttachmentId = iGun.getAttachmentId(gunItem, type);
         return TimelessAPI.getAllCommonAttachmentIndex().stream()
                 .filter(entry -> entry.getValue().getType() == type)
                 .filter(entry -> VirtualOemAttachment.isAllowedVirtualOem(iGun.getGunId(gunItem), entry.getKey(), type))

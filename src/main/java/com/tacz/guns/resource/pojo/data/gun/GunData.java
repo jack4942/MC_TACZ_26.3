@@ -10,7 +10,7 @@ import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.resource.modifier.AttachmentCacheProperty;
 import com.tacz.guns.resource.modifier.custom.RpmModifier;
 import com.tacz.guns.resource.pojo.data.attachment.AttachmentData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -24,7 +24,7 @@ import java.util.Map;
 
 public class GunData {
     @SerializedName("ammo")
-    private ResourceLocation ammoId = null;
+    private Identifier ammoId = null;
 
     @SerializedName("ammo_amount")
     private int ammoAmount = 30;
@@ -116,7 +116,7 @@ public class GunData {
     private List<AttachmentType> allowAttachments = Lists.newArrayList();
 
     @SerializedName("exclusive_attachments")
-    private Map<ResourceLocation, AttachmentData> exclusiveAttachments = Maps.newHashMap();
+    private Map<Identifier, AttachmentData> exclusiveAttachments = Maps.newHashMap();
 
     @SerializedName("weight")
     private float weight = 0f;
@@ -125,7 +125,7 @@ public class GunData {
     private Map<AttachmentType, BuiltInAttachment> builtInAttachments = Maps.newHashMap();
 
     @SerializedName("script")
-    private ResourceLocation script = null;
+    private Identifier script = null;
 
     @SerializedName("allow_ammo_unload")
     private boolean allowAmmoUnload = false;
@@ -143,7 +143,7 @@ public class GunData {
         return null;
     }
 
-    public ResourceLocation getAmmoId() {
+    public Identifier getAmmoId() {
         return ammoId;
     }
 
@@ -308,12 +308,12 @@ public class GunData {
         return builtInAttachments;
     }
 
-    public Map<ResourceLocation, AttachmentData> getExclusiveAttachments() {
+    public Map<Identifier, AttachmentData> getExclusiveAttachments() {
         return exclusiveAttachments;
     }
 
     @Nullable
-    public ResourceLocation getScript() {
+    public Identifier getScript() {
         return script;
     }
 

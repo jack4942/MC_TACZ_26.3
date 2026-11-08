@@ -6,7 +6,7 @@ import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.builder.AttachmentItemBuilder;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.*;
@@ -127,7 +127,7 @@ public record AttachmentQueryData(List<AttachmentQueryEntry> attachmentQueries,
         return new AttachmentQueryData(attachmentQueries, gunQueries, guns.size(), attachments.size(), checks);
     }
 
-    record Gun(ResourceLocation id, String type, int sort, ItemStack stack) { }
+    record Gun(Identifier id, String type, int sort, ItemStack stack) { }
 
-    record Attachment(ResourceLocation id, AttachmentType type, int sort, ItemStack stack) { }
+    record Attachment(Identifier id, AttachmentType type, int sort, ItemStack stack) { }
 }

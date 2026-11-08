@@ -17,7 +17,7 @@ import com.tacz.guns.client.resource.pojo.display.gun.ControllableData;
 import com.tacz.guns.config.sync.SyncConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.EnumMap;
@@ -105,7 +105,7 @@ public class ControllableInner {
     }
 
     public static class GunKeyConflict extends InGameContext {
-        protected GunKeyConflict(String id) { super(ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, id)); }
+        protected GunKeyConflict(String id) { super(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, id)); }
         @Override
         public int priority() { return 1; }
     }

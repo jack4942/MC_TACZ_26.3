@@ -8,7 +8,7 @@ import com.tacz.guns.util.AmmoStorageHelper;
 import net.minecraft.core.BlockPos;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 
 public class ClientMessageAmmoStorageInteract implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
     public static final net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<ClientMessageAmmoStorageInteract> TYPE =
-            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tacz", "client_message_ammo_storage_interact"));
+            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "client_message_ammo_storage_interact"));
     public static final net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, ClientMessageAmmoStorageInteract> STREAM_CODEC =
             net.minecraft.network.codec.StreamCodec.of((buf, message) -> encode(message, buf), ClientMessageAmmoStorageInteract::decode);
     @Override
@@ -65,7 +65,7 @@ public class ClientMessageAmmoStorageInteract implements net.minecraft.network.p
                 if (!(gunStack.getItem() instanceof IGun gun)) {
                     return;
                 }
-                ResourceLocation ammoId = TimelessAPI.getCommonGunIndex(gun.getGunId(gunStack))
+                Identifier ammoId = TimelessAPI.getCommonGunIndex(gun.getGunId(gunStack))
                         .map(index -> index.getGunData().getAmmoId())
                         .orElse(null);
                 if (ammoId == null) {
@@ -94,7 +94,7 @@ public class ClientMessageAmmoStorageInteract implements net.minecraft.network.p
         }
     }
 
-    private static int getAccumulatedCount(ServerPlayer player, ResourceLocation ammoId, int count, long gameTime) {
+    private static int getAccumulatedCount(ServerPlayer player, Identifier ammoId, int count, long gameTime) {
         String ammoKey = ammoId.toString();
         long lastAccumulate = player.getPersistentData().getLong(LAST_ACCUMULATE_TAG);
         String lastAmmoKey = player.getPersistentData().getString(ACCUMULATE_AMMO_TAG);

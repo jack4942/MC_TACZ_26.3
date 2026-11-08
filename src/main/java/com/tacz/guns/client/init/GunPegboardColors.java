@@ -5,7 +5,7 @@ import com.tacz.guns.block.entity.GunPegboardBlockEntity;
 import com.tacz.guns.init.ModBlocks;
 import com.tacz.guns.init.ModItems;
 import net.minecraft.client.renderer.item.ItemProperties;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import com.tacz.guns.item.GunPegboardItem;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
@@ -30,9 +30,9 @@ public final class GunPegboardColors {
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> ItemProperties.register(ModItems.GUN_PEGBOARD.get(), ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "dyed"),
+        event.enqueueWork(() -> ItemProperties.register(ModItems.GUN_PEGBOARD.get(), Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "dyed"),
                 (stack, level, entity, seed) -> GunPegboardItem.hasCustomColor(stack) ? 1 : 0));
-        event.enqueueWork(() -> ItemProperties.register(ModItems.GLOW_GUN_PEGBOARD.get(), ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "dyed"),
+        event.enqueueWork(() -> ItemProperties.register(ModItems.GLOW_GUN_PEGBOARD.get(), Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "dyed"),
                 (stack, level, entity, seed) -> GunPegboardItem.hasCustomColor(stack) ? 1 : 0));
     }
 }

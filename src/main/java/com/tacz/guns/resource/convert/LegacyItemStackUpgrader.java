@@ -11,7 +11,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.RegistryOps;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.item.ItemStack;
@@ -79,7 +79,7 @@ public final class LegacyItemStackUpgrader {
         if (depth > 16) throw new IllegalArgumentException("Embedded attachment nesting exceeds 16 levels");
         if (legacy.isEmpty()) return new UpgradedStack(legacy, new JsonObject());
         if (!legacy.contains("id", Tag.TAG_STRING)) throw new IllegalArgumentException("Embedded stack is missing id");
-        ResourceLocation.parse(legacy.getString("id"));
+        Identifier.parse(legacy.getString("id"));
         if (legacy.contains("components")) throw new IllegalArgumentException("Expected a 1.20.1 stack, found components");
         if (legacy.contains("ForgeCaps")) throw new IllegalArgumentException("Forge capability data requires a mod-specific adapter");
         int count = legacy.contains("Count") ? legacy.getInt("Count") : 1;

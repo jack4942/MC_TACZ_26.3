@@ -14,7 +14,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -29,7 +29,7 @@ import java.util.Map;
 
 public class ServerMessageSyncGunPack implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<ServerMessageSyncGunPack> TYPE = new CustomPacketPayload.Type<>(
-        ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "server_sync_gun_pack")
+        Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "server_sync_gun_pack")
     );
     public static final StreamCodec<FriendlyByteBuf, ServerMessageSyncGunPack> STREAM_CODEC = new StreamCodec<>() {
         @Override
@@ -62,7 +62,7 @@ public class ServerMessageSyncGunPack implements CustomPacketPayload {
     }
 
     /** 资源重载后仅调用一次，所有玩家复用同一组压缩分片。 */
-    public static List<ServerMessageSyncGunPack> createMessages(Map<DataType, Map<ResourceLocation, String>> cache) {
+    public static List<ServerMessageSyncGunPack> createMessages(Map<DataType, Map<Identifier, String>> cache) {
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer(256, GunPackSync.MAX_SYNC_SIZE));
         try {
             buffer.writeMap(cache, FriendlyByteBuf::writeEnum, (dataBuffer, map) ->
@@ -107,7 +107,7 @@ public class ServerMessageSyncGunPack implements CustomPacketPayload {
             if (uncompressed == null) {
                 return;
             }
-            Map<DataType, Map<ResourceLocation, String>> cache = readCache(uncompressed);
+            Map<DataType, Map<Identifier, String>> cache = readCache(uncompressed);
             if (!connection.isMemoryConnection()) {
                 CommonAssetsManager.clearInstance();
             }
@@ -121,23 +121,23 @@ public class ServerMessageSyncGunPack implements CustomPacketPayload {
         }
     }
 
-    static Map<DataType, Map<ResourceLocation, String>> readCache(byte[] uncompressed) {
+    static Map<DataType, Map<Identifier, String>> readCache(byte[] uncompressed) {
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.wrappedBuffer(uncompressed));
         try {
             int types = buffer.readVarInt();
             if (types < 0 || types > DataType.values().length) {
                 throw new DecoderException("Invalid gun pack sync data type count: " + types);
             }
-            Map<DataType, Map<ResourceLocation, String>> cache = new EnumMap<>(DataType.class);
+            Map<DataType, Map<Identifier, String>> cache = new EnumMap<>(DataType.class);
             for (int i = 0; i < types; i++) {
                 DataType type = buffer.readEnum(DataType.class);
                 int entries = buffer.readVarInt();
                 if (entries < 0 || entries > buffer.readableBytes() / 2) {
                     throw new DecoderException("Invalid gun pack sync entry count: " + entries);
                 }
-                Map<ResourceLocation, String> data = new HashMap<>();
+                Map<Identifier, String> data = new HashMap<>();
                 for (int j = 0; j < entries; j++) {
-                    ResourceLocation id = buffer.readResourceLocation();
+                    Identifier id = buffer.readResourceLocation();
                     if (data.put(id, buffer.readUtf(GunPackSync.MAX_SYNC_SIZE)) != null) {
                         throw new DecoderException("Duplicate gun pack sync resource: " + id);
                     }

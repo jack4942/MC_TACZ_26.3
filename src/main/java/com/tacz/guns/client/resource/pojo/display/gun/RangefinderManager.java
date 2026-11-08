@@ -19,7 +19,7 @@ import com.tacz.guns.util.math.MathUtil;
 import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -191,7 +191,7 @@ public final class RangefinderManager {
         if (!hitEntity || !config.isShowImpactPrediction() || MISS_TEXT.equals(text) || distance <= 0.0) {
             return;
         }
-        ResourceLocation gunId = iGun.getGunId(stack);
+        Identifier gunId = iGun.getGunId(stack);
         ClientGunIndex gunIndex = TimelessAPI.getClientGunIndex(gunId).orElse(null);
         if (gunIndex == null) {
             return;

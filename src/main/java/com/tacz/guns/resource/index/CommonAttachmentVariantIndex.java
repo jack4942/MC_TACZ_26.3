@@ -5,7 +5,7 @@ import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.pojo.AttachmentVariantIndexPOJO;
 import com.tacz.guns.resource.pojo.data.attachment.VariantData;
 import com.tacz.guns.util.AllowAttachmentTagMatcher;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 import java.util.List;
@@ -14,8 +14,8 @@ public class CommonAttachmentVariantIndex {
     private VariantData data;
     private AttachmentVariantIndexPOJO pojo;
     private int sort;
-    private List<ResourceLocation> targets;
-    private List<ResourceLocation> targetTags;
+    private List<Identifier> targets;
+    private List<Identifier> targetTags;
 
     private CommonAttachmentVariantIndex() {
     }
@@ -37,7 +37,7 @@ public class CommonAttachmentVariantIndex {
     }
 
     private static void checkData(AttachmentVariantIndexPOJO pojo, CommonAttachmentVariantIndex index) {
-        ResourceLocation dataId = pojo.getData();
+        Identifier dataId = pojo.getData();
         Preconditions.checkArgument(dataId != null, "index object missing pojoData field");
         VariantData data = CommonAssetsManager.get().getAttachmentVariantData(dataId);
         Preconditions.checkArgument(data != null, "there is no corresponding data file");
@@ -56,15 +56,15 @@ public class CommonAttachmentVariantIndex {
         return sort;
     }
 
-    public List<ResourceLocation> getTargets() {
+    public List<Identifier> getTargets() {
         return targets;
     }
 
-    public List<ResourceLocation> getTargetTags() {
+    public List<Identifier> getTargetTags() {
         return targetTags;
     }
 
-    public boolean appliesTo(ResourceLocation attachmentId) {
+    public boolean appliesTo(Identifier attachmentId) {
         if (attachmentId == null) {
             return false;
         }

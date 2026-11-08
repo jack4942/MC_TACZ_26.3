@@ -3,7 +3,7 @@ package com.tacz.guns.resource.convert;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -54,7 +54,7 @@ public final class PackConversionRules {
         JsonObject entries = json.getAsJsonObject("item_tags");
         if (entries == null) throw new IllegalArgumentException("Conversion rules require item_tags");
         for (var entry : entries.entrySet()) {
-            ResourceLocation.parse(entry.getKey());
+            Identifier.parse(entry.getKey());
             JsonObject value = entry.getValue().getAsJsonObject();
             String tag = string(value, "tag");
             String item = string(value, "item");
@@ -67,10 +67,10 @@ public final class PackConversionRules {
             if ((tag != null ? 1 : 0) + (item != null ? 1 : 0) + (!allOf.isEmpty() ? 1 : 0) != 1) {
                 throw new IllegalArgumentException("Exactly one of tag/item/all_of is required: " + entry.getKey());
             }
-            if (tag != null) ResourceLocation.parse(tag);
-            if (item != null) ResourceLocation.parse(item);
-            if (fallback != null) ResourceLocation.parse(fallback);
-            for (String id : allOf) ResourceLocation.parse(id);
+            if (tag != null) Identifier.parse(tag);
+            if (item != null) Identifier.parse(item);
+            if (fallback != null) Identifier.parse(fallback);
+            for (String id : allOf) Identifier.parse(id);
             rules.put(entry.getKey(), new Rule(tag, item, List.copyOf(allOf), fallback));
         }
         return new PackConversionRules(rules, source);

@@ -4,7 +4,7 @@ import com.github.mcmodderanchor.simplebedrockmodel.v1.common.resource.pojo.Part
 import com.google.gson.*;
 import com.tacz.guns.client.resource.pojo.animation.bedrock.ParticleEffectKeyframes;
 import it.unimi.dsi.fastutil.doubles.Double2ObjectRBTreeMap;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
 
 import java.lang.reflect.Type;
@@ -34,14 +34,14 @@ public class ParticleEffectKeyframesSerializer implements JsonDeserializer<Parti
                     continue;
                 }
                 JsonElement value = entry.getValue();
-                ResourceLocation effect = null;
+                Identifier effect = null;
                 String locator = null;
                 String preEffectScript = null;
                 if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
-                    effect = ResourceLocation.tryParse(value.getAsString());
+                    effect = Identifier.tryParse(value.getAsString());
                 } else if (value.isJsonObject()) {
                     JsonObject obj = value.getAsJsonObject();
-                    effect = ResourceLocation.tryParse(GsonHelper.getAsString(obj, "effect"));
+                    effect = Identifier.tryParse(GsonHelper.getAsString(obj, "effect"));
                     if (obj.has("locator")) {
                         locator = GsonHelper.getAsString(obj, "locator");
                     }

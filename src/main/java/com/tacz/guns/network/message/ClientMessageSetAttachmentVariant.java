@@ -9,7 +9,7 @@ import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.resource.modifier.AttachmentPropertyManager;
 import com.tacz.guns.util.VariantHelper;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 
 public class ClientMessageSetAttachmentVariant implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
     public static final net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<ClientMessageSetAttachmentVariant> TYPE =
-            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tacz", "client_message_set_attachment_variant"));
+            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "client_message_set_attachment_variant"));
     public static final net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, ClientMessageSetAttachmentVariant> STREAM_CODEC =
             net.minecraft.network.codec.StreamCodec.of((buf, message) -> encode(message, buf), ClientMessageSetAttachmentVariant::decode);
     @Override
@@ -28,9 +28,9 @@ public class ClientMessageSetAttachmentVariant implements net.minecraft.network.
     private final int gunSlotIndex;
     private final AttachmentType attachmentType;
     @Nullable
-    private final ResourceLocation variantId;
+    private final Identifier variantId;
 
-    public ClientMessageSetAttachmentVariant(int gunSlotIndex, AttachmentType attachmentType, @Nullable ResourceLocation variantId) {
+    public ClientMessageSetAttachmentVariant(int gunSlotIndex, AttachmentType attachmentType, @Nullable Identifier variantId) {
         this.gunSlotIndex = gunSlotIndex;
         this.attachmentType = attachmentType;
         this.variantId = variantId;
@@ -48,7 +48,7 @@ public class ClientMessageSetAttachmentVariant implements net.minecraft.network.
     public static ClientMessageSetAttachmentVariant decode(RegistryFriendlyByteBuf buf) {
         int gunSlotIndex = buf.readInt();
         AttachmentType attachmentType = buf.readEnum(AttachmentType.class);
-        ResourceLocation variantId = buf.readBoolean() ? buf.readResourceLocation() : null;
+        Identifier variantId = buf.readBoolean() ? buf.readResourceLocation() : null;
         return new ClientMessageSetAttachmentVariant(gunSlotIndex, attachmentType, variantId);
     }
 
@@ -74,7 +74,7 @@ public class ClientMessageSetAttachmentVariant implements net.minecraft.network.
             return;
         }
         ItemStack beforeRefit = gunItem.copy();
-        ResourceLocation attachmentId = attachment.getAttachmentId(attachmentItem);
+        Identifier attachmentId = attachment.getAttachmentId(attachmentItem);
         if (message.variantId == null) {
             VariantHelper.removeVariant(attachmentItem);
         } else {

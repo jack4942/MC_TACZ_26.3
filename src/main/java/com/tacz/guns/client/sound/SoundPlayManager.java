@@ -15,7 +15,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.FileToIdConverter;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
@@ -35,12 +35,12 @@ import java.util.*;
 @EventBusSubscriber(value = Dist.CLIENT, modid = GunMod.MOD_ID)
 public class SoundPlayManager {
     private static final FileToIdConverter TACZ_SOUND_LISTER = new FileToIdConverter("tacz_sounds", ".ogg");
-    private static final SoundData DEFAULT_UNLOAD_SOUND = SoundData.of(ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID,
+    private static final SoundData DEFAULT_UNLOAD_SOUND = SoundData.of(Identifier.fromNamespaceAndPath(GunMod.MOD_ID,
             "attachments/attachment_general_uninstall"));
 
     private static final Map<SoundKey, ArrayDeque<TrackedGunSound>> TRACKED_GUN_SOUNDS = new HashMap<>();
-    private static final Map<ResourceLocation, Boolean> SOUND_RESOURCE_EXISTS_CACHE = new HashMap<>();
-    private static final Set<ResourceLocation> MISSING_SOUND_WARNED = new HashSet<>();
+    private static final Map<Identifier, Boolean> SOUND_RESOURCE_EXISTS_CACHE = new HashMap<>();
+    private static final Set<Identifier> MISSING_SOUND_WARNED = new HashSet<>();
 
     private static int soundCleanupTickCounter = 0;
 
@@ -55,7 +55,7 @@ public class SoundPlayManager {
     private static GunSoundInstance tmpSoundInstance = null;
 
     @Nullable
-    public static GunSoundInstance playClientSound(Entity entity, @Nullable ResourceLocation name, float volume, float pitch, int distance, boolean mono) {
+    public static GunSoundInstance playClientSound(Entity entity, @Nullable Identifier name, float volume, float pitch, int distance, boolean mono) {
         boolean trackFirstPerson = SoundConfig.FIRST_PERSON_ANIMATION_SOUND_TRACKING.get();
         return playClientSound(entity, name, volume, pitch, distance, mono, SoundConfig.DEFAULT_SOUND_CONCURRENCY_LIMIT.get(), trackFirstPerson, true);
     }
@@ -83,7 +83,7 @@ public class SoundPlayManager {
     }
 
     @Nullable
-    private static GunSoundInstance playClientSound(Entity entity, @Nullable ResourceLocation name, float volume, float pitch, int distance, boolean mono, int concurrencyLimit, boolean trackEntity, boolean relative) {
+    private static GunSoundInstance playClientSound(Entity entity, @Nullable Identifier name, float volume, float pitch, int distance, boolean mono, int concurrencyLimit, boolean trackEntity, boolean relative) {
         Minecraft minecraft = Minecraft.getInstance();
         if (name == null) {
             return null;
@@ -109,12 +109,12 @@ public class SoundPlayManager {
     }
 
     @Nullable
-    public static GunSoundInstance playClientSound(Entity entity, @Nullable ResourceLocation name, float volume, float pitch, int distance) {
+    public static GunSoundInstance playClientSound(Entity entity, @Nullable Identifier name, float volume, float pitch, int distance) {
         return playClientSound(entity, name, volume, pitch, distance, false);
     }
 
     @Nullable
-    public static GunSoundInstance playAnimationSound(Entity entity, @Nullable ResourceLocation name, float volume, float pitch, int distance) {
+    public static GunSoundInstance playAnimationSound(Entity entity, @Nullable Identifier name, float volume, float pitch, int distance) {
         if (isLocalPlayer(entity)) {
             boolean trackFirstPerson = SoundConfig.FIRST_PERSON_ANIMATION_SOUND_TRACKING.get();
             return playClientSound(entity, name, volume, pitch, distance, false, SoundConfig.HIGH_FREQUENCY_SOUND_CONCURRENCY_LIMIT.get(), trackFirstPerson, !trackFirstPerson);
@@ -143,7 +143,7 @@ public class SoundPlayManager {
         if (iAttachment == null) {
             return;
         }
-        ResourceLocation attachmentId = iAttachment.getAttachmentId(attachmentItem);
+        Identifier attachmentId = iAttachment.getAttachmentId(attachmentItem);
         TimelessAPI.getClientAttachmentIndex(attachmentId).ifPresent(index -> {
             Map<String, SoundData> sounds = index.getSounds();
             if (sounds.containsKey(soundName)) {
@@ -219,7 +219,7 @@ public class SoundPlayManager {
         playClientSound(entity, display.getSounds(SoundManager.MELEE_STOCK), 1.0f, 0.9f + entity.getRandom().nextFloat() * 0.125f, GunConfig.DEFAULT_GUN_OTHER_SOUND_DISTANCE.get());
     }
 
-    public static void playUnloadSound(LivingEntity entity, ResourceLocation gunId, ResourceLocation gunDisplayId) {
+    public static void playUnloadSound(LivingEntity entity, Identifier gunId, Identifier gunDisplayId) {
         SoundData sound = TimelessAPI.getGunDisplay(gunDisplayId, gunId)
                 .map(display -> display.getSounds(SoundManager.UNLOAD_SOUND))
                 .orElse(DEFAULT_UNLOAD_SOUND);
@@ -245,8 +245,8 @@ public class SoundPlayManager {
         if (level == null || !(level.getEntity(message.getEntityId()) instanceof LivingEntity livingEntity)) {
             return;
         }
-        ResourceLocation gunId = message.getGunId();
-        ResourceLocation gunDisplayId = message.getGunDisplayId();
+        Identifier gunId = message.getGunId();
+        Identifier gunDisplayId = message.getGunDisplayId();
         TimelessAPI.getGunDisplay(gunDisplayId, gunId).ifPresent(index -> {
             String soundName = message.getSoundName();
             SoundData sound = index.getSounds(soundName);
@@ -279,7 +279,7 @@ public class SoundPlayManager {
         MISSING_SOUND_WARNED.clear();
     }
 
-    private static void limitConcurrentGunSound(Minecraft minecraft, int entityId, ResourceLocation soundId, int limit) {
+    private static void limitConcurrentGunSound(Minecraft minecraft, int entityId, Identifier soundId, int limit) {
         SoundKey key = new SoundKey(entityId, soundId);
         ArrayDeque<TrackedGunSound> sounds = TRACKED_GUN_SOUNDS.get(key);
         if (sounds == null) {
@@ -319,7 +319,7 @@ public class SoundPlayManager {
         }
     }
 
-    private static void trackGunSound(int entityId, UUID entityUuid, ResourceLocation soundId, GunSoundInstance instance) {
+    private static void trackGunSound(int entityId, UUID entityUuid, Identifier soundId, GunSoundInstance instance) {
         SoundKey key = new SoundKey(entityId, soundId);
         TRACKED_GUN_SOUNDS.computeIfAbsent(key, ignored -> new ArrayDeque<>()).addLast(new TrackedGunSound(instance, entityUuid));
     }
@@ -371,21 +371,21 @@ public class SoundPlayManager {
         return entity == Minecraft.getInstance().player;
     }
 
-    private static boolean hasTaczSoundResource(Minecraft minecraft, ResourceLocation soundId) {
+    private static boolean hasTaczSoundResource(Minecraft minecraft, Identifier soundId) {
         return SOUND_RESOURCE_EXISTS_CACHE.computeIfAbsent(soundId, id -> {
-            ResourceLocation soundPath = TACZ_SOUND_LISTER.idToFile(id);
+            Identifier soundPath = TACZ_SOUND_LISTER.idToFile(id);
             return minecraft.getResourceManager().getResource(soundPath).isPresent();
         });
     }
 
-    private static void warnMissingSound(ResourceLocation soundId) {
+    private static void warnMissingSound(Identifier soundId) {
         if (MISSING_SOUND_WARNED.add(soundId)) {
-            ResourceLocation soundPath = TACZ_SOUND_LISTER.idToFile(soundId);
+            Identifier soundPath = TACZ_SOUND_LISTER.idToFile(soundId);
             GunMod.LOGGER.warn("[TACZ Sound] Missing tacz_sounds resource and fallback sound event, skipped. sound={}, path={}", soundId, soundPath);
         }
     }
 
-    private record SoundKey(int entityId, ResourceLocation soundId) {}
+    private record SoundKey(int entityId, Identifier soundId) {}
 
     private record TrackedGunSound(GunSoundInstance instance, UUID entityUuid) {}
 }

@@ -10,7 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -132,7 +132,7 @@ public class AmmoStorageBlock extends BaseEntityBlock {
     }
 
     private InteractionResult fillAmmoBox(AmmoStorageBlockEntity storage, ItemStack boxStack, IAmmoBox ammoBox, Player player) {
-        ResourceLocation ammoId = ammoBox.getAmmoId(boxStack);
+        Identifier ammoId = ammoBox.getAmmoId(boxStack);
         if (ammoId.equals(DefaultAssets.EMPTY_AMMO_ID)) {
             player.displayClientMessage(Component.translatable("message.tacz.ammo_storage.ammo_box_empty"), true);
             return InteractionResult.CONSUME;

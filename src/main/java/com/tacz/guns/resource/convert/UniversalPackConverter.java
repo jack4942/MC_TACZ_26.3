@@ -10,7 +10,7 @@ import com.tacz.guns.resource.pojo.data.recipe.TableRecipe;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -144,7 +144,7 @@ public final class UniversalPackConverter {
         if (!meta.has("namespace") || meta.get("namespace").getAsString().isBlank()) {
             throw new IllegalArgumentException("Missing gun pack name in namespace metadata");
         }
-        if (!ResourceLocation.isValidNamespace(meta.get("namespace").getAsString())) {
+        if (!Identifier.isValidNamespace(meta.get("namespace").getAsString())) {
             plan.warn("gunpack.meta.json", "$.namespace", "PACK_NAME_LABEL", "Preserved legacy pack name; resource namespaces are validated independently");
         }
         Set<String> existing = new HashSet<>();
@@ -513,7 +513,7 @@ public final class UniversalPackConverter {
 
     private String tagReference(String value, String path, PackConversionPlan plan) {
         if (!value.startsWith("#")) {
-            ResourceLocation.parse(value);
+            Identifier.parse(value);
             return value;
         }
         String id = value.substring(1);
@@ -524,7 +524,7 @@ public final class UniversalPackConverter {
     }
 
     private PackConversionRules.Rule rule(String id, String path, PackConversionPlan plan) {
-        ResourceLocation.parse(id);
+        Identifier.parse(id);
         PackConversionRules.Rule rule = rules.get(id);
         if (rule == null && id.startsWith("forge:")) {
             plan.warn("", path, "UNMAPPED_TAG", "Preserved tag without a mapping; it may be supplied by an optional mod or datapack: " + id);
@@ -592,7 +592,7 @@ public final class UniversalPackConverter {
                 switch (field) {
                     case "id" -> {
                         if (!oldStack.contains(field, net.minecraft.nbt.Tag.TAG_STRING)) throw fail(path, "NBT_PREDICATE", "Attachment ID must be a string");
-                        ResourceLocation.parse(oldStack.getString(field));
+                        Identifier.parse(oldStack.getString(field));
                         newStack.putString("id", oldStack.getString(field));
                     }
                     case "Count" -> {

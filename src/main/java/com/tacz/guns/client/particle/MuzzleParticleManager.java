@@ -27,7 +27,7 @@ import it.unimi.dsi.fastutil.Pair;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -367,7 +367,7 @@ public final class MuzzleParticleManager {
      */
     private static void createFlashEmitter(FirstPersonParticleSystem system, InteractionHand hand,
                                            List<BoundEmitter> bound, List<ParticleEmitterInstance> newEmitters,
-                                           ResourceLocation definitionId, float scale, String locator,
+                                           Identifier definitionId, float scale, String locator,
                                            float offsetBb, float speedScale) {
         ParticleEffectDefinition definition = ParticleDefinitionLoader.getInstance().getDefinition(definitionId);
         if (definition == null) {
@@ -392,7 +392,7 @@ public final class MuzzleParticleManager {
      */
     private static void createSmokeEmitter(FirstPersonParticleSystem system, InteractionHand hand,
                                            List<BoundEmitter> bound, List<ParticleEmitterInstance> newEmitters,
-                                           ResourceLocation definitionId, float scale, String locator,
+                                           Identifier definitionId, float scale, String locator,
                                            float offsetBb, float speedScale, float smokeSize,
                                            float smokeParticleCount,
                                            @Nullable SmokeDirection smokeDirection) {
@@ -481,7 +481,7 @@ public final class MuzzleParticleManager {
         if (attachment == null) {
             return MuzzleAttachmentEffect.NONE;
         }
-        ResourceLocation attachmentId = attachment.getAttachmentId(muzzleAttachment);
+        Identifier attachmentId = attachment.getAttachmentId(muzzleAttachment);
         float offsetBb = TimelessAPI.getClientAttachmentIndex(attachmentId)
                 .map(com.tacz.guns.client.resource.index.ClientAttachmentIndex::getMuzzleFlashOffset)
                 .orElse(0.0f);
@@ -522,16 +522,16 @@ public final class MuzzleParticleManager {
      * 一次开火的枪口粒子参数（第一人称/第三人称共用）。
      * id 为 null 表示 display 显式配置为不生成对应效果（闪光/烟雾 × 1p/3p）。
      */
-    public record MuzzleShot(@Nullable ResourceLocation flashId, float flashScale, int flashLightLevel,
-                             @Nullable ResourceLocation smokeId, float smokeScale, float offsetBb,
-                             @Nullable ResourceLocation thirdPersonFlashId,
-                             @Nullable ResourceLocation thirdPersonSmokeId,
+    public record MuzzleShot(@Nullable Identifier flashId, float flashScale, int flashLightLevel,
+                             @Nullable Identifier smokeId, float smokeScale, float offsetBb,
+                             @Nullable Identifier thirdPersonFlashId,
+                             @Nullable Identifier thirdPersonSmokeId,
                              float speedScale, float smokeParticleCount, float smokeSize,
                              @Nullable SmokeDirection smokeDirection) {
     }
 
-    private record PendingShoot(@Nullable ResourceLocation flashId, float flashScale,
-                                @Nullable ResourceLocation smokeId, float smokeScale, float offsetBb,
+    private record PendingShoot(@Nullable Identifier flashId, float flashScale,
+                                @Nullable Identifier smokeId, float smokeScale, float offsetBb,
                                 float speedScale, float smokeParticleCount, float smokeSize,
                                 @Nullable SmokeDirection smokeDirection) {
     }

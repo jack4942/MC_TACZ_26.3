@@ -2,7 +2,7 @@ package com.tacz.guns.client.resource.pojo;
 
 import com.google.common.collect.Lists;
 import com.google.gson.annotations.SerializedName;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -62,10 +62,10 @@ public class PackInfo {
 
     /** Resolves an optional texture path relative to this content pack's namespace. */
     @Nullable
-    public ResourceLocation getLogo(String namespace) {
+    public Identifier getLogo(String namespace) {
         if (logo == null || logo.isBlank()) {
             return null;
         }
-        return ResourceLocation.tryParse(logo.contains(":") ? logo : namespace + ":" + logo);
+        return Identifier.tryParse(logo.contains(":") ? logo : namespace + ":" + logo);
     }
 }

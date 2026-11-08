@@ -4,7 +4,7 @@ import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.item.IAmmoBox;
 import com.tacz.guns.block.entity.AmmoStorageBlockEntity;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -19,7 +19,7 @@ public final class AmmoStorageInteractionHelper {
         if (ammoBox.isAllTypeCreative(boxStack) || ammoBox.isCreative(boxStack)) {
             return InteractionResult.CONSUME;
         }
-        ResourceLocation ammoId = ammoBox.getAmmoId(boxStack);
+        Identifier ammoId = ammoBox.getAmmoId(boxStack);
         int count = ammoBox.getAmmoCount(boxStack);
         if (ammoId.equals(DefaultAssets.EMPTY_AMMO_ID) || count <= 0) {
             return InteractionResult.CONSUME;

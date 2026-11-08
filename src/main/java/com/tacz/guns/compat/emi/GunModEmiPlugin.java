@@ -29,7 +29,7 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -44,15 +44,15 @@ import java.util.function.Function;
 
 @EmiEntrypoint
 public class GunModEmiPlugin implements EmiPlugin {
-    private static final ResourceLocation ATTACHMENT_QUERY = id("attachment_query");
-    private static final ResourceLocation GUN_ATTACHMENT_QUERY = id("gun_attachment_query");
-    private static final ResourceLocation GUN_AMMO_QUERY = id("gun_ammo_query");
-    private static final ResourceLocation AMMO_QUERY = id("ammo_query");
+    private static final Identifier ATTACHMENT_QUERY = id("attachment_query");
+    private static final Identifier GUN_ATTACHMENT_QUERY = id("gun_attachment_query");
+    private static final Identifier GUN_AMMO_QUERY = id("gun_ammo_query");
+    private static final Identifier AMMO_QUERY = id("ammo_query");
 
     @Override
     public void register(EmiRegistry registry) {
         registerStackComparisons(registry);
-        Map<ResourceLocation, EmiRecipeCategory> workbenchCategories = registerWorkbenches(registry);
+        Map<Identifier, EmiRecipeCategory> workbenchCategories = registerWorkbenches(registry);
         registerWorkbenchRecipes(registry, workbenchCategories);
         registerAmmoStorageRecipes(registry);
         AttachmentQueryData attachmentQueries = AttachmentQueryData.load();
@@ -79,19 +79,19 @@ public class GunModEmiPlugin implements EmiPlugin {
     }
 
     private void registerIdentifierComparison(EmiRegistry registry, ItemStack stack,
-                                              Function<ItemStack, ResourceLocation> identifier) {
+                                              Function<ItemStack, Identifier> identifier) {
         if (!stack.isEmpty()) {
             registry.setDefaultComparison(EmiStack.of(stack),
                     Comparison.compareData(emiStack -> identifier.apply(emiStack.getItemStack())));
         }
     }
 
-    private Map<ResourceLocation, EmiRecipeCategory> registerWorkbenches(EmiRegistry registry) {
-        Map<ResourceLocation, EmiRecipeCategory> categories = new HashMap<>();
+    private Map<Identifier, EmiRecipeCategory> registerWorkbenches(EmiRegistry registry) {
+        Map<Identifier, EmiRecipeCategory> categories = new HashMap<>();
         for (var entry : TimelessAPI.getAllCommonBlockIndex()) {
             BlockItem block = entry.getValue().getBlock();
             var icon = BlockItemBuilder.create(block).setId(entry.getKey()).build();
-            ResourceLocation categoryId = id("gun_smith_table/" + entry.getKey().toString().replace(':', '_'));
+            Identifier categoryId = id("gun_smith_table/" + entry.getKey().toString().replace(':', '_'));
             EmiRecipeCategory category = new TaczEmiCategory(categoryId, EmiStack.of(icon), block.getName(icon));
             registry.addCategory(category);
             registry.addWorkstation(category, EmiStack.of(icon));
@@ -100,7 +100,7 @@ public class GunModEmiPlugin implements EmiPlugin {
         return categories;
     }
 
-    private void registerWorkbenchRecipes(EmiRegistry registry, Map<ResourceLocation, EmiRecipeCategory> categories) {
+    private void registerWorkbenchRecipes(EmiRegistry registry, Map<Identifier, EmiRecipeCategory> categories) {
         List<RecipeHolder<GunSmithTableRecipe>> recipes = registry.getRecipeManager()
                 .getAllRecipesFor(ModRecipe.GUN_SMITH_TABLE_CRAFTING.get());
         for (var entry : categories.entrySet()) {
@@ -201,7 +201,7 @@ public class GunModEmiPlugin implements EmiPlugin {
         }
     }
 
-    private EmiRecipeCategory queryCategory(EmiRegistry registry, ResourceLocation id, Component title,
+    private EmiRecipeCategory queryCategory(EmiRegistry registry, Identifier id, Component title,
                                             ItemStack icon) {
         EmiRecipeCategory category = new TaczEmiCategory(id, EmiStack.of(icon), title);
         registry.addCategory(category);
@@ -212,11 +212,11 @@ public class GunModEmiPlugin implements EmiPlugin {
         return pageCount > 1 ? Component.translatable(key, page, pageCount) : null;
     }
 
-    private static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, path);
+    private static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(GunMod.MOD_ID, path);
     }
 
-    private static ResourceLocation syntheticId(String category, Object key) {
+    private static Identifier syntheticId(String category, Object key) {
         return id("/emi/" + category + "/" + key.toString().replace(':', '_'));
     }
 }

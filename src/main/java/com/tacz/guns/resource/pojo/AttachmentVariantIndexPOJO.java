@@ -1,7 +1,7 @@
 package com.tacz.guns.resource.pojo;
 
 import com.google.gson.annotations.SerializedName;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -16,16 +16,16 @@ public class AttachmentVariantIndexPOJO {
     private String tooltip;
 
     @SerializedName("display")
-    private ResourceLocation display;
+    private Identifier display;
 
     @SerializedName("data")
-    private ResourceLocation data;
+    private Identifier data;
 
     @SerializedName("targets")
-    private List<ResourceLocation> targets = new ArrayList<>();
+    private List<Identifier> targets = new ArrayList<>();
 
     @SerializedName("target_tags")
-    private List<ResourceLocation> targetTags = new ArrayList<>();
+    private List<Identifier> targetTags = new ArrayList<>();
 
     @SerializedName("sort")
     private int sort;
@@ -39,19 +39,19 @@ public class AttachmentVariantIndexPOJO {
         return tooltip;
     }
 
-    public ResourceLocation getDisplay() {
+    public Identifier getDisplay() {
         return display;
     }
 
-    public ResourceLocation getData() {
+    public Identifier getData() {
         return data;
     }
 
-    public List<ResourceLocation> getTargets() {
+    public List<Identifier> getTargets() {
         return targets == null ? List.of() : targets;
     }
 
-    public List<ResourceLocation> getTargetTags() {
+    public List<Identifier> getTargetTags() {
         return targetTags == null ? List.of() : targetTags;
     }
 

@@ -10,7 +10,7 @@ import java.util.function.Supplier;
 /** A virtual entry interaction, not a vanilla inventory-slot click. */
 public record ClientMessageAmmoStorageClick(int containerId, int entryId, AmmoStorageMenu.Action action) implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
     public static final net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<ClientMessageAmmoStorageClick> TYPE =
-            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tacz", "client_message_ammo_storage_click"));
+            new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "client_message_ammo_storage_click"));
     public static final net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, ClientMessageAmmoStorageClick> STREAM_CODEC =
             net.minecraft.network.codec.StreamCodec.of((buf, message) -> encode(message, buf), ClientMessageAmmoStorageClick::decode);
     @Override

@@ -4,7 +4,7 @@ import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.TimelessAPI;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 public final class VirtualOemAttachment {
@@ -13,7 +13,7 @@ public final class VirtualOemAttachment {
     private VirtualOemAttachment() {
     }
 
-    public static boolean isAllowedVirtualOem(ResourceLocation gunId, ResourceLocation attachmentId, AttachmentType type) {
+    public static boolean isAllowedVirtualOem(Identifier gunId, Identifier attachmentId, AttachmentType type) {
         return TimelessAPI.getCommonGunIndex(gunId)
                 .map(index -> {
                     var builtInAttachment = index.getGunData().getBuiltInAttachments().get(type);
@@ -22,7 +22,7 @@ public final class VirtualOemAttachment {
                 .orElse(false);
     }
 
-    public static boolean shouldShowIcon(ResourceLocation gunId, ResourceLocation attachmentId, AttachmentType type) {
+    public static boolean shouldShowIcon(Identifier gunId, Identifier attachmentId, AttachmentType type) {
         return TimelessAPI.getCommonGunIndex(gunId)
                 .map(index -> {
                     var builtInAttachment = index.getGunData().getBuiltInAttachments().get(type);
@@ -33,7 +33,7 @@ public final class VirtualOemAttachment {
                 .orElse(false);
     }
 
-    public static boolean isBuiltinAttachment(ResourceLocation attachmentId) {
+    public static boolean isBuiltinAttachment(Identifier attachmentId) {
         return TimelessAPI.getCommonAttachmentIndex(attachmentId)
                 .map(index -> index.getPojo().isBuiltinAttachment())
                 .orElse(false);

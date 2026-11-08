@@ -18,7 +18,7 @@ import com.tacz.guns.util.SlotAdapterHelper;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.apache.commons.lang3.tuple.Pair;
@@ -59,10 +59,10 @@ public class AttachmentRender implements IFunctionalRenderer {
         }
         poseStack.translate(0, -1.5, 0);
         if (attachmentItem.getItem() instanceof IAttachment iAttachment) {
-            ResourceLocation attachmentId = iAttachment.getAttachmentId(attachmentItem);
+            Identifier attachmentId = iAttachment.getAttachmentId(attachmentItem);
             TimelessAPI.getClientAttachmentIndex(attachmentId).ifPresentOrElse(attachmentIndex -> {
                 BedrockAttachmentModel model = attachmentIndex.getAttachmentModel();
-                ResourceLocation texture = attachmentIndex.getModelTexture();
+                Identifier texture = attachmentIndex.getModelTexture();
                 ClientAttachmentVariantIndex variant = TimelessAPI.getClientAttachmentVariantIndex(attachmentItem).orElse(null);
                 if (variant != null && variant.isReplaceMode() && variant.getAttachmentModel() != null && variant.getModelTexture() != null) {
                     model = variant.getAttachmentModel();
@@ -91,7 +91,7 @@ public class AttachmentRender implements IFunctionalRenderer {
                 // 这里是枪械里的配件渲染，没有模型材质就不渲染
                 if (model != null && texture != null) {
                     // 调用低模
-                    Pair<BedrockAttachmentModel, ResourceLocation> lodModel = attachmentIndex.getLodModel();
+                    Pair<BedrockAttachmentModel, Identifier> lodModel = attachmentIndex.getLodModel();
                     // 有低模、在高模渲染范围外、不是第一人称
                     if (lodModel != null && !RenderDistance.inRenderHighPolyModelDistance(poseStack) && !transformType.firstPerson()) {
                         model = lodModel.getLeft();
@@ -109,14 +109,14 @@ public class AttachmentRender implements IFunctionalRenderer {
         }
     }
 
-    private static ClientSlotAdapterIndex getSlotAdapter(ItemStack gunItem, AttachmentType type, ResourceLocation attachmentId) {
-        ResourceLocation adapterId = SlotAdapterHelper.getEffectiveSlotAdapter(gunItem, type, attachmentId);
+    private static ClientSlotAdapterIndex getSlotAdapter(ItemStack gunItem, AttachmentType type, Identifier attachmentId) {
+        Identifier adapterId = SlotAdapterHelper.getEffectiveSlotAdapter(gunItem, type, attachmentId);
         return adapterId == null ? null : TimelessAPI.getClientSlotAdapterIndex(adapterId).orElse(null);
     }
 
     private static void renderSlotAdapter(ClientSlotAdapterIndex adapter, ItemStack gunItem, PoseStack poseStack, ItemDisplayContext transformType, int light, int overlay, MultiBufferSource bufferSource) {
         BedrockAttachmentModel model = adapter.getAdapterModel();
-        ResourceLocation texture = adapter.getModelTexture();
+        Identifier texture = adapter.getModelTexture();
         if (model == null || texture == null) {
             return;
         }
@@ -133,7 +133,7 @@ public class AttachmentRender implements IFunctionalRenderer {
 
     private static void renderVariantOverlay(ClientAttachmentVariantIndex variant, ItemStack attachmentItem, ItemStack gunItem, PoseStack poseStack, ItemDisplayContext transformType, int light, int overlay, MultiBufferSource bufferSource) {
         BedrockAttachmentModel model = variant.getAttachmentModel();
-        ResourceLocation texture = variant.getModelTexture();
+        Identifier texture = variant.getModelTexture();
         if (model == null || texture == null) {
             return;
         }

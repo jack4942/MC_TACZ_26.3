@@ -31,8 +31,8 @@ public class GunMod {
     public GunMod(IEventBus bus, net.neoforged.fml.ModContainer container) {
         GunMod.container = container;
         container.registerConfig(ModConfig.Type.STARTUP, PreLoadConfig.spec, "tacz-pre.toml");
-        container.registerConfig(ModConfig.Type.COMMON, CommonConfig.init());
-        container.registerConfig(ModConfig.Type.SERVER, ServerConfig.spec);
+        container.registerConfig(ModConfig.Type.LOCAL, CommonConfig.init());
+        container.registerConfig(ModConfig.Type.SYNCED, ServerConfig.spec);
         container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.init());
 
         Dist side = FMLLoader.getDist();

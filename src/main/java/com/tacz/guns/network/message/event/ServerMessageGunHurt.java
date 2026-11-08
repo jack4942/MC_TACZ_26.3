@@ -7,7 +7,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.api.distmarker.Dist;
@@ -21,7 +21,7 @@ import javax.annotation.Nullable;
 
 public class ServerMessageGunHurt implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<ServerMessageGunHurt> TYPE = new CustomPacketPayload.Type<>(
-        ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "server_gun_hurt")
+        Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "server_gun_hurt")
     );
     public static final StreamCodec<RegistryFriendlyByteBuf, ServerMessageGunHurt> STREAM_CODEC = StreamCodec.of(
         ServerMessageGunHurt::encode,
@@ -36,13 +36,13 @@ public class ServerMessageGunHurt implements CustomPacketPayload {
     private final int bulletId;
     private final int hurtEntityId;
     private final int attackerId;
-    private final ResourceLocation gunId;
-    private final ResourceLocation gunDisplayId;
+    private final Identifier gunId;
+    private final Identifier gunDisplayId;
     private final float amount;
     private final boolean isHeadShot;
     private final float headshotMultiplier;
 
-    public ServerMessageGunHurt(int bulletId, int hurtEntityId, int attackerId, ResourceLocation gunId, ResourceLocation gunDisplayId,
+    public ServerMessageGunHurt(int bulletId, int hurtEntityId, int attackerId, Identifier gunId, Identifier gunDisplayId,
                                 float amount, boolean isHeadShot, float headshotMultiplier) {
         this.bulletId = bulletId;
         this.hurtEntityId = hurtEntityId;
@@ -69,8 +69,8 @@ public class ServerMessageGunHurt implements CustomPacketPayload {
         int bulletId = buf.readInt();
         int hurtEntityId = buf.readInt();
         int attackerId = buf.readInt();
-        ResourceLocation gunId = buf.readResourceLocation();
-        ResourceLocation gunDisplayId = buf.readResourceLocation();
+        Identifier gunId = buf.readResourceLocation();
+        Identifier gunDisplayId = buf.readResourceLocation();
         float amount = buf.readFloat();
         boolean isHeadShot = buf.readBoolean();
         float headshotMultiplier = buf.readFloat();

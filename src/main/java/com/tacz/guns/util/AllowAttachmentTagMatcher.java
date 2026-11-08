@@ -1,7 +1,7 @@
 package com.tacz.guns.util;
 
 import com.tacz.guns.resource.CommonAssetsManager;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.ArrayDeque;
@@ -17,23 +17,23 @@ public final class AllowAttachmentTagMatcher {
     private static volatile Cache cache = new Cache();
 
     public record Cache(
-            Map<ResourceLocation, Set<ResourceLocation>> allowAttachmentCache,
-            Map<ResourceLocation, Set<ResourceLocation>> tagMatchCache
+            Map<Identifier, Set<Identifier>> allowAttachmentCache,
+            Map<Identifier, Set<Identifier>> tagMatchCache
     ) {
         public Cache() {
             this(new ConcurrentHashMap<>(), new ConcurrentHashMap<>());
         }
     }
 
-    public static boolean match(ResourceLocation gunId, ResourceLocation attachmentId) {
+    public static boolean match(Identifier gunId, Identifier attachmentId) {
         return cache.allowAttachmentCache().computeIfAbsent(gunId, AllowAttachmentTagMatcher::resolveAllowed).contains(attachmentId);
     }
 
-    public static boolean match0(Pair<ResourceLocation, ResourceLocation> record) {
+    public static boolean match0(Pair<Identifier, Identifier> record) {
         return resolveAllowed(record.getLeft()).contains(record.getRight());
     }
 
-    private static Set<ResourceLocation> resolveAllowed(ResourceLocation gunId) {
+    private static Set<Identifier> resolveAllowed(Identifier gunId) {
         var provider = CommonAssetsManager.get();
         return expand(provider.getAllowAttachmentTags(gunId), null, provider::getAttachmentTags);
     }
@@ -48,27 +48,27 @@ public final class AllowAttachmentTagMatcher {
      * @return 配件 id 是否有这个配件标签
      * @since 1.1.7
      */
-    public static boolean matchTag(ResourceLocation tag, ResourceLocation attachmentId) {
+    public static boolean matchTag(Identifier tag, Identifier attachmentId) {
         return cache.tagMatchCache().computeIfAbsent(tag, AllowAttachmentTagMatcher::resolveTag).contains(attachmentId);
     }
 
-    public static boolean matchTag0(Pair<ResourceLocation, ResourceLocation> record) {
+    public static boolean matchTag0(Pair<Identifier, Identifier> record) {
         return resolveTag(record.getLeft()).contains(record.getRight());
     }
 
-    private static Set<ResourceLocation> resolveTag(ResourceLocation tag) {
+    private static Set<Identifier> resolveTag(Identifier tag) {
         var provider = CommonAssetsManager.get();
         return expand(provider.getAttachmentTags(tag), tag, provider::getAttachmentTags);
     }
 
     /** Expand a complete root independently; caching partial child results is incorrect for cycles. */
-    static Set<ResourceLocation> expand(Set<String> content, ResourceLocation rootTag,
-                                        Function<ResourceLocation, Set<String>> getTag) {
+    static Set<Identifier> expand(Set<String> content, Identifier rootTag,
+                                        Function<Identifier, Set<String>> getTag) {
         if (content == null || content.isEmpty()) {
             return Set.of();
         }
-        Set<ResourceLocation> attachments = new HashSet<>();
-        Set<ResourceLocation> visited = new HashSet<>();
+        Set<Identifier> attachments = new HashSet<>();
+        Set<Identifier> visited = new HashSet<>();
         if (rootTag != null) {
             visited.add(rootTag);
         }
@@ -82,7 +82,7 @@ public final class AllowAttachmentTagMatcher {
             }
             String entry = entries.next();
             if (entry.startsWith(TAG_PREFIX)) {
-                ResourceLocation tagId = ResourceLocation.tryParse(entry.substring(TAG_PREFIX.length()));
+                Identifier tagId = Identifier.tryParse(entry.substring(TAG_PREFIX.length()));
                 if (tagId == null || !visited.add(tagId)) {
                     continue;
                 }
@@ -91,7 +91,7 @@ public final class AllowAttachmentTagMatcher {
                     pending.push(child.iterator());
                 }
             } else {
-                ResourceLocation id = ResourceLocation.tryParse(entry);
+                Identifier id = Identifier.tryParse(entry);
                 if (id != null) {
                     attachments.add(id);
                 }

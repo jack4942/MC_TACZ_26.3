@@ -4,7 +4,7 @@ import com.tacz.guns.config.common.AmmoConfig;
 import com.tacz.guns.config.util.HeadShotAABBConfigRead;
 import com.tacz.guns.entity.EntityKineticBullet;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
@@ -100,7 +100,7 @@ public class EntityUtil {
             return null;
         }
         Vec3 hitBoxPos = hitPos.subtract(entity.position());
-        ResourceLocation entityId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        Identifier entityId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
         // 有配置的调用配置
         AABB aabb = HeadShotAABBConfigRead.getAABB(entityId);
         if (aabb != null) {
@@ -120,7 +120,7 @@ public class EntityUtil {
             return false;
         }
         Entity core = entity instanceof PartEntity<?> part ? part.getParent() : entity;
-        ResourceLocation entityId = BuiltInRegistries.ENTITY_TYPE.getKey(core.getType());
+        Identifier entityId = BuiltInRegistries.ENTITY_TYPE.getKey(core.getType());
         return entityId != null && AmmoConfig.BULLET_DAMAGE_IGNORE_LIST.get().contains(entityId.toString());
     }
 }

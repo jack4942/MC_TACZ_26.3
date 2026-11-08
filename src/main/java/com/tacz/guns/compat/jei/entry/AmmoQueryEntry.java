@@ -3,7 +3,7 @@ package com.tacz.guns.compat.jei.entry;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IAmmo;
 import com.tacz.guns.resource.index.CommonAmmoIndex;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.*;
@@ -30,18 +30,18 @@ public class AmmoQueryEntry {
 
     public static List<AmmoQueryEntry> getAllAmmoQueryEntries(List<GunAmmoQueryEntry> gunAmmoEntries) {
         // 双向查询共用同一份对应关系，避免两个方向的结果不一致。
-        Map<ResourceLocation, List<GunAmmoQueryEntry>> gunsByAmmo = new HashMap<>();
+        Map<Identifier, List<GunAmmoQueryEntry>> gunsByAmmo = new HashMap<>();
         for (GunAmmoQueryEntry entry : gunAmmoEntries) {
             IAmmo iAmmo = IAmmo.getIAmmoOrNull(entry.getAmmoStack());
             if (iAmmo != null) {
-                ResourceLocation ammoId = iAmmo.getAmmoId(entry.getAmmoStack());
+                Identifier ammoId = iAmmo.getAmmoId(entry.getAmmoStack());
                 gunsByAmmo.computeIfAbsent(ammoId, id -> new ArrayList<>()).add(entry);
             }
         }
 
         List<AmmoQueryEntry> entries = new ArrayList<>();
         TimelessAPI.getAllCommonAmmoIndex().stream()
-                .sorted(Comparator.<Map.Entry<ResourceLocation, CommonAmmoIndex>>comparingInt(entry -> entry.getValue().getSort())
+                .sorted(Comparator.<Map.Entry<Identifier, CommonAmmoIndex>>comparingInt(entry -> entry.getValue().getSort())
                         .thenComparing(entry -> entry.getKey().toString()))
                 .forEach(entry -> {
                     List<GunAmmoQueryEntry> matches = gunsByAmmo.get(entry.getKey());

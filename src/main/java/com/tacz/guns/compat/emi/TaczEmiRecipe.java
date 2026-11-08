@@ -7,7 +7,7 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.WidgetHolder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
@@ -21,19 +21,19 @@ public class TaczEmiRecipe implements EmiRecipe {
     }
 
     private final EmiRecipeCategory category;
-    private final ResourceLocation id;
+    private final Identifier id;
     private final Layout layout;
     private final List<EmiIngredient> inputs;
     private final List<EmiStack> outputs;
     private final Component header;
     private final Component footer;
     private final EmiIngredient extraInput;
-    private final ResourceLocation selectionRecipeId;
+    private final Identifier selectionRecipeId;
 
-    public TaczEmiRecipe(EmiRecipeCategory category, ResourceLocation id, Layout layout,
+    public TaczEmiRecipe(EmiRecipeCategory category, Identifier id, Layout layout,
                          List<EmiIngredient> inputs, List<EmiStack> outputs,
                          Component header, Component footer, EmiIngredient extraInput,
-                         ResourceLocation selectionRecipeId) {
+                         Identifier selectionRecipeId) {
         this.category = category;
         this.id = id;
         this.layout = layout;
@@ -51,7 +51,7 @@ public class TaczEmiRecipe implements EmiRecipe {
     }
 
     @Override
-    public ResourceLocation getId() {
+    public Identifier getId() {
         return id;
     }
 
@@ -92,7 +92,7 @@ public class TaczEmiRecipe implements EmiRecipe {
         return layout == Layout.GUN_SMITH_TABLE && selectionRecipeId != null;
     }
 
-    public ResourceLocation getSelectionRecipeId() {
+    public Identifier getSelectionRecipeId() {
         return selectionRecipeId;
     }
 

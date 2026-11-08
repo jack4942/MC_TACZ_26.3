@@ -1,10 +1,10 @@
 package com.tacz.guns.client.gui.components;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public final class GuiTextureHelper {
     private GuiTextureHelper() {}
-    public static void blitNineSliced(GuiGraphics graphics, ResourceLocation texture, int x, int y,
+    public static void blitNineSliced(GuiGraphics graphics, Identifier texture, int x, int y,
             int width, int height, int border, int sourceWidth, int sourceHeight, int u, int v) {
         int bx = Math.min(border, Math.min(width, sourceWidth) / 2);
         int by = Math.min(border, Math.min(height, sourceHeight) / 2);

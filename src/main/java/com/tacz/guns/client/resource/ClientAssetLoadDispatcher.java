@@ -2,7 +2,7 @@ package com.tacz.guns.client.resource;
 
 import com.tacz.guns.GunMod;
 import com.tacz.guns.config.client.ResourceConfig;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -37,7 +37,7 @@ public final class ClientAssetLoadDispatcher {
         GENERATION.incrementAndGet();
     }
 
-    static CompletableFuture<?> preload(ClientAssetLoadTask<?> task, ResourceLocation modelId) {
+    static CompletableFuture<?> preload(ClientAssetLoadTask<?> task, Identifier modelId) {
         if (modelId != null && (!ResourceConfig.ENABLE_LAZY_CLIENT_ASSET_LOAD.get()
                 || GunMod.MOD_ID.equals(modelId.getNamespace()))) {
             return task.warmUp();

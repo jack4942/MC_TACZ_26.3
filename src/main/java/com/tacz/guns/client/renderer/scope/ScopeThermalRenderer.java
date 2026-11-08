@@ -17,7 +17,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
@@ -58,7 +58,7 @@ public class ScopeThermalRenderer {
         shader = null;
         try {
             event.registerShader(new ShaderInstance(event.getResourceProvider(),
-                    ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "scope_thermal_mask"), DefaultVertexFormat.POSITION_TEX_COLOR),
+                    Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "scope_thermal_mask"), DefaultVertexFormat.POSITION_TEX_COLOR),
                     instance -> shader = instance);
         } catch (IOException exception) {
             GunMod.LOGGER.error("Could not load scope thermal mask shader; thermal scopes will use the normal lens", exception);

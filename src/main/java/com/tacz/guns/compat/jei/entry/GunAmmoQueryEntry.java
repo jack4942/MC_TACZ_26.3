@@ -6,7 +6,7 @@ import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.builder.AmmoItemBuilder;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
 import com.tacz.guns.resource.index.CommonGunIndex;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.*;
@@ -25,12 +25,12 @@ public class GunAmmoQueryEntry {
 
     public static List<GunAmmoQueryEntry> getAllGunAmmoQueryEntries() {
         List<GunAmmoQueryEntry> entries = new ArrayList<>();
-        Map<ResourceLocation, ItemStack> ammoStacks = new HashMap<>();
+        Map<Identifier, ItemStack> ammoStacks = new HashMap<>();
         TimelessAPI.getAllCommonGunIndex().stream()
-                .sorted(Comparator.<Map.Entry<ResourceLocation, CommonGunIndex>>comparingInt(entry -> entry.getValue().getSort())
+                .sorted(Comparator.<Map.Entry<Identifier, CommonGunIndex>>comparingInt(entry -> entry.getValue().getSort())
                         .thenComparing(entry -> entry.getKey().toString()))
                 .forEach(entry -> {
-                    ResourceLocation ammoId = entry.getValue().getGunData().getAmmoId();
+                    Identifier ammoId = entry.getValue().getGunData().getAmmoId();
                     if (ammoId == null || TimelessAPI.getCommonAmmoIndex(ammoId).isEmpty()) {
                         return;
                     }

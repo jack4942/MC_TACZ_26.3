@@ -3,7 +3,7 @@ package com.tacz.guns.client.resource.pojo.display.gun;
 import com.google.gson.JsonElement;
 import com.google.gson.annotations.SerializedName;
 import com.tacz.guns.resource.pojo.data.SmokeDirectionData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nullable;
 
@@ -16,13 +16,13 @@ public class MuzzleFlash {
     }
 
     /** 默认 1p 闪光粒子定义 id。 */
-    public static final ResourceLocation DEFAULT_FIRST_PERSON_FLASH = ResourceLocation.fromNamespaceAndPath("tacz", "muzzle_flash");
+    public static final Identifier DEFAULT_FIRST_PERSON_FLASH = Identifier.fromNamespaceAndPath("tacz", "muzzle_flash");
     /** 默认 1p 烟雾粒子定义 id。 */
-    public static final ResourceLocation DEFAULT_FIRST_PERSON_SMOKE = ResourceLocation.fromNamespaceAndPath("tacz", "muzzle_flash_smoke");
+    public static final Identifier DEFAULT_FIRST_PERSON_SMOKE = Identifier.fromNamespaceAndPath("tacz", "muzzle_flash_smoke");
     /** 默认 3p 闪光粒子定义 id。 */
-    public static final ResourceLocation DEFAULT_THIRD_PERSON_FLASH = ResourceLocation.fromNamespaceAndPath("tacz", "muzzle_flash");
+    public static final Identifier DEFAULT_THIRD_PERSON_FLASH = Identifier.fromNamespaceAndPath("tacz", "muzzle_flash");
     /** 默认 3p 烟雾粒子定义 id。 */
-    public static final ResourceLocation DEFAULT_THIRD_PERSON_SMOKE = ResourceLocation.fromNamespaceAndPath("tacz", "muzzle_flash_smoke");
+    public static final Identifier DEFAULT_THIRD_PERSON_SMOKE = Identifier.fromNamespaceAndPath("tacz", "muzzle_flash_smoke");
 
     /**
      * 枪口效果类型：default 走旧的四边形火光渲染；renew 使用第一人称 snowstorm 粒子系统。
@@ -31,7 +31,7 @@ public class MuzzleFlash {
     private Type type = Type.DEFAULT;
 
     @SerializedName("texture")
-    protected ResourceLocation texture = null;
+    protected Identifier texture = null;
 
     @SerializedName("scale")
     private float scale = 1;
@@ -45,28 +45,28 @@ public class MuzzleFlash {
      * 缺省为 {@link #DEFAULT_FIRST_PERSON_FLASH}；显式写 {@code null} 表示第一人称不生成火光。
      */
     @SerializedName("first_person_flash")
-    private ResourceLocation firstPersonFlash = DEFAULT_FIRST_PERSON_FLASH;
+    private Identifier firstPersonFlash = DEFAULT_FIRST_PERSON_FLASH;
 
     /**
      * 第一人称烟雾粒子定义 id。缺省为 {@link #DEFAULT_FIRST_PERSON_SMOKE}；
      * 显式写 {@code null} 表示第一人称不生成烟雾。
      */
     @SerializedName("first_person_smoke")
-    private ResourceLocation firstPersonSmoke = DEFAULT_FIRST_PERSON_SMOKE;
+    private Identifier firstPersonSmoke = DEFAULT_FIRST_PERSON_SMOKE;
 
     /**
      * 第三人称火光粒子定义 id。缺省为 {@link #DEFAULT_THIRD_PERSON_FLASH}；
      * 显式写 {@code null} 表示第三人称不生成火光。
      */
     @SerializedName("third_person_flash")
-    private ResourceLocation thirdPersonFlash = DEFAULT_THIRD_PERSON_FLASH;
+    private Identifier thirdPersonFlash = DEFAULT_THIRD_PERSON_FLASH;
 
     /**
      * 第三人称烟雾粒子定义 id。缺省为 {@link #DEFAULT_THIRD_PERSON_SMOKE}；
      * 显式写 {@code null} 表示第三人称不生成烟雾。
      */
     @SerializedName("third_person_smoke")
-    private ResourceLocation thirdPersonSmoke = DEFAULT_THIRD_PERSON_SMOKE;
+    private Identifier thirdPersonSmoke = DEFAULT_THIRD_PERSON_SMOKE;
 
     /**
      * 粒子初速度倍率，以 molang 变量 {@code v.muzzle_speed}（枪焰）/ {@code v.smoke_vel}（枪烟）
@@ -127,7 +127,7 @@ public class MuzzleFlash {
         return getType() == Type.RENEW;
     }
 
-    public ResourceLocation getTexture() {
+    public Identifier getTexture() {
         return texture;
     }
 
@@ -143,7 +143,7 @@ public class MuzzleFlash {
      * @return 第一人称火光粒子 id；{@code null} 表示显式配置为不生成
      */
     @Nullable
-    public ResourceLocation getFirstPersonFlashId() {
+    public Identifier getFirstPersonFlashId() {
         return firstPersonFlash;
     }
 
@@ -151,7 +151,7 @@ public class MuzzleFlash {
      * @return 第一人称烟雾粒子 id；{@code null} 表示显式配置为不生成
      */
     @Nullable
-    public ResourceLocation getFirstPersonSmokeId() {
+    public Identifier getFirstPersonSmokeId() {
         return firstPersonSmoke;
     }
 
@@ -159,7 +159,7 @@ public class MuzzleFlash {
      * @return 第三人称火光粒子 id；{@code null} 表示显式配置为不生成
      */
     @Nullable
-    public ResourceLocation getThirdPersonFlashId() {
+    public Identifier getThirdPersonFlashId() {
         return thirdPersonFlash;
     }
 
@@ -167,7 +167,7 @@ public class MuzzleFlash {
      * @return 第三人称烟雾粒子 id；{@code null} 表示显式配置为不生成
      */
     @Nullable
-    public ResourceLocation getThirdPersonSmokeId() {
+    public Identifier getThirdPersonSmokeId() {
         return thirdPersonSmoke;
     }
 

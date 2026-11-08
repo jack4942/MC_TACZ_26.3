@@ -14,7 +14,7 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import org.jetbrains.annotations.NotNull;
@@ -31,14 +31,14 @@ import java.util.Locale;
 public class RawGunTableResult {
     private final String type;
     private final int count;
-    private final ResourceLocation id;
+    private final Identifier id;
     @Nullable
     private GunResult extraData;
     @Nullable
     private CompoundTag nbt;
     private DataComponentPatch components = DataComponentPatch.EMPTY;
 
-    public RawGunTableResult(@NotNull String type, @NotNull ResourceLocation id, int count) {
+    public RawGunTableResult(@NotNull String type, @NotNull Identifier id, int count) {
         this.type = type;
         this.id = id;
         this.count = count;
@@ -95,7 +95,7 @@ public class RawGunTableResult {
 
     private GunSmithTableResult getGunStack(HolderLookup.Provider provider) {
         int ammoCount;
-        EnumMap<AttachmentType, ResourceLocation> attachments;
+        EnumMap<AttachmentType, Identifier> attachments;
         if (extraData != null) {
             ammoCount = Math.max(0, extraData.getAmmoCount());
             attachments = extraData.getAttachments();
@@ -117,7 +117,7 @@ public class RawGunTableResult {
             if (!raw.contains(":")) {
                 raw = GunMod.MOD_ID + ":" + raw;
             }
-            ResourceLocation group = ResourceLocation.tryParse(raw);
+            Identifier group = Identifier.tryParse(raw);
             return new GunSmithTableResult(itemStack, group);
         }).orElse(new GunSmithTableResult(ItemStack.EMPTY, TabConfig.TAB_EMPTY));
     }
@@ -133,7 +133,7 @@ public class RawGunTableResult {
             if (!raw.contains(":")) {
                 raw = GunMod.MOD_ID + ":" + raw;
             }
-            ResourceLocation group = ResourceLocation.tryParse(raw);
+            Identifier group = Identifier.tryParse(raw);
             return new GunSmithTableResult(itemStack, group);
         }).orElse(new GunSmithTableResult(ItemStack.EMPTY, TabConfig.TAB_EMPTY));
     }

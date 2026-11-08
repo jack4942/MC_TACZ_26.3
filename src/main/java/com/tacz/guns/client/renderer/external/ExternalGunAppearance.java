@@ -12,7 +12,7 @@ import com.tacz.guns.client.resource.index.ClientAttachmentVariantIndex;
 import com.tacz.guns.client.resource.index.ClientSlotAdapterIndex;
 import com.tacz.guns.util.SlotAdapterHelper;
 import com.tacz.guns.util.VariantHelper;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.Nullable;
@@ -25,19 +25,19 @@ public class ExternalGunAppearance {
     private ExternalGunAppearance() {
     }
 
-    public record AttachmentKey(AttachmentType type, ResourceLocation id,
-                                @Nullable ResourceLocation variantId,
-                                @Nullable ResourceLocation slotAdapterId) {
+    public record AttachmentKey(AttachmentType type, Identifier id,
+                                @Nullable Identifier variantId,
+                                @Nullable Identifier slotAdapterId) {
     }
 
     /** 几何键只包含会改变捕获顶点或材质的属性。 */
-    public record GeometryKey(long resourceRevision, ResourceLocation displayId,
+    public record GeometryKey(long resourceRevision, Identifier displayId,
                               List<AttachmentKey> attachments, boolean bullet,
                               boolean ammo, boolean useLod) {
     }
 
     public record Snapshot(GeometryKey key, ItemStack stack, GunDisplayInstance display,
-                           ExternalGunModel model, ResourceLocation texture, boolean useLod) {
+                           ExternalGunModel model, Identifier texture, boolean useLod) {
     }
 
     public record Variants(Snapshot near, Snapshot far) {
@@ -103,8 +103,8 @@ public class ExternalGunAppearance {
             return Resolution.UNSUPPORTED;
         }
 
-        ResourceLocation texture = display.getModelTexture();
-        Pair<ExternalGunModel, ResourceLocation> lod = display.getExternalLodModel();
+        Identifier texture = display.getModelTexture();
+        Pair<ExternalGunModel, Identifier> lod = display.getExternalLodModel();
         if (texture == null || display.getLodModel() != null && lod == null) {
             return Resolution.UNSUPPORTED;
         }
@@ -129,7 +129,7 @@ public class ExternalGunAppearance {
         Snapshot far = near;
         if (lodAffectsGeometry) {
             ExternalGunModel farModel = lod == null ? model : lod.getLeft();
-            ResourceLocation farTexture = lod == null ? texture : lod.getRight();
+            Identifier farTexture = lod == null ? texture : lod.getRight();
             if (farModel == null || farTexture == null) {
                 return Resolution.UNSUPPORTED;
             }
@@ -189,15 +189,15 @@ public class ExternalGunAppearance {
                 continue;
             }
 
-            ResourceLocation id = item.getAttachmentId(attached);
+            Identifier id = item.getAttachmentId(attached);
             ClientAttachmentIndex index = TimelessAPI.getClientAttachmentIndex(id).orElse(null);
             if (index == null) {
                 return null;
             }
 
             ClientAttachmentVariantIndex variant = TimelessAPI.getClientAttachmentVariantIndex(attached).orElse(null);
-            ResourceLocation variantId = variant == null ? null : VariantHelper.getVariant(attached);
-            ResourceLocation selectedAdapter = SlotAdapterHelper.getEffectiveSlotAdapter(stack, type, id);
+            Identifier variantId = variant == null ? null : VariantHelper.getVariant(attached);
+            Identifier selectedAdapter = SlotAdapterHelper.getEffectiveSlotAdapter(stack, type, id);
             ClientSlotAdapterIndex adapter = selectedAdapter == null ? null
                     : TimelessAPI.getClientSlotAdapterIndex(selectedAdapter).orElse(null);
             AttachmentKey key = new AttachmentKey(type, id, variantId, adapter == null ? null : selectedAdapter);

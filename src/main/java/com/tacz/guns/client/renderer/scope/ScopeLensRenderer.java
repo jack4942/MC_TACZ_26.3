@@ -13,7 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
@@ -51,7 +51,7 @@ public final class ScopeLensRenderer {
         shader = null;
         try {
             event.registerShader(new ShaderInstance(event.getResourceProvider(),
-                    ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "scope_lens"), DefaultVertexFormat.POSITION),
+                    Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "scope_lens"), DefaultVertexFormat.POSITION),
                     instance -> shader = instance);
         } catch (IOException exception) {
             GunMod.LOGGER.error("Could not load experimental scope lens shader; using normal scopes", exception);

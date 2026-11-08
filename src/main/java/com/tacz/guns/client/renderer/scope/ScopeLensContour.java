@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.*;
 import com.tacz.guns.GunMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
@@ -33,13 +33,13 @@ final class ScopeLensContour {
         distanceShader = null;
         try {
             event.registerShader(new ShaderInstance(event.getResourceProvider(),
-                    ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "scope_lens_mask"), DefaultVertexFormat.POSITION),
+                    Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "scope_lens_mask"), DefaultVertexFormat.POSITION),
                     instance -> maskShader = instance);
             event.registerShader(new ShaderInstance(event.getResourceProvider(),
-                    ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "scope_lens_seed"), DefaultVertexFormat.POSITION),
+                    Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "scope_lens_seed"), DefaultVertexFormat.POSITION),
                     instance -> seedShader = instance);
             event.registerShader(new ShaderInstance(event.getResourceProvider(),
-                    ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "scope_lens_distance"), DefaultVertexFormat.POSITION),
+                    Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "scope_lens_distance"), DefaultVertexFormat.POSITION),
                     instance -> distanceShader = instance);
         } catch (IOException exception) {
             GunMod.LOGGER.error("Could not load scope contour shaders; using elliptical lens edges", exception);

@@ -7,7 +7,7 @@ import com.tacz.guns.api.item.IAmmoBox;
 import com.tacz.guns.api.item.IAttachment;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.config.sync.SyncConfig;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -18,10 +18,10 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.List;
 
 public final class GunPegboardItemConfigRead {
-    private static final List<ResourceLocation> WHITELIST = Lists.newArrayList();
-    private static final List<ResourceLocation> BLACKLIST = Lists.newArrayList();
-    private static final TagKey<Item> WHITELIST_ITEMS = ItemTags.create(ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "gun_pegboard/whitelist"));
-    private static final TagKey<Item> BLACKLIST_ITEMS = ItemTags.create(ResourceLocation.fromNamespaceAndPath(GunMod.MOD_ID, "gun_pegboard/blacklist"));
+    private static final List<Identifier> WHITELIST = Lists.newArrayList();
+    private static final List<Identifier> BLACKLIST = Lists.newArrayList();
+    private static final TagKey<Item> WHITELIST_ITEMS = ItemTags.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "gun_pegboard/whitelist"));
+    private static final TagKey<Item> BLACKLIST_ITEMS = ItemTags.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "gun_pegboard/blacklist"));
 
     private GunPegboardItemConfigRead() {
     }
@@ -34,7 +34,7 @@ public final class GunPegboardItemConfigRead {
     }
 
     public static boolean canPlace(ItemStack stack) {
-        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        Identifier itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
         if (itemId == null) {
             return false;
         }
@@ -48,12 +48,12 @@ public final class GunPegboardItemConfigRead {
         return item instanceof IGun || item instanceof IAttachment || item instanceof IAmmo || item instanceof IAmmoBox;
     }
 
-    private static void handleConfigData(List<String> configData, List<ResourceLocation> storeList) {
+    private static void handleConfigData(List<String> configData, List<Identifier> storeList) {
         configData.forEach(data -> {
             if (StringUtils.isBlank(data)) {
                 return;
             }
-            storeList.add(ResourceLocation.parse(data));
+            storeList.add(Identifier.parse(data));
         });
     }
 }
