@@ -99,7 +99,8 @@ repositories {
     maven("https://maven.shedaniel.me")
     maven("https://maven.kosmx.dev")
     maven("https://maven.blamejared.com")
-    maven("https://repo.sleeping.town") { content { includeGroup("dev.emi") } }
+    // M10 decision: EMI compat layer permanently removed. No 26.x build exists
+    // (last release 1.1.24+1.21.1, 2026-05-13); JEI 26.3 covers the same UI.
     maven("https://maven.architectury.dev") { content { includeGroup("dev.architectury") } }
     maven("https://maven.latvian.dev/releases") {
         content {
@@ -175,13 +176,15 @@ dependencies {
         compileOnly(libs.bridge.controllable)
     }
 
-    // ---- Still genuinely blocked / needs a decision -----------------------
-    // * simplebedrockmodel: no 26.x build; requires inlining or a fork (M7
-    //   decision item, see out/compat-stubs-M7.md).
-    // * PlayerAnimator: a 26.3 build EXISTS (1.2.9) but the library was fully
-    //   rewritten under com.zigythebird.playeranim* - zero dev.kosmx.playerAnim
-    //   classes remain. The old bridge does NOT make it runtime-compatible.
-    // * EMI: no 26.x build; compat/emi excluded from the source set below.
+    // ---- M10 decisions (2026-11-08, see out/decisions-3-blockers.md) ------
+    // * simplebedrockmodel: DECIDED - fork/layered inline from the upstream
+    //   LGPL-3.0 sources. Data/clock/particle layers first; the mesh layer is
+    //   merged into the M10 two-phase render rewrite (same work surface).
+    // * PlayerAnimator: DECIDED - keep the M7 no-op stub for now. The 26.3
+    //   library (1.2.9) keeps the layered/API concept classes but is rewritten
+    //   under com.zigythebird.playeranim*; revisit after the render layer is
+    //   stable. Writing an old-package shim is NOT viable (mixin/classload).
+    // * EMI: DECIDED - permanently removed (4 files deleted, no entrypoints).
     // * Iris/Shoulder Surfing 26.3 native jars are present, but their optional
     //   compat entry points are stubbed in M7 because the 26.2/26.3 render
     //   rewrite removed several referenced classes.
@@ -192,13 +195,9 @@ java {
     withSourcesJar()
 }
 
-// EMI has no 26.x build (verified 2026-11-08 via Modrinth API: its NeoForge
-// artifacts stop at 1.1.24+1.21.1, and there are zero 26.3 Fabric artifacts).
-// The 4 classes under compat/emi are referenced ONLY from within that package
-// (no core file, no mixin config, no service entry points at them), so keeping
-// them out of the compile is safe and fully reversible. Restore as soon as EMI
-// ships a 26.3 build.
-sourceSets["main"].java.exclude("com/tacz/guns/compat/emi/**")
+// M10: compat/emi was permanently removed (4 files deleted). The previous
+// sourceSet.exclude is gone because there are no longer any EMI sources.
+// Reversible via `git show <parent>:src/main/java/com/tacz/guns/compat/emi`.
 
 // ---- M7: optional-integration stub mode -----------------------------------
 // These files are the ONLY remaining sources that import third-party APIs with
