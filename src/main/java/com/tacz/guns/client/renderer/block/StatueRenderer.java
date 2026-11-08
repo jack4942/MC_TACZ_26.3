@@ -11,7 +11,8 @@ import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -50,17 +51,17 @@ public class StatueRenderer implements BlockEntityRenderer<StatueBlockEntity> {
 
                 poseStack.translate(0.5, 1.5, 0.5);
 
-                poseStack.mulPose(Axis.YN.rotationDegrees((facing.get2DDataValue() + 2) % 4 * 90));
-                poseStack.mulPose(Axis.ZN.rotationDegrees(180));
+                poseStack.rotate(Axis.YN.rotationDegrees((facing.get2DDataValue() + 2) % 4 * 90));
+                poseStack.rotate(Axis.ZN.rotationDegrees(180));
 
                 RenderType renderType = RenderConfig.BLOCK_ENTITY_TRANSLUCENT.get() ?
-                        RenderType.entityTranslucent(getTextureLocation()) :
-                        RenderType.entityCutout(getTextureLocation());
+                        RenderTypes.entityTranslucent(getTextureLocation()) :
+                        RenderTypes.entityCutout(getTextureLocation());
                 model.render(poseStack, ItemDisplayContext.NONE, renderType, combinedLightIn, combinedOverlayIn);
 
                 poseStack.scale(0.5f, 0.5f, 0.5f);
                 poseStack.translate(0, -0.875, -1.2);
-                poseStack.mulPose(Axis.ZP.rotationDegrees(180));
+                poseStack.rotate(Axis.ZP.rotationDegrees(180));
 
                 double offset = Math.sin(GunTime.nowMillis() / 500.0) * 0.1;
                 poseStack.translate(0, offset, 0);

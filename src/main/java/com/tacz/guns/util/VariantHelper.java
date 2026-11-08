@@ -25,7 +25,7 @@ public final class VariantHelper {
             return null;
         }
         CompoundTag tag = attachment.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
-        if (tag == null || !tag.contains(VARIANT_TAG, Tag.TAG_STRING)) {
+        if (tag == null || !tag.contains(VARIANT_TAG)) {
             return null;
         }
         return Identifier.tryParse(tag.getString(VARIANT_TAG));

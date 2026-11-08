@@ -45,6 +45,6 @@ public final class VirtualOemAttachment {
 
     public static boolean isMarked(ItemStack attachmentStack) {
         CompoundTag tag = attachmentStack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
-        return tag != null && tag.contains(VIRTUAL_OEM_TAG, Tag.TAG_BYTE) && tag.getBoolean(VIRTUAL_OEM_TAG);
+        return tag != null && tag.contains(VIRTUAL_OEM_TAG) && tag.getBoolean(VIRTUAL_OEM_TAG);
     }
 }

@@ -76,7 +76,7 @@ public class SoundPlayManager {
         if (sound == null) {
             return null;
         }
-        RandomSource random = entity != null ? entity.level().random : RandomSource.create();
+        RandomSource random = entity != null ? entity.level().getRandom() : RandomSource.create();
         float resolvedVolume = sound.resolveVolume(random, volume);
         float resolvedPitch = sound.resolvePitch(random, pitch);
         return playClientSound(entity, sound.getSound(), resolvedVolume, resolvedPitch, distance, mono, concurrencyLimit, trackEntity, relative);

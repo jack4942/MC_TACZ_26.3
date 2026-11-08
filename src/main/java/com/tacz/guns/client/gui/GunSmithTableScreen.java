@@ -2,7 +2,7 @@ package com.tacz.guns.client.gui;
 
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
-import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -348,7 +348,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             GunSmithTableIngredient ingredient = ingredients.get(i);
             Inventory inventory = player.getInventory();
             int count = 0;
-            for (ItemStack stack : inventory.items) {
+            for (ItemStack stack : inventory.getNonEquipmentItems()) {
                 if (!stack.isEmpty() && ingredient.getIngredient().test(stack)) {
                     count = count + stack.getCount();
                 }

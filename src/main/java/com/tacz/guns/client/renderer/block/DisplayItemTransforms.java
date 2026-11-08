@@ -10,9 +10,9 @@ public class DisplayItemTransforms {
 
     public static void apply(PoseStack pose, Direction facing, double x, double y, double offset, int rotation) {
         pose.translate(0.5D, 0.5D, 0.5D);
-        pose.mulPose(Axis.YP.rotationDegrees(180.0F - facing.get2DDataValue() * 90.0F));
+        pose.rotate(Axis.YP.rotationDegrees(180.0F - facing.get2DDataValue() * 90.0F));
         pose.translate(x, y, offset);
-        pose.mulPose(Axis.ZP.rotationDegrees(rotation * 45.0F));
+        pose.rotate(Axis.ZP.rotationDegrees(rotation * 45.0F));
         pose.scale(0.5F, 0.5F, 0.5F);
     }
 }

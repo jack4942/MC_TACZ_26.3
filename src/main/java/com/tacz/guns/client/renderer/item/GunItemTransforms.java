@@ -51,9 +51,9 @@ public final class GunItemTransforms {
         pose.translate(0, 1.5, 0);
         for (int i = path.size() - 1; i >= 0; i--) {
             BedrockPart part = path.get(i);
-            pose.mulPose(Axis.XN.rotation(part.xRot));
-            pose.mulPose(Axis.YN.rotation(part.yRot));
-            pose.mulPose(Axis.ZN.rotation(part.zRot));
+            pose.rotate(Axis.XN.rotation(part.xRot));
+            pose.rotate(Axis.YN.rotation(part.yRot));
+            pose.rotate(Axis.ZN.rotation(part.zRot));
             if (part.getParent() != null) {
                 pose.translate(-part.x * scale.x() / 16.0F, -part.y * scale.y() / 16.0F, -part.z * scale.z() / 16.0F);
             } else {

@@ -585,13 +585,13 @@ public final class UniversalPackConverter {
         for (String key : input.getAllKeys()) {
             if (VANILLA_NBT.contains(key)) throw fail(path + "." + key, "NBT_PREDICATE", "Vanilla component fields require a dedicated predicate adapter");
             if (!EMBEDDED_ATTACHMENTS.contains(key)) continue;
-            if (!input.contains(key, net.minecraft.nbt.Tag.TAG_COMPOUND)) throw fail(path + "." + key, "NBT_PREDICATE", "Attachment predicate must be a compound");
+            if (!input.contains(key)) throw fail(path + "." + key, "NBT_PREDICATE", "Attachment predicate must be a compound");
             CompoundTag oldStack = input.getCompound(key);
             CompoundTag newStack = new CompoundTag();
             for (String field : oldStack.getAllKeys()) {
                 switch (field) {
                     case "id" -> {
-                        if (!oldStack.contains(field, net.minecraft.nbt.Tag.TAG_STRING)) throw fail(path, "NBT_PREDICATE", "Attachment ID must be a string");
+                        if (!oldStack.contains(field)) throw fail(path, "NBT_PREDICATE", "Attachment ID must be a string");
                         Identifier.parse(oldStack.getString(field));
                         newStack.putString("id", oldStack.getString(field));
                     }
@@ -600,7 +600,7 @@ public final class UniversalPackConverter {
                         newStack.putInt("count", oldStack.getInt(field));
                     }
                     case "tag" -> {
-                        if (!oldStack.contains(field, net.minecraft.nbt.Tag.TAG_COMPOUND) || oldStack.getCompound(field).isEmpty()) {
+                        if (!oldStack.contains(field) || oldStack.getCompound(field).isEmpty()) {
                             throw fail(path, "NBT_PREDICATE", "Attachment NBT presence tests require a dedicated adapter");
                         }
                         CompoundTag components = new CompoundTag();

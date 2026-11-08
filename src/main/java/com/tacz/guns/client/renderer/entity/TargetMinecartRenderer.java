@@ -9,7 +9,8 @@ import com.tacz.guns.entity.TargetMinecart;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MinecartRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -52,16 +53,16 @@ public class TargetMinecartRenderer extends MinecartRenderer<TargetMinecart> {
             stack.pushPose();
             stack.translate(0.5, 1.875, 0.5);
             stack.scale(1.5f, 1.5f, 1.5f);
-            stack.mulPose(Axis.ZN.rotationDegrees(180));
-            stack.mulPose(Axis.YN.rotationDegrees(90));
-            RenderType renderType = RenderType.entityTranslucent(InternalAssetLoader.TARGET_MINECART_TEXTURE_LOCATION);
+            stack.rotate(Axis.ZN.rotationDegrees(180));
+            stack.rotate(Axis.YN.rotationDegrees(90));
+            RenderType renderType = RenderTypes.entityTranslucent(InternalAssetLoader.TARGET_MINECART_TEXTURE_LOCATION);
             model.render(stack, ItemDisplayContext.NONE, renderType, pPackedLight, OverlayTexture.NO_OVERLAY);
             if (targetMinecart.getGameProfile() instanceof ResolvableProfile gameProfile) {
                 stack.translate(0, 1, -4.5 / 16d);
                 Minecraft minecraft = Minecraft.getInstance();
                 var skin = minecraft.getSkinManager().getInsecureSkin(gameProfile.gameProfile()).texture();
                 headModel.visible = true;
-                RenderType skullRenderType = RenderType.entityTranslucentCull(skin);
+                RenderType skullRenderType = RenderTypes.entityTranslucentCull(skin);
                 headModel.render(stack, ItemDisplayContext.NONE, buffer.getBuffer(skullRenderType), pPackedLight, OverlayTexture.NO_OVERLAY);
 
                 head2Model.visible = true;

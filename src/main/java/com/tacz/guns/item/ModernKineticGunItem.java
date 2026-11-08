@@ -70,7 +70,7 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         super.inventoryTick(stack, level, entity, slot, selected);
-        if (level.isClientSide || !(entity instanceof Player player) || stack == player.getMainHandItem()) {
+        if (level.isClientSide() || !(entity instanceof Player player) || stack == player.getMainHandItem()) {
             return;
         }
         TimelessAPI.getCommonGunIndex(getGunId(stack)).ifPresent(index -> {

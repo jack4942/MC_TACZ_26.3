@@ -248,7 +248,7 @@ public class EntityKineticBullet extends Projectile implements IEntityWithComple
         // 调用 TaC 子弹服务器事件
         this.onBulletTick();
         // 粒子效果
-        if (this.level().isClientSide && FMLEnvironment.dist == Dist.CLIENT) {
+        if (this.level().isClientSide() && FMLEnvironment.dist == Dist.CLIENT) {
             AmmoParticleSpawner.addParticle(this);
         }
         // 子弹模型的旋转与抛物线
@@ -461,13 +461,13 @@ public class EntityKineticBullet extends Projectile implements IEntityWithComple
         // 爆炸逻辑
         if (this.explosion) {
             // 取消无敌时间
-            parts.core().invulnerableTime = 0;
+            parts.core().setInvulnerableTime(0);
             ExplodeUtil.createExplosion(this.getOwner(), this, this.explosionDamage, this.explosionRadius, this.explosionKnockback, this.explosionDestroyBlock, result.getLocation());
         }
         // 只对 LivingEntity 执行击杀判定
         if (parts.core() instanceof LivingEntity livingCore) {
             // 事件同步，从服务端到客户端
-            if (!level().isClientSide) {
+            if (!level().isClientSide()) {
                 int attackerId = attacker == null ? 0 : attacker.getId();
                 // 如果生物死了
                 if (livingCore.isDeadOrDying()) {
@@ -599,11 +599,11 @@ public class EntityKineticBullet extends Projectile implements IEntityWithComple
         float armorDamagePercent = Mth.clamp(this.armorIgnore, 0.0F, 1.0F);
         float normalDamagePercent = 1 - armorDamagePercent;
         // 取消无敌时间
-        parts.core().invulnerableTime = 0;
+        parts.core().setInvulnerableTime(0);
         // 普通伤害
         parts.hitPart().hurt(source1, damage * normalDamagePercent);
         // 取消无敌时间
-        parts.core().invulnerableTime = 0;
+        parts.core().setInvulnerableTime(0);
         // 穿甲伤害
         parts.hitPart().hurt(source2, damage * armorDamagePercent);
     }
@@ -715,7 +715,7 @@ public class EntityKineticBullet extends Projectile implements IEntityWithComple
 
     public Optional<float[]> getTracerColorOverride() {
         var pd = getPersistentData();
-        if (!pd.contains(TRACER_COLOR_OVERRIDER_KEY, Tag.TAG_INT_ARRAY)) {
+        if (!pd.contains(TRACER_COLOR_OVERRIDER_KEY)) {
             return Optional.empty();
         } else {
             var ints = pd.getIntArray(TRACER_COLOR_OVERRIDER_KEY);

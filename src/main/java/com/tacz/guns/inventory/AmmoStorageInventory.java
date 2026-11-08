@@ -255,7 +255,7 @@ public class AmmoStorageInventory implements IItemHandler {
             CompoundTag tag = list.getCompound(i);
             int oldSlot = tag.getInt("Slot");
             if (!tag.contains("Slot", Tag.TAG_ANY_NUMERIC) || oldSlot < 0 || oldSlot >= entries.length
-                    || seenSlots.get(oldSlot) || !tag.contains("Stack", Tag.TAG_COMPOUND)) {
+                    || seenSlots.get(oldSlot) || !tag.contains("Stack")) {
                 continue;
             }
             try {

@@ -104,7 +104,7 @@ public class BulletHoleParticle extends TextureSheetParticle {
         if (configLife <= 1) {
             return configLife;
         }
-        return configLife + world.random.nextInt(configLife / 2);
+        return configLife + world.getRandom().nextInt(configLife / 2);
     }
 
     @Override

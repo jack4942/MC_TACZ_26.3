@@ -67,7 +67,7 @@ public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvide
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider provider) {
         super.loadAdditional(tag, provider);
-        if (tag.contains(ID_TAG, Tag.TAG_STRING)) {
+        if (tag.contains(ID_TAG)) {
             this.id = Identifier.tryParse(tag.getString(ID_TAG));
         } else {
             this.id = DefaultAssets.DEFAULT_BLOCK_ID;

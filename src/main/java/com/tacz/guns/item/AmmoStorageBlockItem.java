@@ -59,14 +59,14 @@ public class AmmoStorageBlockItem extends BlockItem {
         CompoundTag blockEntityTag = stack.getOrDefault(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
         var level = net.minecraft.client.Minecraft.getInstance().level;
         if (level == null) return Optional.empty();
-        if (blockEntityTag == null || !blockEntityTag.contains(ENTRIES_TAG, Tag.TAG_LIST)) {
+        if (blockEntityTag == null || !blockEntityTag.contains(ENTRIES_TAG)) {
             return Optional.empty();
         }
         ListTag entries = blockEntityTag.getList(ENTRIES_TAG, Tag.TAG_COMPOUND);
         List<AmmoStorageTooltip.Entry> mergedEntries = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
             CompoundTag entryTag = entries.getCompound(i);
-            if (!entryTag.contains(STACK_TAG, Tag.TAG_COMPOUND)) {
+            if (!entryTag.contains(STACK_TAG)) {
                 continue;
             }
             ItemStack entryStack = ItemStack.parseOptional(level.registryAccess(), entryTag.getCompound(STACK_TAG));

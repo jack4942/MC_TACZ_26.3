@@ -33,9 +33,9 @@ public class SbmGunTransforms {
         while (index >= 0) {
             var bone = bones[index];
             var rotation = bone.bindEulerRotation();
-            pose.mulPose(Axis.XP.rotation(rotation.x()));
-            pose.mulPose(Axis.YP.rotation(rotation.y()));
-            pose.mulPose(Axis.ZN.rotation(rotation.z()));
+            pose.rotate(Axis.XP.rotation(rotation.x()));
+            pose.rotate(Axis.YP.rotation(rotation.y()));
+            pose.rotate(Axis.ZN.rotation(rotation.z()));
             if (bone.parentIndex() >= 0) {
                 pose.translate(bone.bindX() * scale.x() / 16.0F,
                         bone.bindY() * scale.y() / 16.0F,

@@ -12,7 +12,8 @@ import com.tacz.guns.compat.iris.IrisCompat;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Matrix3f;
@@ -87,11 +88,11 @@ public final class ExternalShellRenderer {
         double y = (velocity.y() + shell.randomOffset.y()) * time + 0.5 * acceleration.y() * time * time;
         double z = (velocity.z() + shell.randomOffset.z()) * time + 0.5 * acceleration.z() * time * time;
         pose.translate(-x, -y, z);
-        pose.mulPose(Axis.XN.rotationDegrees((float) (time * angularVelocity.x())));
-        pose.mulPose(Axis.YN.rotationDegrees((float) (time * angularVelocity.y())));
-        pose.mulPose(Axis.ZP.rotationDegrees((float) (time * angularVelocity.z())));
+        pose.rotate(Axis.XN.rotationDegrees((float) (time * angularVelocity.x())));
+        pose.rotate(Axis.YN.rotationDegrees((float) (time * angularVelocity.y())));
+        pose.rotate(Axis.ZP.rotationDegrees((float) (time * angularVelocity.z())));
         pose.translate(0, -1.5, 0);
-        model.render(pose, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, RenderType.entityCutout(texture),
+        model.render(pose, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, RenderTypes.entityCutout(texture),
                 packedLight, packedOverlay, buffers);
     }
 

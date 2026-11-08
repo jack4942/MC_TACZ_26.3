@@ -234,7 +234,7 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
     @Override
     protected void loadAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        color = tag.contains(COLOR_TAG, Tag.TAG_INT) ? tag.getInt(COLOR_TAG) & 0xFFFFFF : -1;
+        color = tag.contains(COLOR_TAG) ? tag.getInt(COLOR_TAG) & 0xFFFFFF : -1;
         inheritedColor = color >= 0 && tag.getBoolean(INHERITED_COLOR_TAG);
         ItemStack[] previousItems = items.clone();
         byte[] previousRotations = rotations.clone();
@@ -242,17 +242,17 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
             items[i] = ItemStack.EMPTY;
             rotations[i] = 0;
         }
-        if (tag.contains(ITEMS_TAG, Tag.TAG_LIST)) {
+        if (tag.contains(ITEMS_TAG)) {
             ListTag list = tag.getList(ITEMS_TAG, Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag entry = list.getCompound(i);
                 int slot = entry.getByte(SLOT_TAG) & 255;
-                if (isValidSlot(slot) && entry.contains(ITEM_TAG, Tag.TAG_COMPOUND)) {
+                if (isValidSlot(slot) && entry.contains(ITEM_TAG)) {
                     items[slot] = ItemStack.parseOptional(registries, entry.getCompound(ITEM_TAG));
                 }
             }
         }
-        if (tag.contains(ROTATIONS_TAG, Tag.TAG_BYTE_ARRAY)) {
+        if (tag.contains(ROTATIONS_TAG)) {
             byte[] saved = tag.getByteArray(ROTATIONS_TAG);
             System.arraycopy(saved, 0, rotations, 0, Math.min(saved.length, rotations.length));
         }

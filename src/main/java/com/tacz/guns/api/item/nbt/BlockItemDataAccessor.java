@@ -20,8 +20,8 @@ public interface BlockItemDataAccessor extends IBlock {
     @Override
     @Nonnull
     default Identifier getBlockId(ItemStack block) {
-        CompoundTag nbt = block.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).getUnsafe();
-        if (nbt.contains(BLOCK_ID, Tag.TAG_STRING)) {
+        CompoundTag nbt = block.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        if (nbt.contains(BLOCK_ID)) {
             Identifier gunId = Identifier.tryParse(nbt.getString(BLOCK_ID));
             return Objects.requireNonNullElse(gunId, DefaultAssets.EMPTY_BLOCK_ID);
         }

@@ -24,8 +24,8 @@ public interface AmmoItemDataAccessor extends IAmmo {
     @Override
     @Nonnull
     default Identifier getAmmoId(ItemStack ammo) {
-        CompoundTag nbt = ammo.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).getUnsafe();
-        if (nbt.contains(AMMO_ID_TAG, Tag.TAG_STRING)) {
+        CompoundTag nbt = ammo.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        if (nbt.contains(AMMO_ID_TAG)) {
             Identifier gunId = Identifier.tryParse(nbt.getString(AMMO_ID_TAG));
             return Objects.requireNonNullElse(gunId, DefaultAssets.EMPTY_AMMO_ID);
         }

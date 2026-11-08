@@ -74,10 +74,10 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
     @Override
     public void loadAdditional(CompoundTag tag, HolderLookup.Provider provider) {
         super.loadAdditional(tag, provider);
-        if (tag.contains(OWNER_TAG, Tag.TAG_COMPOUND)) {
+        if (tag.contains(OWNER_TAG)) {
             this.owner = DataComponents.PROFILE.codec().parse(provider.createSerializationContext(NbtOps.INSTANCE), tag.getCompound(OWNER_TAG)).getOrThrow();
         }
-        if (tag.contains(CUSTOM_NAME_TAG, Tag.TAG_STRING)) {
+        if (tag.contains(CUSTOM_NAME_TAG)) {
             this.name = Component.Serializer.fromJson(tag.getString(CUSTOM_NAME_TAG), provider);
         }
     }
@@ -141,7 +141,7 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
             // 当声音大于 1 时，距离为 = 16 * volume
             float volume = OtherConfig.TARGET_SOUND_DISTANCE.get() / 16.0f;
             volume = Math.max(volume, 0);
-            level.playSound(null, blockPos, ModSounds.TARGET_HIT.get(), SoundSource.BLOCKS, volume, this.level.random.nextFloat() * 0.1F + 0.9F);
+            level.playSound(null, blockPos, ModSounds.TARGET_HIT.get(), SoundSource.BLOCKS, volume, this.level.getRandom().nextFloat() * 0.1F + 0.9F);
         }
     }
 }

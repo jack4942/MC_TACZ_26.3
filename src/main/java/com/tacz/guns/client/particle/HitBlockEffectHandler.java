@@ -49,7 +49,7 @@ public final class HitBlockEffectHandler {
             return;
         }
         float volume = soundType.getVolume() * 0.6F;
-        float pitch = soundType.getPitch() * (0.9F + level.random.nextFloat() * 0.2F);
+        float pitch = soundType.getPitch() * (0.9F + level.getRandom().nextFloat() * 0.2F);
         level.playLocalSound(x, y, z, stepSound, SoundSource.BLOCKS, volume, pitch, false);
     }
 

@@ -48,7 +48,7 @@ public class HumanoidOffhandRender {
         }
         Inventory inventory = player.getInventory();
         for (int i = 0; i < 9; i++) {
-            if (i == inventory.selected) {
+            if (i == inventory.getSelectedSlot()) {
                 continue;
             }
             ItemStack stack = inventory.getItem(i);
@@ -87,7 +87,7 @@ public class HumanoidOffhandRender {
         matrixStack.scale(-scale.x(), -scale.y(), scale.z());
         Quaternionf rotation = new Quaternionf();
         MathUtil.toQuaternion((float) Math.toRadians(rotate.x), (float) Math.toRadians(rotate.y), (float) Math.toRadians(rotate.z), rotation);
-        matrixStack.mulPose(rotation);
+        matrixStack.rotate(rotation);
         renderer.renderStatic(itemStack, ItemDisplayContext.FIXED, packedLight, OverlayTexture.NO_OVERLAY, matrixStack, buffer, entity.level(), entity.getId());
         matrixStack.popPose();
     }

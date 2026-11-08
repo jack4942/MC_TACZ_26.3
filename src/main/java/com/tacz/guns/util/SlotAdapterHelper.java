@@ -41,13 +41,13 @@ public final class SlotAdapterHelper {
             return null;
         }
         // This getter only reads NBT; compatibility checks do not need a defensive copy.
-        CompoundTag root = holder.getOrDefault(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).getUnsafe();
-        if (!root.contains(SLOT_ADAPTERS_TAG, Tag.TAG_COMPOUND)) {
+        CompoundTag root = holder.getOrDefault(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
+        if (!root.contains(SLOT_ADAPTERS_TAG)) {
             return null;
         }
         CompoundTag adapters = root.getCompound(SLOT_ADAPTERS_TAG);
         String key = slotKey(type);
-        if (!adapters.contains(key, Tag.TAG_STRING)) {
+        if (!adapters.contains(key)) {
             return null;
         }
         return Identifier.tryParse(adapters.getString(key));
@@ -58,7 +58,7 @@ public final class SlotAdapterHelper {
             return;
         }
         CompoundTag root = holder.getOrDefault(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
-        if (root == null || !root.contains(SLOT_ADAPTERS_TAG, Tag.TAG_COMPOUND)) {
+        if (root == null || !root.contains(SLOT_ADAPTERS_TAG)) {
             return;
         }
         holder.update(DataComponents.CUSTOM_DATA,

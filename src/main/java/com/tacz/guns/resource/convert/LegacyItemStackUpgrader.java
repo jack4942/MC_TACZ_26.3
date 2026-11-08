@@ -78,7 +78,7 @@ public final class LegacyItemStackUpgrader {
     private UpgradedStack upgradeTag(CompoundTag legacy, int depth, PackConversionPlan report, String path) {
         if (depth > 16) throw new IllegalArgumentException("Embedded attachment nesting exceeds 16 levels");
         if (legacy.isEmpty()) return new UpgradedStack(legacy, new JsonObject());
-        if (!legacy.contains("id", Tag.TAG_STRING)) throw new IllegalArgumentException("Embedded stack is missing id");
+        if (!legacy.contains("id")) throw new IllegalArgumentException("Embedded stack is missing id");
         Identifier.parse(legacy.getString("id"));
         if (legacy.contains("components")) throw new IllegalArgumentException("Expected a 1.20.1 stack, found components");
         if (legacy.contains("ForgeCaps")) throw new IllegalArgumentException("Forge capability data requires a mod-specific adapter");
@@ -86,12 +86,12 @@ public final class LegacyItemStackUpgrader {
         if (depth > 0 && legacy.getString("id").equals("minecraft:air") && count == 0) return new UpgradedStack(new CompoundTag(), new JsonObject());
         if (count < 1 || count > 99) throw new IllegalArgumentException("Item count is outside the 1.21.1 codec range 1..99: " + count);
         CompoundTag input = legacy.copy();
-        if (input.contains("tag", Tag.TAG_COMPOUND)) {
+        if (input.contains("tag")) {
             CompoundTag tag = input.getCompound("tag");
             for (AttachmentType type : AttachmentType.values()) {
                 if (type == AttachmentType.NONE) continue;
                 String key = "Attachment" + type.name();
-                if (tag.contains(key, Tag.TAG_COMPOUND)) tag.put(key, upgradeTag(tag.getCompound(key), depth + 1, report, path + ".nbt." + key).nbt());
+                if (tag.contains(key)) tag.put(key, upgradeTag(tag.getCompound(key), depth + 1, report, path + ".nbt." + key).nbt());
             }
         }
         // Forge recipe counts are integers. Do not truncate them through the legacy byte field.

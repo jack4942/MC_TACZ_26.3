@@ -35,7 +35,7 @@ public final class LuaNbtAccessor {
 
     public static LuaNbtAccessor from(CompoundTag nbt) { return new LuaNbtAccessor(nbt); }
     public boolean contains(String key) { return reader.get().contains(key); }
-    public boolean contains(String key, int type) { return reader.get().contains(key, type); }
+    public boolean contains(String key, int type) { return reader.get().contains(key); }
     public LuaNbtAccessor newCompoundTag() { return from(new CompoundTag()); }
     public int getInt(String key) { return reader.get().getInt(key); }
     public double getDouble(String key) { return reader.get().getDouble(key); }
@@ -47,9 +47,9 @@ public final class LuaNbtAccessor {
     public boolean getBoolean(CompoundTag nbt, String key) { return nbt.getBoolean(key); }
 
     public LuaNbtAccessor getCompound(String key) {
-        if (!reader.get().contains(key, Tag.TAG_COMPOUND)) return null;
+        if (!reader.get().contains(key)) return null;
         return new LuaNbtAccessor(() -> reader.get().getCompound(key), change -> writer.accept(root -> {
-            if (!root.contains(key, Tag.TAG_COMPOUND)) root.put(key, new CompoundTag());
+            if (!root.contains(key)) root.put(key, new CompoundTag());
             change.accept(root.getCompound(key));
         }));
     }

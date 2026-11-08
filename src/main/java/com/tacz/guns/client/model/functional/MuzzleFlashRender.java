@@ -18,7 +18,8 @@ import com.tacz.guns.resource.modifier.custom.SilenceModifier;
 import com.tacz.guns.util.time.GunTime;
 import it.unimi.dsi.fastutil.Pair;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -99,9 +100,9 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
             poseStack2.pushPose();
             {
                 poseStack2.scale(scale, scale, scale);
-                poseStack2.mulPose(Axis.ZP.rotationDegrees(muzzleFlashRandomRotate));
+                poseStack2.rotate(Axis.ZP.rotationDegrees(muzzleFlashRandomRotate));
                 poseStack2.translate(0, -1, 0);
-                RenderType renderTypeBg = RenderType.entityTranslucent(muzzleFlash.getTexture());
+                RenderType renderTypeBg = RenderTypes.entityTranslucent(muzzleFlash.getTexture());
                 MUZZLE_FLASH_MODEL.renderToBuffer(poseStack2, multiBufferSource.getBuffer(renderTypeBg), light, overlay);
             }
             poseStack2.popPose();
@@ -110,9 +111,9 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
             poseStack2.pushPose();
             {
                 poseStack2.scale(scale / 2, scale / 2, scale / 2);
-                poseStack2.mulPose(Axis.ZP.rotationDegrees(muzzleFlashRandomRotate));
+                poseStack2.rotate(Axis.ZP.rotationDegrees(muzzleFlashRandomRotate));
                 poseStack2.translate(0, -0.9, 0);
-                RenderType renderTypeLight = RenderType.energySwirl(muzzleFlash.getTexture(), 1, 1);
+                RenderType renderTypeLight = RenderTypes.energySwirl(muzzleFlash.getTexture(), 1, 1);
                 MUZZLE_FLASH_MODEL.renderToBuffer(poseStack2, multiBufferSource.getBuffer(renderTypeLight), light, overlay);
             }
             poseStack2.popPose();

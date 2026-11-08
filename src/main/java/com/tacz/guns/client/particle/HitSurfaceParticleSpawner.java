@@ -55,7 +55,7 @@ public final class HitSurfaceParticleSpawner {
         }
         BlockState blockState = level.getBlockState(blockPos);
         ParticleEngine particleEngine = Minecraft.getInstance().particleEngine;
-        RandomSource random = level.random;
+        RandomSource random = level.getRandom();
         Integer blockParticleCount = getAmmoBlockParticleCount(ammoId);
         Vec3 normal = SableCompat.worldNormal(level, blockPos, direction);
         spawnBlockParticles(particleEngine, random, blockState, hitPos, normal, blockParticleCount, incendiary);
