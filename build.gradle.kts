@@ -174,6 +174,9 @@ tasks.withType<JavaCompile> {
     options.release.set(25)
     // Surfacing deprecations helps find APIs removed in the next drop.
     options.compilerArgs.add("-Xlint:deprecation")
+    // javac stops at 100 errors by default. A port spanning 9 breaking drops
+    // needs the FULL error list, otherwise the report is silently truncated.
+    options.compilerArgs.addAll(listOf("-Xmaxerrs", "10000"))
 }
 
 tasks.test {
