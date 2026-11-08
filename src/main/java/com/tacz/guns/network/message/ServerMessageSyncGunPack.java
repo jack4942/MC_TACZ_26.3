@@ -66,7 +66,7 @@ public class ServerMessageSyncGunPack implements CustomPacketPayload {
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer(256, GunPackSync.MAX_SYNC_SIZE));
         try {
             buffer.writeMap(cache, FriendlyByteBuf::writeEnum, (dataBuffer, map) ->
-                    dataBuffer.writeMap(map, FriendlyByteBuf::writeResourceLocation,
+                    dataBuffer.writeMap(map, FriendlyByteBuf::writeIdentifier,
                             (jsonBuffer, json) -> jsonBuffer.writeUtf(json, GunPackSync.MAX_SYNC_SIZE)));
             byte[] uncompressed = new byte[buffer.readableBytes()];
             buffer.readBytes(uncompressed);
@@ -137,7 +137,7 @@ public class ServerMessageSyncGunPack implements CustomPacketPayload {
                 }
                 Map<Identifier, String> data = new HashMap<>();
                 for (int j = 0; j < entries; j++) {
-                    Identifier id = buffer.readResourceLocation();
+                    Identifier id = buffer.readIdentifier();
                     if (data.put(id, buffer.readUtf(GunPackSync.MAX_SYNC_SIZE)) != null) {
                         throw new DecoderException("Duplicate gun pack sync resource: " + id);
                     }

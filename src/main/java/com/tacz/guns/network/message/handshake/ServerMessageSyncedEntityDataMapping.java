@@ -49,8 +49,8 @@ public class ServerMessageSyncedEntityDataMapping extends LoginIndexHolder imple
         buffer.writeInt(keys.size());
         keys.forEach(key -> {
             int id = SyncedEntityData.instance().getInternalId(key);
-            buffer.writeResourceLocation(key.classKey().id());
-            buffer.writeResourceLocation(key.id());
+            buffer.writeIdentifier(key.classKey().id());
+            buffer.writeIdentifier(key.id());
             buffer.writeVarInt(id);
         });
     }
@@ -59,8 +59,8 @@ public class ServerMessageSyncedEntityDataMapping extends LoginIndexHolder imple
         int size = buffer.readInt();
         Map<Identifier, List<Pair<Identifier, Integer>>> keyMap = new HashMap<>();
         for (int i = 0; i < size; i++) {
-            Identifier classId = buffer.readResourceLocation();
-            Identifier keyId = buffer.readResourceLocation();
+            Identifier classId = buffer.readIdentifier();
+            Identifier keyId = buffer.readIdentifier();
             int id = buffer.readVarInt();
             keyMap.computeIfAbsent(classId, c -> new ArrayList<>()).add(Pair.of(keyId, id));
         }

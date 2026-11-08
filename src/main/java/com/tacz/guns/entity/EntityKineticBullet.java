@@ -617,7 +617,7 @@ public class EntityKineticBullet extends Projectile implements IEntityWithComple
         buffer.writeDouble(getDeltaMovement().z);
         Entity entity = getOwner();
         buffer.writeInt(entity != null ? entity.getId() : 0);
-        buffer.writeResourceLocation(Objects.requireNonNullElse(this.ammoId, DefaultAssets.EMPTY_AMMO_ID));
+        buffer.writeIdentifier(Objects.requireNonNullElse(this.ammoId, DefaultAssets.EMPTY_AMMO_ID));
         buffer.writeFloat(this.gravity);
         buffer.writeBoolean(this.explosion);
         buffer.writeBoolean(this.igniteEntity);
@@ -629,8 +629,8 @@ public class EntityKineticBullet extends Projectile implements IEntityWithComple
         buffer.writeFloat(this.friction);
         buffer.writeInt(this.pierce);
         buffer.writeBoolean(this.isTracerAmmo);
-        buffer.writeResourceLocation(Objects.requireNonNullElse(this.gunId, DefaultAssets.EMPTY_GUN_ID));
-        buffer.writeResourceLocation(Objects.requireNonNullElse(this.gunDisplayId, DefaultAssets.DEFAULT_GUN_DISPLAY_ID));
+        buffer.writeIdentifier(Objects.requireNonNullElse(this.gunId, DefaultAssets.EMPTY_GUN_ID));
+        buffer.writeIdentifier(Objects.requireNonNullElse(this.gunDisplayId, DefaultAssets.DEFAULT_GUN_DISPLAY_ID));
     }
 
     @Override
@@ -642,7 +642,7 @@ public class EntityKineticBullet extends Projectile implements IEntityWithComple
         if (entity != null) {
             this.setOwner(entity);
         }
-        this.ammoId = additionalData.readResourceLocation();
+        this.ammoId = additionalData.readIdentifier();
         this.gravity = additionalData.readFloat();
         this.explosion = additionalData.readBoolean();
         this.igniteEntity = additionalData.readBoolean();
@@ -654,8 +654,8 @@ public class EntityKineticBullet extends Projectile implements IEntityWithComple
         this.friction = additionalData.readFloat();
         this.pierce = additionalData.readInt();
         this.isTracerAmmo = additionalData.readBoolean();
-        this.gunId = additionalData.readResourceLocation();
-        this.gunDisplayId = additionalData.readResourceLocation();
+        this.gunId = additionalData.readIdentifier();
+        this.gunDisplayId = additionalData.readIdentifier();
     }
 
     public Identifier getAmmoId() {

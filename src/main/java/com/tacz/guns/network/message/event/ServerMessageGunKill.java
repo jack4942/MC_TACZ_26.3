@@ -57,8 +57,8 @@ public class ServerMessageGunKill implements CustomPacketPayload {
         buf.writeInt(message.bulletId);
         buf.writeInt(message.killEntityId);
         buf.writeInt(message.attackerId);
-        buf.writeResourceLocation(message.gunId);
-        buf.writeResourceLocation(message.gunDisplayId);
+        buf.writeIdentifier(message.gunId);
+        buf.writeIdentifier(message.gunDisplayId);
         buf.writeFloat(message.baseDamage);
         buf.writeBoolean(message.isHeadShot);
         buf.writeFloat(message.headshotMultiplier);
@@ -68,8 +68,8 @@ public class ServerMessageGunKill implements CustomPacketPayload {
         int bulletId = buf.readInt();
         int killEntityId = buf.readInt();
         int attackerId = buf.readInt();
-        Identifier gunId = buf.readResourceLocation();
-        Identifier gunDisplayId = buf.readResourceLocation();
+        Identifier gunId = buf.readIdentifier();
+        Identifier gunDisplayId = buf.readIdentifier();
         float baseDamage = buf.readFloat();
         boolean isHeadShot = buf.readBoolean();
         float headshotMultiplier = buf.readFloat();

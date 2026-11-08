@@ -29,12 +29,12 @@ public class ServerMessageGunUnload implements net.minecraft.network.protocol.co
     }
 
     public static void encode(ServerMessageGunUnload message, RegistryFriendlyByteBuf buf) {
-        buf.writeResourceLocation(message.gunId);
-        buf.writeResourceLocation(message.gunDisplayId);
+        buf.writeIdentifier(message.gunId);
+        buf.writeIdentifier(message.gunDisplayId);
     }
 
     public static ServerMessageGunUnload decode(RegistryFriendlyByteBuf buf) {
-        return new ServerMessageGunUnload(buf.readResourceLocation(), buf.readResourceLocation());
+        return new ServerMessageGunUnload(buf.readIdentifier(), buf.readIdentifier());
     }
 
     public static void handle(ServerMessageGunUnload message, net.neoforged.neoforge.network.handling.IPayloadContext context) {

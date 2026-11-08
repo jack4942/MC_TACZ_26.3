@@ -32,11 +32,11 @@ public class ClientMessagePlayerUnloadGun implements net.minecraft.network.proto
 
     public static void encode(ClientMessagePlayerUnloadGun message, RegistryFriendlyByteBuf buf) {
         buf.writeVarInt(message.slot);
-        buf.writeResourceLocation(message.gunId);
+        buf.writeIdentifier(message.gunId);
     }
 
     public static ClientMessagePlayerUnloadGun decode(RegistryFriendlyByteBuf buf) {
-        return new ClientMessagePlayerUnloadGun(buf.readVarInt(), buf.readResourceLocation());
+        return new ClientMessagePlayerUnloadGun(buf.readVarInt(), buf.readIdentifier());
     }
 
     public static void handle(ClientMessagePlayerUnloadGun message, net.neoforged.neoforge.network.handling.IPayloadContext context) {

@@ -33,7 +33,7 @@ public class GunSmithTableMenu extends AbstractContainerMenu {
     public static final MenuType<GunSmithTableMenu> TYPE = new MenuType<>(
         (IContainerFactory<GunSmithTableMenu>) (id, inventory, buf) -> {
             Identifier resourceLocation = null;
-            if (buf != null) resourceLocation = buf.readResourceLocation();
+            if (buf != null) resourceLocation = buf.readIdentifier();
             return new GunSmithTableMenu(id, inventory, resourceLocation);
         },
         FeatureFlags.DEFAULT_FLAGS

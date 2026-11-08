@@ -45,7 +45,7 @@ public abstract class AbstractGunSmithTableBlock extends BaseEntityBlock {
             if (blockEntity instanceof GunSmithTableBlockEntity gunSmithTable && player instanceof ServerPlayer serverPlayer) {
                 serverPlayer.openMenu(gunSmithTable, (buf) -> {
                     Identifier rl = gunSmithTable.getId() == null ? DefaultAssets.DEFAULT_BLOCK_ID : gunSmithTable.getId();
-                    buf.writeResourceLocation(rl);
+                    buf.writeIdentifier(rl);
                 });
             }
             return InteractionResult.CONSUME;

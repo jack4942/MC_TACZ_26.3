@@ -38,11 +38,11 @@ public class ClientMessageInstallVirtualAttachment implements net.minecraft.netw
     public static void encode(ClientMessageInstallVirtualAttachment message, RegistryFriendlyByteBuf buf) {
         buf.writeInt(message.gunSlotIndex);
         buf.writeEnum(message.attachmentType);
-        buf.writeResourceLocation(message.attachmentId);
+        buf.writeIdentifier(message.attachmentId);
     }
 
     public static ClientMessageInstallVirtualAttachment decode(RegistryFriendlyByteBuf buf) {
-        return new ClientMessageInstallVirtualAttachment(buf.readInt(), buf.readEnum(AttachmentType.class), buf.readResourceLocation());
+        return new ClientMessageInstallVirtualAttachment(buf.readInt(), buf.readEnum(AttachmentType.class), buf.readIdentifier());
     }
 
     public static void handle(ClientMessageInstallVirtualAttachment message, net.neoforged.neoforge.network.handling.IPayloadContext context) {

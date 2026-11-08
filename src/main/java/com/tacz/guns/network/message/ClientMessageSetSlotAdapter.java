@@ -41,14 +41,14 @@ public class ClientMessageSetSlotAdapter implements net.minecraft.network.protoc
         buf.writeEnum(message.attachmentType);
         buf.writeBoolean(message.adapterId != null);
         if (message.adapterId != null) {
-            buf.writeResourceLocation(message.adapterId);
+            buf.writeIdentifier(message.adapterId);
         }
     }
 
     public static ClientMessageSetSlotAdapter decode(RegistryFriendlyByteBuf buf) {
         int gunSlotIndex = buf.readInt();
         AttachmentType attachmentType = buf.readEnum(AttachmentType.class);
-        Identifier adapterId = buf.readBoolean() ? buf.readResourceLocation() : null;
+        Identifier adapterId = buf.readBoolean() ? buf.readIdentifier() : null;
         return new ClientMessageSetSlotAdapter(gunSlotIndex, attachmentType, adapterId);
     }
 

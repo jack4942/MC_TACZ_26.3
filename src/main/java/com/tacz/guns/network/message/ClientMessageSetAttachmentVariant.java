@@ -41,14 +41,14 @@ public class ClientMessageSetAttachmentVariant implements net.minecraft.network.
         buf.writeEnum(message.attachmentType);
         buf.writeBoolean(message.variantId != null);
         if (message.variantId != null) {
-            buf.writeResourceLocation(message.variantId);
+            buf.writeIdentifier(message.variantId);
         }
     }
 
     public static ClientMessageSetAttachmentVariant decode(RegistryFriendlyByteBuf buf) {
         int gunSlotIndex = buf.readInt();
         AttachmentType attachmentType = buf.readEnum(AttachmentType.class);
-        Identifier variantId = buf.readBoolean() ? buf.readResourceLocation() : null;
+        Identifier variantId = buf.readBoolean() ? buf.readIdentifier() : null;
         return new ClientMessageSetAttachmentVariant(gunSlotIndex, attachmentType, variantId);
     }
 
