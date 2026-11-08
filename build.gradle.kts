@@ -144,26 +144,40 @@ dependencies {
     compileOnly(libs.jei.neoforge.api)
     runtimeOnly(libs.jei.neoforge)
 
-    // ---- BLOCKED on 26.3: restore group by group during M6 ----------------
-    // NOTE: compat/ is woven into 32 core files. Only compat/emi is safe to
-    // exclude (see sourceSets exclusion below); the others must be ported.
-    //
-    // [HARD BLOCK] simplebedrockmodel - no 26.x build. 16 files depend on it.
-    //   Options: fork+port the library, or inline the bedrock model parser.
-    // [HARD BLOCK] player-animation-lib - no official 26.3 NeoForge build.
-    //   8 compat files + third-person animation core. Decide: port / stub / drop.
-    // [HARD BLOCK] emi - NO 26.x build at all (neoforge stops at 1.21.1).
-    //   4 files in compat/emi, excluded from compile below.
-    //
-    // [AVAILABLE on 26.3] restore with fresh coordinates when needed:
-    //   iris / sodium  26.3 builds             (3 files; Oculus/Embeddium is dead)
-    //   shoulder-surfing-reloaded 26.3-5.x     (3 files)
-    //   controllable / framework 26.3          (2 files)
-    //   carry-on       2.12.1                   (1 file)
-    //
-    // [DROP] accelerated-rendering, sable, sable-companion, Create,
-    //        Create Aeronautics, Oculus/Embeddium: no 26.x build.
-    //        Remove compat/ar, compat/sable, compat/optifine, compat/oculus.
+    // ---- 26.3 native ecosystem (compileOnly; not packaged) ----------------
+    compileOnly(libs.modrinth.iris)
+    compileOnly(libs.modrinth.shoulder.surfing)
+    compileOnly(libs.modrinth.carry.on)
+    compileOnly(libs.modrinth.sodium)
+
+    // ---- TEMPORARY COMPILE-TIME BRIDGE - NOT FOR RELEASE ------------------
+    // Toggle in gradle.properties: compat.legacyBridge=true|false
+    // These are 1.21.1 jars, added compileOnly ONLY to make the old compat/
+    // classes resolvable while the vanilla/NeoForge layer is being ported.
+    // They are NOT packaged, NOT on the runtime classpath, NOT in mods.toml.
+    // Set the flag to false and delete this block before the first
+    // runClient/runServer on 26.3, then replace each compat layer with a
+    // 26.3-native API or a local no-op stub (see out/compat-surface.md).
+    if (project.findProperty("compat.legacyBridge")?.toString() == "true") {
+        compileOnly(libs.bridge.simplebedrockmodel)
+        compileOnly(libs.bridge.playeranimator)
+        compileOnly(libs.bridge.acceleratedrendering)
+        compileOnly(libs.bridge.sable)
+        compileOnly(libs.bridge.framework)
+        compileOnly(libs.bridge.controllable)
+    }
+
+    // ---- Still genuinely blocked / needs a decision -----------------------
+    // * sable-companion-common-1.21.1:1.6.0 - artifact unreachable on any
+    //   configured repo; dev.ryanhcode.sable.companion.math still missing.
+    // * PlayerAnimator: a 26.3 build EXISTS (1.2.9) but the library was fully
+    //   rewritten under com.zigythebird.playeranim* - zero dev.kosmx.playerAnim
+    //   classes remain. The old bridge does NOT make it runtime-compatible.
+    // * Iris 26.3: 3/4 referenced classes present, FullyBufferedMultiBufferSource
+    //   was removed with the 26.2 rendering rewrite.
+    // * Shoulder Surfing 26.3: 2/4 referenced classes present.
+    // * EMI: no 26.x build; compat/emi excluded from the source set above.
+    // * accelerated-rendering / sable / oculus / optifine: no 26.x build.
 }
 
 java {

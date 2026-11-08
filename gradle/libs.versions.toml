@@ -22,6 +22,23 @@ junit-platform = "1.10.2"
 # --- Restored on 26.3 (coordinates verified 2026-11-08 via maven metadata) --
 cloth-config = "26.3.159"
 jei = "31.17.0.109"
+iris = "1.11.7+26.3-neoforge"
+shoulder-surfing = "26.3-5.3.0+neoforge"
+carry-on = "2.12.1"
+sodium = "mc26.3-0.9.3-beta.4-neoforge"
+
+# --- TEMPORARY COMPILE-TIME BRIDGE (1.21.1 jars) ---------------------------
+# These libraries have NO usable 26.x API. The jars below are 1.21.1 builds
+# added as compileOnly ONLY, to strip the "third-party API missing" layer off
+# the error list so the real vanilla/NeoForge API breakage becomes visible.
+# NEVER ship these: they are not on the runtime classpath, not in mods.toml,
+# and their classes differ from the 26.3 mods. Remove before any release.
+bridge-simplebedrockmodel = "2.6.2-neoforge-mc1.21.1"
+bridge-playeranimator = "2.0.1+1.21.1"
+bridge-acceleratedrendering = "8448200"
+bridge-sable = "9043865"
+bridge-framework = "6531439"
+bridge-controllable = "6277379"
 #   me.shedaniel.cloth:cloth-config-neoforge  -> maven.shedaniel.me (pom+jar 200)
 #   mezz.jei:jei-26.3-{common-api,neoforge-api,neoforge} -> maven.blamejared.com
 #   NOTE: on 26.3 the JEI API is a SEPARATE ARTIFACT (...-api), not an
@@ -54,6 +71,20 @@ cloth-config-neoforge = { module = "me.shedaniel.cloth:cloth-config-neoforge", v
 jei-common-api = { module = "mezz.jei:jei-26.3-common-api", version.ref = "jei" }
 jei-neoforge-api = { module = "mezz.jei:jei-26.3-neoforge-api", version.ref = "jei" }
 jei-neoforge = { module = "mezz.jei:jei-26.3-neoforge", version.ref = "jei" }
+
+# 26.3 native builds (Modrinth maven; jar presence verified 200).
+modrinth-iris = { module = "maven.modrinth:iris", version.ref = "iris" }
+modrinth-shoulder-surfing = { module = "maven.modrinth:shoulder-surfing-reloaded", version.ref = "shoulder-surfing" }
+modrinth-carry-on = { module = "maven.modrinth:carry-on", version.ref = "carry-on" }
+modrinth-sodium = { module = "maven.modrinth:sodium", version.ref = "sodium" }
+
+# TEMPORARY compileOnly bridges - see the warning in [versions] above.
+bridge-simplebedrockmodel = { module = "com.github.mcmodderanchor:simplebedrockmodel", version.ref = "bridge-simplebedrockmodel" }
+bridge-playeranimator = { module = "dev.kosmx.player-anim:player-animation-lib-forge", version.ref = "bridge-playeranimator" }
+bridge-acceleratedrendering = { module = "curse.maven:accelerated-rendering-1314021", version.ref = "bridge-acceleratedrendering" }
+bridge-sable = { module = "curse.maven:sable-1312371", version.ref = "bridge-sable" }
+bridge-framework = { module = "curse.maven:framework-549225", version.ref = "bridge-framework" }
+bridge-controllable = { module = "curse.maven:controllable-317269", version.ref = "bridge-controllable" }
 
 [plugins]
 moddev = { id = "net.neoforged.moddev", version.ref = "moddev" }
