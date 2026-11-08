@@ -1,7 +1,7 @@
 package com.tacz.guns.client.event;
 
-import com.github.exopandora.shouldersurfing.api.client.IShoulderSurfingCamera;
-import com.github.exopandora.shouldersurfing.api.client.ShoulderSurfing;
+// M7: Shoulder Surfing 26.3 removed IShoulderSurfingCamera from the API used
+// here. The optional camera branch is disabled; see the two notes below.
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.TimelessAPI;
@@ -21,7 +21,6 @@ import com.tacz.guns.client.resource.pojo.display.gun.AdsFov;
 import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.resource.index.ClientAttachmentVariantIndex;
 import com.tacz.guns.client.resource.index.ClientGunIndex;
-import com.tacz.guns.compat.shouldersurfing.ShoulderSurfingCompat;
 import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.resource.modifier.AttachmentCacheProperty;
 import com.tacz.guns.resource.modifier.custom.RecoilModifier;
@@ -229,22 +228,14 @@ public class CameraSetupEvent {
         long timeTotal = GunTime.nowMillis() - shootTimeStamp;
         if (shootTimeStamp >= 0 && timeTotal >= 0 && pitchSplineFunction != null && pitchSplineFunction.isValidPoint(timeTotal)) {
             double value = pitchSplineFunction.value(timeTotal);
-            if (ShoulderSurfingCompat.isInstalled() && ShoulderSurfing.getInstance().isShoulderSurfing()) {
-                IShoulderSurfingCamera camera = ShoulderSurfing.getInstance().getCamera();
-                camera.setXRot(camera.getXRot() - (float) (value - xRotO));
-            } else {
-                player.setXRot(player.getXRot() - (float) (value - xRotO));
-            }
+            // M7: optional Shoulder Surfing camera path disabled (26.3 API change).
+            player.setXRot(player.getXRot() - (float) (value - xRotO));
             xRotO = value;
         }
         if (shootTimeStamp >= 0 && timeTotal >= 0 && yawSplineFunction != null && yawSplineFunction.isValidPoint(timeTotal)) {
             double value = yawSplineFunction.value(timeTotal);
-            if (ShoulderSurfingCompat.isInstalled() && ShoulderSurfing.getInstance().isShoulderSurfing()) {
-                IShoulderSurfingCamera camera = ShoulderSurfing.getInstance().getCamera();
-                camera.setYRot(camera.getYRot() - (float) (value - yRotO));
-            } else {
-                player.setYRot(player.getYRot() - (float) (value - yRotO));
-            }
+            // M7: optional Shoulder Surfing camera path disabled (26.3 API change).
+            player.setYRot(player.getYRot() - (float) (value - yRotO));
             yRotO = value;
         }
     }

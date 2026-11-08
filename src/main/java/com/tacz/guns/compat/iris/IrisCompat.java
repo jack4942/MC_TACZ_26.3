@@ -1,47 +1,46 @@
 package com.tacz.guns.compat.iris;
 
-import com.tacz.guns.init.CompatRegistry;
-import net.irisshaders.iris.api.v0.IrisApi;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.neoforged.fml.ModList;
 
+/**
+ * M7 compile-time stub.
+ *
+ * Iris has a 26.3 build, but the 26.2 rendering rewrite removed
+ * FullyBufferedMultiBufferSource and the batched-entity-rendering internals
+ * that IrisCompatInner / UnflushableWrapperAccessor target. The optional
+ * integration is disabled until those hooks are re-derived from 26.3 sources.
+ *
+ * NOTE: MultiBufferSource itself is a 26.2 rendering-rewrite casualty; the
+ * remaining errors on these two signatures belong to the VANILLA layer (M8),
+ * not to the third-party layer this stub removes.
+ *
+ * Original implementation: tag port/m6-layering (or frozen A workspace).
+ */
 public final class IrisCompat {
-    public static void initCompat() { }
+
+    private IrisCompat() {
+    }
+
+    public static void initCompat() {
+    }
 
     public static MultiBufferSource getHandBufferSource() {
-        return ModList.get().isLoaded(CompatRegistry.IRIS) ? IrisCompatInner.getHandBufferSource() : null;
+        return null;
     }
 
     public static boolean isPackInUseQuick() {
-        if (ModList.get().isLoaded(CompatRegistry.IRIS)) {
-            return IrisCompatInner.isPackInUseQuick();
-        }
         return false;
     }
 
     public static boolean isRenderShadow() {
-        if (ModList.get().isLoaded(CompatRegistry.IRIS)) {
-            return IrisCompatInner.isRenderShadow();
-        }
         return false;
     }
 
     public static boolean isUsingRenderPack() {
-        if (ModList.get().isLoaded(CompatRegistry.IRIS)) {
-            return IrisApi.getInstance().isShaderPackInUse();
-        }
         return false;
     }
 
     public static boolean endBatch(MultiBufferSource bufferSource) {
-        if (ModList.get().isLoaded(CompatRegistry.IRIS)) {
-            // Iris 的手部 pass 使用 UnflushableWrapper，其 endBatch 是空操作。
-            // 取出实际缓冲，确保模板状态切换前完成绘制。
-            if (bufferSource instanceof IUnflushableWrapper wrapper) {
-                bufferSource = wrapper.tacz$getWrapped();
-            }
-            return IrisCompatInner.endBatch(bufferSource);
-        }
         return false;
     }
 }

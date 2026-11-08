@@ -150,16 +150,24 @@ dependencies {
     compileOnly(libs.modrinth.carry.on)
     compileOnly(libs.modrinth.sodium)
 
-    // ---- TEMPORARY COMPILE-TIME BRIDGE - NOT FOR RELEASE ------------------
-    // Toggle in gradle.properties: compat.legacyBridge=true|false
-    // These are 1.21.1 jars, added compileOnly ONLY to make the old compat/
-    // classes resolvable while the vanilla/NeoForge layer is being ported.
-    // They are NOT packaged, NOT on the runtime classpath, NOT in mods.toml.
-    // Set the flag to false and delete this block before the first
-    // runClient/runServer on 26.3, then replace each compat layer with a
-    // 26.3-native API or a local no-op stub (see out/compat-surface.md).
-    if (project.findProperty("compat.legacyBridge")?.toString() == "true") {
+    // ---- M7: ONE remaining compile-time bridge - NOT FOR RELEASE ----------
+    // simplebedrockmodel is NOT an optional compat integration. Verified in
+    // M7: 16 core files import its Bedrock model / mesh / particle API
+    // directly (client/model, client/renderer, client/particle, util/time).
+    // Dropping this jar does not "disable a compatibility layer", it removes
+    // the renderer's foundation. Keep it explicitly named until that layer
+    // is inlined or forked for 26.3. Toggle: coreRender.legacyBridge.
+    if (project.findProperty("coreRender.legacyBridge")?.toString() == "true") {
         compileOnly(libs.bridge.simplebedrockmodel)
+    }
+
+    // ---- M6 baseline comparison only --------------------------------------
+    // The five OPTIONAL integrations (playeranimator / acceleratedrendering /
+    // sable / framework / controllable) were decoupled in M7 with no-op stubs.
+    // To reproduce the M6 error surface instead: set compat.stubMode=false,
+    // compat.legacyBridge=true, coreRender.legacyBridge=true. Never ship any
+    // of these 1.21.1 jars.
+    if (project.findProperty("compat.legacyBridge")?.toString() == "true") {
         compileOnly(libs.bridge.playeranimator)
         compileOnly(libs.bridge.acceleratedrendering)
         compileOnly(libs.bridge.sable)
@@ -168,16 +176,15 @@ dependencies {
     }
 
     // ---- Still genuinely blocked / needs a decision -----------------------
-    // * sable-companion-common-1.21.1:1.6.0 - artifact unreachable on any
-    //   configured repo; dev.ryanhcode.sable.companion.math still missing.
+    // * simplebedrockmodel: no 26.x build; requires inlining or a fork (M7
+    //   decision item, see out/compat-stubs-M7.md).
     // * PlayerAnimator: a 26.3 build EXISTS (1.2.9) but the library was fully
     //   rewritten under com.zigythebird.playeranim* - zero dev.kosmx.playerAnim
     //   classes remain. The old bridge does NOT make it runtime-compatible.
-    // * Iris 26.3: 3/4 referenced classes present, FullyBufferedMultiBufferSource
-    //   was removed with the 26.2 rendering rewrite.
-    // * Shoulder Surfing 26.3: 2/4 referenced classes present.
-    // * EMI: no 26.x build; compat/emi excluded from the source set above.
-    // * accelerated-rendering / sable / oculus / optifine: no 26.x build.
+    // * EMI: no 26.x build; compat/emi excluded from the source set below.
+    // * Iris/Shoulder Surfing 26.3 native jars are present, but their optional
+    //   compat entry points are stubbed in M7 because the 26.2/26.3 render
+    //   rewrite removed several referenced classes.
 }
 
 java {
@@ -189,9 +196,40 @@ java {
 // artifacts stop at 1.1.24+1.21.1, and there are zero 26.3 Fabric artifacts).
 // The 4 classes under compat/emi are referenced ONLY from within that package
 // (no core file, no mixin config, no service entry points at them), so keeping
-// them out of the compile is safe and fully reversible. Restore this exclude
-// as soon as EMI ships a 26.3 build.
+// them out of the compile is safe and fully reversible. Restore as soon as EMI
+// ships a 26.3 build.
 sourceSets["main"].java.exclude("com/tacz/guns/compat/emi/**")
+
+// ---- M7: optional-integration stub mode -----------------------------------
+// These files are the ONLY remaining sources that import third-party APIs with
+// no usable 26.3 build. Their entry points are no-op stubs with identical
+// public signatures (see out/compat-stubs-M7.md), so core code is untouched.
+// Files are EXCLUDED, NOT DELETED: set compat.stubMode=false in
+// gradle.properties (plus compat.legacyBridge=true) to compile the originals.
+// The two compat mixin configs are already commented out in neoforge.mods.toml,
+// so excluding their sources has no runtime effect.
+if (project.findProperty("compat.stubMode")?.toString() == "true") {
+    sourceSets["main"].java.exclude(
+        // accelerated-rendering
+        "com/tacz/guns/compat/ar/ARCompatImpl.java",
+        "com/tacz/guns/compat/ar/AcceleratedBeamRenderer.java",
+        "com/tacz/guns/compat/ar/BeamRenderContext.java",
+        "com/tacz/guns/mixin/client/ar/**",
+        // player-animation-lib (26.3 build fully renamed its packages)
+        "com/tacz/guns/compat/playeranimator/animation/**",
+        // sable / sable-companion
+        "com/tacz/guns/compat/sable/SableClientCompat.java",
+        "com/tacz/guns/compat/sable/SableCompatImpl.java",
+        // iris (26.2 removed FullyBufferedMultiBufferSource)
+        "com/tacz/guns/compat/iris/IrisCompatInner.java",
+        "com/tacz/guns/mixin/client/iris/**",
+        // shoulder-surfing (26.3 dropped Perspective / registrar)
+        "com/tacz/guns/compat/shouldersurfing/ShoulderSurfingCompatInner.java",
+        "com/tacz/guns/compat/shouldersurfing/ShoulderSurfingPlugin.java",
+        // controllable / framework pseudo-mixin
+        "com/tacz/guns/mixin/common/BindingContextMixin.java"
+    )
+}
 
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
