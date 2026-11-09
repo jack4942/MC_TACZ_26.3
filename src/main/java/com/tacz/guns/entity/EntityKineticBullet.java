@@ -248,7 +248,7 @@ public class EntityKineticBullet extends Projectile implements IEntityWithComple
         // 调用 TaC 子弹服务器事件
         this.onBulletTick();
         // 粒子效果
-        if (this.level().isClientSide() && FMLEnvironment.dist == Dist.CLIENT) {
+        if (this.level().isClientSide() && FMLEnvironment.getDist() == Dist.CLIENT) {
             AmmoParticleSpawner.addParticle(this);
         }
         // 子弹模型的旋转与抛物线

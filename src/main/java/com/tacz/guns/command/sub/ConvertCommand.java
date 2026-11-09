@@ -20,7 +20,7 @@ public class ConvertCommand {
     }
 
     private static int convert(CommandContext<CommandSourceStack> context) {
-        if (FMLEnvironment.dist == Dist.CLIENT) PackConvertor.convert(context.getSource());
+        if (FMLEnvironment.getDist() == Dist.CLIENT) PackConvertor.convert(context.getSource());
         return Command.SINGLE_SUCCESS;
     }
 }
