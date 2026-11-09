@@ -1,4 +1,5 @@
 package com.tacz.guns.block.entity;
+import com.tacz.guns.api.util.NbtCompat;
 
 import com.tacz.guns.block.AmmoStorageBlock;
 import com.tacz.guns.init.ModBlocks;
@@ -88,7 +89,7 @@ public class AmmoStorageBlockEntity extends BlockEntity implements MenuProvider 
     @Override
     protected void loadAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        inventory.load(tag.getList("Entries", Tag.TAG_COMPOUND), registries);
+        inventory.load(NbtCompat.getList(tag, "Entries", Tag.TAG_COMPOUND), registries);
     }
 
     @Override

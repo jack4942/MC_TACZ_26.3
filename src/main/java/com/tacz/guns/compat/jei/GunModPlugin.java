@@ -122,8 +122,14 @@ public class GunModPlugin implements IModPlugin {
     private static RecipeHolder<CraftingRecipe> expandToShapedRecipe(RecipeHolder<CraftingRecipe> holder) {
         AmmoStorageUpgradeRecipe recipe = (AmmoStorageUpgradeRecipe) holder.value();
         RegistryAccess registryAccess = Minecraft.getInstance().level.registryAccess();
+        // 26.3: ShapedRecipePattern takes List<Optional<Ingredient>>; empty slots are
+        // Optional.empty() instead of Ingredient.EMPTY in the old NonNullList.
         var pattern = new net.minecraft.world.item.crafting.ShapedRecipePattern(recipe.getRecipeWidth(),
-                recipe.getRecipeHeight(), recipe.getIngredients(), java.util.Optional.empty());
+                recipe.getRecipeHeight(), recipe.getIngredients().stream()
+                        .map(ingredient -> ingredient.isEmpty()
+                                ? java.util.Optional.<net.minecraft.world.item.crafting.Ingredient>empty()
+                                : java.util.Optional.of(ingredient))
+                        .toList(), java.util.Optional.empty());
         return new RecipeHolder<>(holder.id(), new ShapedRecipe("", CraftingBookCategory.MISC, pattern,
                 recipe.getResultItem(registryAccess)));
     }

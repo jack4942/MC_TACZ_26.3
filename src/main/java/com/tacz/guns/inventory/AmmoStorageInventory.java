@@ -1,4 +1,5 @@
 package com.tacz.guns.inventory;
+import com.tacz.guns.api.util.NbtCompat;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -252,15 +253,15 @@ public class AmmoStorageInventory implements IItemHandler {
         Arrays.fill(entries, null);
         BitSet seenSlots = new BitSet(entries.length);
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag tag = list.getCompound(i);
-            int oldSlot = tag.getInt("Slot");
-            if (!tag.contains("Slot", Tag.TAG_ANY_NUMERIC) || oldSlot < 0 || oldSlot >= entries.length
-                    || seenSlots.get(oldSlot) || !tag.contains("Stack")) {
+            CompoundTag tag = list.getCompoundOrEmpty(i);
+            int oldSlot = tag.getIntOr("Slot", 0);
+            if (!NbtCompat.containsNumeric(tag, "Slot") || oldSlot < 0 || oldSlot >= entries.length
+                    || seenSlots.get(oldSlot) || !NbtCompat.contains(tag, "Stack", Tag.TAG_COMPOUND)) {
                 continue;
             }
             try {
-                ItemStack sample = ItemStack.parseOptional(registries, tag.getCompound("Stack"));
-                long count = tag.getLong("Count");
+                ItemStack sample = ItemStack.parseOptional(registries, tag.getCompoundOrEmpty("Stack"));
+                long count = tag.getLongOr("Count", 0L);
                 if (sample.isEmpty() || count <= 0 || !validator.test(sample)) {
                     continue;
                 }

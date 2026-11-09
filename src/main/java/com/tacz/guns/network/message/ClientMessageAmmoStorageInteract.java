@@ -54,7 +54,7 @@ public class ClientMessageAmmoStorageInteract implements net.minecraft.network.p
                     return;
                 }
                 long gameTime = player.level().getGameTime();
-                long lastPickup = player.getPersistentData().getLong(LAST_PICKUP_TAG);
+                long lastPickup = player.getPersistentData().getLongOr(LAST_PICKUP_TAG, 0L);
                 if (lastPickup > 0L && gameTime - lastPickup < PICKUP_COOLDOWN_TICKS) {
                     return;
                 }
@@ -96,11 +96,11 @@ public class ClientMessageAmmoStorageInteract implements net.minecraft.network.p
 
     private static int getAccumulatedCount(ServerPlayer player, Identifier ammoId, int count, long gameTime) {
         String ammoKey = ammoId.toString();
-        long lastAccumulate = player.getPersistentData().getLong(LAST_ACCUMULATE_TAG);
-        String lastAmmoKey = player.getPersistentData().getString(ACCUMULATE_AMMO_TAG);
+        long lastAccumulate = player.getPersistentData().getLongOr(LAST_ACCUMULATE_TAG, 0L);
+        String lastAmmoKey = player.getPersistentData().getStringOr(ACCUMULATE_AMMO_TAG, "");
         int accumulated = count;
         if (lastAccumulate > 0L && gameTime - lastAccumulate <= ACCUMULATE_WINDOW_TICKS && ammoKey.equals(lastAmmoKey)) {
-            accumulated += player.getPersistentData().getInt(ACCUMULATE_COUNT_TAG);
+            accumulated += player.getPersistentData().getIntOr(ACCUMULATE_COUNT_TAG, 0);
         }
         player.getPersistentData().putLong(LAST_ACCUMULATE_TAG, gameTime);
         player.getPersistentData().putString(ACCUMULATE_AMMO_TAG, ammoKey);

@@ -1,4 +1,5 @@
 package com.tacz.guns.resource.convert;
+import com.tacz.guns.api.util.NbtCompat;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -78,20 +79,20 @@ public final class LegacyItemStackUpgrader {
     private UpgradedStack upgradeTag(CompoundTag legacy, int depth, PackConversionPlan report, String path) {
         if (depth > 16) throw new IllegalArgumentException("Embedded attachment nesting exceeds 16 levels");
         if (legacy.isEmpty()) return new UpgradedStack(legacy, new JsonObject());
-        if (!legacy.contains("id")) throw new IllegalArgumentException("Embedded stack is missing id");
-        Identifier.parse(legacy.getString("id"));
+        if (!NbtCompat.contains(legacy, "id", Tag.TAG_STRING)) throw new IllegalArgumentException("Embedded stack is missing id");
+        Identifier.parse(legacy.getStringOr("id", ""));
         if (legacy.contains("components")) throw new IllegalArgumentException("Expected a 1.20.1 stack, found components");
         if (legacy.contains("ForgeCaps")) throw new IllegalArgumentException("Forge capability data requires a mod-specific adapter");
-        int count = legacy.contains("Count") ? legacy.getInt("Count") : 1;
+        int count = legacy.contains("Count") ? legacy.getIntOr("Count", 0) : 1;
         if (depth > 0 && legacy.getString("id").equals("minecraft:air") && count == 0) return new UpgradedStack(new CompoundTag(), new JsonObject());
         if (count < 1 || count > 99) throw new IllegalArgumentException("Item count is outside the 1.21.1 codec range 1..99: " + count);
         CompoundTag input = legacy.copy();
-        if (input.contains("tag")) {
-            CompoundTag tag = input.getCompound("tag");
+        if (NbtCompat.contains(input, "tag", Tag.TAG_COMPOUND)) {
+            CompoundTag tag = input.getCompoundOrEmpty("tag");
             for (AttachmentType type : AttachmentType.values()) {
                 if (type == AttachmentType.NONE) continue;
                 String key = "Attachment" + type.name();
-                if (tag.contains(key)) tag.put(key, upgradeTag(tag.getCompound(key), depth + 1, report, path + ".nbt." + key).nbt());
+                if (NbtCompat.contains(tag, key, Tag.TAG_COMPOUND)) tag.put(key, upgradeTag(tag.getCompoundOrEmpty(key), depth + 1, report, path + ".nbt." + key).nbt());
             }
         }
         // Forge recipe counts are integers. Do not truncate them through the legacy byte field.
@@ -104,10 +105,10 @@ public final class LegacyItemStackUpgrader {
         result.putInt("count", count);
         // TACZ also interprets the legacy vanilla HideFlags mask as its own tooltip-part mask.
         // Keep that custom meaning in addition to vanilla's component migration.
-        if (legacy.getString("id").startsWith("tacz:") && legacy.getCompound("tag").contains("HideFlags", Tag.TAG_ANY_NUMERIC)) {
-            CompoundTag components = result.getCompound("components");
-            CompoundTag custom = components.getCompound("minecraft:custom_data");
-            custom.put("HideFlags", legacy.getCompound("tag").get("HideFlags").copy());
+        if (legacy.getStringOr("id", "").startsWith("tacz:") && NbtCompat.containsNumeric(legacy.getCompoundOrEmpty("tag"), "HideFlags")) {
+            CompoundTag components = result.getCompoundOrEmpty("components");
+            CompoundTag custom = components.getCompoundOrEmpty("minecraft:custom_data");
+            custom.put("HideFlags", legacy.getCompoundOrEmpty("tag").get("HideFlags").copy());
             components.put("minecraft:custom_data", custom);
             result.put("components", components);
         }

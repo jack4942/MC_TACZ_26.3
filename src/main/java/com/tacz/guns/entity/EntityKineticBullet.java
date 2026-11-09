@@ -1,4 +1,5 @@
 package com.tacz.guns.entity;
+import com.tacz.guns.api.util.NbtCompat;
 
 import com.google.common.collect.Lists;
 import com.tacz.guns.GunMod;
@@ -715,10 +716,10 @@ public class EntityKineticBullet extends Projectile implements IEntityWithComple
 
     public Optional<float[]> getTracerColorOverride() {
         var pd = getPersistentData();
-        if (!pd.contains(TRACER_COLOR_OVERRIDER_KEY)) {
+        if (!NbtCompat.contains(pd, TRACER_COLOR_OVERRIDER_KEY, Tag.TAG_INT_ARRAY)) {
             return Optional.empty();
         } else {
-            var ints = pd.getIntArray(TRACER_COLOR_OVERRIDER_KEY);
+            var ints = pd.getIntArray(TRACER_COLOR_OVERRIDER_KEY).orElse(new int[0]);
             // 请避免使用 1 或者 2 个值的数组。
             // 此处 1~2 个值的分支仅为优雅地处理异常情况来代替崩溃所作的措施 :(
             switch (ints.length) {
@@ -752,7 +753,7 @@ public class EntityKineticBullet extends Projectile implements IEntityWithComple
 
     public float getTracerSizeOverride() {
         var pd = getPersistentData();
-        return pd.contains(TRACER_SIZE_OVERRIDER_KEY, Tag.TAG_ANY_NUMERIC) ? pd.getFloat(TRACER_SIZE_OVERRIDER_KEY) : 1;
+        return NbtCompat.containsNumeric(pd, TRACER_SIZE_OVERRIDER_KEY) ? pd.getFloatOr(TRACER_SIZE_OVERRIDER_KEY, 0.0F) : 1;
     }
 
     @Override

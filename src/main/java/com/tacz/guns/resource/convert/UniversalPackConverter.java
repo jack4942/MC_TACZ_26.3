@@ -1,4 +1,5 @@
 package com.tacz.guns.resource.convert;
+import com.tacz.guns.api.util.NbtCompat;
 
 import com.google.gson.*;
 import com.google.gson.stream.JsonReader;
@@ -585,26 +586,26 @@ public final class UniversalPackConverter {
         for (String key : input.getAllKeys()) {
             if (VANILLA_NBT.contains(key)) throw fail(path + "." + key, "NBT_PREDICATE", "Vanilla component fields require a dedicated predicate adapter");
             if (!EMBEDDED_ATTACHMENTS.contains(key)) continue;
-            if (!input.contains(key)) throw fail(path + "." + key, "NBT_PREDICATE", "Attachment predicate must be a compound");
-            CompoundTag oldStack = input.getCompound(key);
+            if (!NbtCompat.contains(input, key, net.minecraft.nbt.Tag.TAG_COMPOUND)) throw fail(path + "." + key, "NBT_PREDICATE", "Attachment predicate must be a compound");
+            CompoundTag oldStack = input.getCompoundOrEmpty(key);
             CompoundTag newStack = new CompoundTag();
             for (String field : oldStack.getAllKeys()) {
                 switch (field) {
                     case "id" -> {
-                        if (!oldStack.contains(field)) throw fail(path, "NBT_PREDICATE", "Attachment ID must be a string");
-                        Identifier.parse(oldStack.getString(field));
-                        newStack.putString("id", oldStack.getString(field));
+                        if (!NbtCompat.contains(oldStack, field, net.minecraft.nbt.Tag.TAG_STRING)) throw fail(path, "NBT_PREDICATE", "Attachment ID must be a string");
+                        Identifier.parse(oldStack.getStringOr(field, ""));
+                        newStack.putString("id", oldStack.getStringOr(field, ""));
                     }
                     case "Count" -> {
-                        if (!oldStack.contains(field, net.minecraft.nbt.Tag.TAG_ANY_NUMERIC)) throw fail(path, "NBT_PREDICATE", "Attachment Count must be numeric");
-                        newStack.putInt("count", oldStack.getInt(field));
+                        if (!NbtCompat.containsNumeric(oldStack, field)) throw fail(path, "NBT_PREDICATE", "Attachment Count must be numeric");
+                        newStack.putInt("count", oldStack.getIntOr(field, 0));
                     }
                     case "tag" -> {
-                        if (!oldStack.contains(field) || oldStack.getCompound(field).isEmpty()) {
+                        if (!NbtCompat.contains(oldStack, field, net.minecraft.nbt.Tag.TAG_COMPOUND) || oldStack.getCompound(field).isEmpty()) {
                             throw fail(path, "NBT_PREDICATE", "Attachment NBT presence tests require a dedicated adapter");
                         }
                         CompoundTag components = new CompoundTag();
-                        components.put("minecraft:custom_data", upgradeCustomPredicate(oldStack.getCompound(field), path + "." + key + ".tag", depth + 1));
+                        components.put("minecraft:custom_data", upgradeCustomPredicate(oldStack.getCompoundOrEmpty(field), path + "." + key + ".tag", depth + 1));
                         newStack.put("components", components);
                     }
                     default -> throw fail(path + "." + key + "." + field, "NBT_PREDICATE", "Unsupported legacy attachment predicate field");

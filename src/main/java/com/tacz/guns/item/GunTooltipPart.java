@@ -1,4 +1,5 @@
 package com.tacz.guns.item;
+import com.tacz.guns.api.util.NbtCompat;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -24,8 +25,8 @@ public enum GunTooltipPart {
     @SuppressWarnings("deprecation")
     public static int getHideFlags(ItemStack stack) {
         CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        if (tag.contains("HideFlags", Tag.TAG_ANY_NUMERIC)) {
-            return tag.getInt("HideFlags");
+        if (NbtCompat.containsNumeric(tag, "HideFlags")) {
+            return tag.getIntOr("HideFlags", 0);
         }
         return 0;
     }

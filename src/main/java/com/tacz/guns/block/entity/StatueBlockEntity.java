@@ -1,4 +1,5 @@
 package com.tacz.guns.block.entity;
+import com.tacz.guns.api.util.NbtCompat;
 
 import com.tacz.guns.init.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -73,8 +74,8 @@ public class StatueBlockEntity extends BlockEntity {
     @Override
     public void loadAdditional(CompoundTag tag, HolderLookup.Provider provider) {
         super.loadAdditional(tag, provider);
-        if (tag.contains(ITEM_TAG)) {
-            this.gunItem = ItemStack.parseOptional(provider, tag.getCompound(ITEM_TAG));
+        if (NbtCompat.contains(tag, ITEM_TAG, Tag.TAG_COMPOUND)) {
+            this.gunItem = ItemStack.parseOptional(provider, tag.getCompoundOrEmpty(ITEM_TAG));
         }
     }
 

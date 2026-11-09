@@ -1,4 +1,5 @@
 package com.tacz.guns.api.item.nbt;
+import com.tacz.guns.api.util.NbtCompat;
 
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.TimelessAPI;
@@ -22,8 +23,8 @@ public interface AmmoBoxItemDataAccessor extends IAmmoBox {
     @Override
     default Identifier getAmmoId(ItemStack ammoBox) {
         CompoundTag tag = ammoBox.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        if (tag.contains(AMMO_ID_TAG)) {
-            return Identifier.parse(tag.getString(AMMO_ID_TAG));
+        if (NbtCompat.contains(tag, AMMO_ID_TAG, Tag.TAG_STRING)) {
+            return Identifier.parse(tag.getStringOr(AMMO_ID_TAG, ""));
         }
         return DefaultAssets.EMPTY_AMMO_ID;
     }
@@ -41,8 +42,8 @@ public interface AmmoBoxItemDataAccessor extends IAmmoBox {
         if (isAllTypeCreative(ammoBox) || isCreative(ammoBox)) {
             return Integer.MAX_VALUE;
         }
-        if (tag.contains(AMMO_COUNT_TAG)) {
-            return tag.getInt(AMMO_COUNT_TAG);
+        if (NbtCompat.contains(tag, AMMO_COUNT_TAG, Tag.TAG_INT)) {
+            return tag.getIntOr(AMMO_COUNT_TAG, 0);
         }
         return 0;
     }
@@ -85,8 +86,8 @@ public interface AmmoBoxItemDataAccessor extends IAmmoBox {
     @Override
     default int getAmmoLevel(ItemStack ammoBox) {
         CompoundTag tag = ammoBox.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        if (tag.contains(LEVEL_TAG)) {
-            return tag.getInt(LEVEL_TAG);
+        if (NbtCompat.contains(tag, LEVEL_TAG, Tag.TAG_INT)) {
+            return tag.getIntOr(LEVEL_TAG, 0);
         }
         return 0;
     }
@@ -94,8 +95,8 @@ public interface AmmoBoxItemDataAccessor extends IAmmoBox {
     @Override
     default boolean isCreative(ItemStack ammoBox) {
         CompoundTag tag = ammoBox.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        if (tag.contains(CREATIVE_TAG)) {
-            return tag.getBoolean(CREATIVE_TAG);
+        if (NbtCompat.contains(tag, CREATIVE_TAG, Tag.TAG_BYTE)) {
+            return tag.getBooleanOr(CREATIVE_TAG, false);
         }
         return false;
     }
@@ -103,8 +104,8 @@ public interface AmmoBoxItemDataAccessor extends IAmmoBox {
     @Override
     default boolean isAllTypeCreative(ItemStack ammoBox) {
         CompoundTag tag = ammoBox.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        if (tag.contains(ALL_TYPE_CREATIVE_TAG)) {
-            return tag.getBoolean(ALL_TYPE_CREATIVE_TAG);
+        if (NbtCompat.contains(tag, ALL_TYPE_CREATIVE_TAG, Tag.TAG_BYTE)) {
+            return tag.getBooleanOr(ALL_TYPE_CREATIVE_TAG, false);
         }
         return false;
     }
@@ -114,14 +115,14 @@ public interface AmmoBoxItemDataAccessor extends IAmmoBox {
         ammoBox.update(DataComponents.CUSTOM_DATA, CustomData.EMPTY, data -> data.update(tag -> {
             if (isAllType) {
                 // 移除可能存在的创造模式标签
-                if (tag.contains(CREATIVE_TAG)) {
+                if (NbtCompat.contains(tag, CREATIVE_TAG, Tag.TAG_BYTE)) {
                     tag.remove(CREATIVE_TAG);
                 }
                 tag.putBoolean(ALL_TYPE_CREATIVE_TAG, true);
                 return;
             }
             // 移除可能存在的全类型标签
-            if (tag.contains(ALL_TYPE_CREATIVE_TAG)) {
+            if (NbtCompat.contains(tag, ALL_TYPE_CREATIVE_TAG, Tag.TAG_BYTE)) {
                 tag.remove(ALL_TYPE_CREATIVE_TAG);
             }
             tag.putBoolean(CREATIVE_TAG, true);

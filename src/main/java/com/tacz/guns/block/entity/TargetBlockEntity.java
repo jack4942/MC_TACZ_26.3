@@ -1,4 +1,5 @@
 package com.tacz.guns.block.entity;
+import com.tacz.guns.api.util.NbtCompat;
 
 import com.tacz.guns.block.TargetBlock;
 import com.tacz.guns.config.common.OtherConfig;
@@ -74,10 +75,10 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
     @Override
     public void loadAdditional(CompoundTag tag, HolderLookup.Provider provider) {
         super.loadAdditional(tag, provider);
-        if (tag.contains(OWNER_TAG)) {
-            this.owner = DataComponents.PROFILE.codec().parse(provider.createSerializationContext(NbtOps.INSTANCE), tag.getCompound(OWNER_TAG)).getOrThrow();
+        if (NbtCompat.contains(tag, OWNER_TAG, Tag.TAG_COMPOUND)) {
+            this.owner = DataComponents.PROFILE.codec().parse(provider.createSerializationContext(NbtOps.INSTANCE), tag.getCompoundOrEmpty(OWNER_TAG)).getOrThrow();
         }
-        if (tag.contains(CUSTOM_NAME_TAG)) {
+        if (NbtCompat.contains(tag, CUSTOM_NAME_TAG, Tag.TAG_STRING)) {
             this.name = Component.Serializer.fromJson(tag.getString(CUSTOM_NAME_TAG), provider);
         }
     }

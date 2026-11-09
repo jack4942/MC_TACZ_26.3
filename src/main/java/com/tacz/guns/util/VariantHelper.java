@@ -1,4 +1,5 @@
 package com.tacz.guns.util;
+import com.tacz.guns.api.util.NbtCompat;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -25,10 +26,10 @@ public final class VariantHelper {
             return null;
         }
         CompoundTag tag = attachment.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
-        if (tag == null || !tag.contains(VARIANT_TAG)) {
+        if (tag == null || !NbtCompat.contains(tag, VARIANT_TAG, Tag.TAG_STRING)) {
             return null;
         }
-        return Identifier.tryParse(tag.getString(VARIANT_TAG));
+        return Identifier.tryParse(tag.getStringOr(VARIANT_TAG, ""));
     }
 
     public static boolean hasVariant(ItemStack attachment) {

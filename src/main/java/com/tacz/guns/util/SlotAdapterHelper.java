@@ -1,4 +1,5 @@
 package com.tacz.guns.util;
+import com.tacz.guns.api.util.NbtCompat;
 
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IGun;
@@ -28,7 +29,7 @@ public final class SlotAdapterHelper {
         }
         holder.update(DataComponents.CUSTOM_DATA,
                 net.minecraft.world.item.component.CustomData.EMPTY, data -> data.update(root -> {
-            CompoundTag adapters = root.getCompound(SLOT_ADAPTERS_TAG);
+            CompoundTag adapters = root.getCompoundOrEmpty(SLOT_ADAPTERS_TAG);
             adapters.putString(slotKey(type), adapterId.toString());
             root.put(SLOT_ADAPTERS_TAG, adapters);
         }));
@@ -42,15 +43,15 @@ public final class SlotAdapterHelper {
         }
         // This getter only reads NBT; compatibility checks do not need a defensive copy.
         CompoundTag root = holder.getOrDefault(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
-        if (!root.contains(SLOT_ADAPTERS_TAG)) {
+        if (!NbtCompat.contains(root, SLOT_ADAPTERS_TAG, Tag.TAG_COMPOUND)) {
             return null;
         }
-        CompoundTag adapters = root.getCompound(SLOT_ADAPTERS_TAG);
+        CompoundTag adapters = root.getCompoundOrEmpty(SLOT_ADAPTERS_TAG);
         String key = slotKey(type);
-        if (!adapters.contains(key)) {
+        if (!NbtCompat.contains(adapters, key, Tag.TAG_STRING)) {
             return null;
         }
-        return Identifier.tryParse(adapters.getString(key));
+        return Identifier.tryParse(adapters.getStringOr(key, ""));
     }
 
     public static void removeSlotAdapter(ItemStack holder, AttachmentType type) {
@@ -58,12 +59,12 @@ public final class SlotAdapterHelper {
             return;
         }
         CompoundTag root = holder.getOrDefault(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
-        if (root == null || !root.contains(SLOT_ADAPTERS_TAG)) {
+        if (root == null || !NbtCompat.contains(root, SLOT_ADAPTERS_TAG, Tag.TAG_COMPOUND)) {
             return;
         }
         holder.update(DataComponents.CUSTOM_DATA,
                 net.minecraft.world.item.component.CustomData.EMPTY, data -> data.update(current -> {
-            CompoundTag adapters = current.getCompound(SLOT_ADAPTERS_TAG);
+            CompoundTag adapters = current.getCompoundOrEmpty(SLOT_ADAPTERS_TAG);
             adapters.remove(slotKey(type));
             if (adapters.isEmpty()) current.remove(SLOT_ADAPTERS_TAG);
             else current.put(SLOT_ADAPTERS_TAG, adapters);

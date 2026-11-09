@@ -1,4 +1,5 @@
 package com.tacz.guns.item;
+import com.tacz.guns.api.util.NbtCompat;
 
 import com.tacz.guns.init.ModBlocks;
 import com.tacz.guns.inventory.tooltip.AmmoStorageTooltip;
@@ -59,18 +60,18 @@ public class AmmoStorageBlockItem extends BlockItem {
         CompoundTag blockEntityTag = stack.getOrDefault(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
         var level = net.minecraft.client.Minecraft.getInstance().level;
         if (level == null) return Optional.empty();
-        if (blockEntityTag == null || !blockEntityTag.contains(ENTRIES_TAG)) {
+        if (blockEntityTag == null || !NbtCompat.contains(blockEntityTag, ENTRIES_TAG, Tag.TAG_LIST)) {
             return Optional.empty();
         }
-        ListTag entries = blockEntityTag.getList(ENTRIES_TAG, Tag.TAG_COMPOUND);
+        ListTag entries = NbtCompat.getList(blockEntityTag, ENTRIES_TAG, Tag.TAG_COMPOUND);
         List<AmmoStorageTooltip.Entry> mergedEntries = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
-            CompoundTag entryTag = entries.getCompound(i);
-            if (!entryTag.contains(STACK_TAG)) {
+            CompoundTag entryTag = entries.getCompoundOrEmpty(i);
+            if (!NbtCompat.contains(entryTag, STACK_TAG, Tag.TAG_COMPOUND)) {
                 continue;
             }
-            ItemStack entryStack = ItemStack.parseOptional(level.registryAccess(), entryTag.getCompound(STACK_TAG));
-            long count = entryTag.getLong(COUNT_TAG);
+            ItemStack entryStack = ItemStack.parseOptional(level.registryAccess(), entryTag.getCompoundOrEmpty(STACK_TAG));
+            long count = entryTag.getLongOr(COUNT_TAG, 0L);
             if (entryStack.isEmpty() || count <= 0) {
                 continue;
             }

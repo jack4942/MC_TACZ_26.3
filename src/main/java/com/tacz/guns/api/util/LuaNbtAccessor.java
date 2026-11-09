@@ -1,4 +1,5 @@
 package com.tacz.guns.api.util;
+import com.tacz.guns.api.util.NbtCompat;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -35,22 +36,22 @@ public final class LuaNbtAccessor {
 
     public static LuaNbtAccessor from(CompoundTag nbt) { return new LuaNbtAccessor(nbt); }
     public boolean contains(String key) { return reader.get().contains(key); }
-    public boolean contains(String key, int type) { return reader.get().contains(key); }
+    public boolean contains(String key, int type) { return NbtCompat.contains(reader.get(), key, (byte) type); }
     public LuaNbtAccessor newCompoundTag() { return from(new CompoundTag()); }
-    public int getInt(String key) { return reader.get().getInt(key); }
-    public double getDouble(String key) { return reader.get().getDouble(key); }
-    public float getFloat(String key) { return reader.get().getFloat(key); }
-    public long getLong(String key) { return reader.get().getLong(key); }
-    public String getString(String key) { return reader.get().getString(key); }
-    public boolean getBoolean(String key) { return reader.get().getBoolean(key); }
+    public int getInt(String key) { return reader.get().getIntOr(key, 0); }
+    public double getDouble(String key) { return reader.get().getDoubleOr(key, 0.0D); }
+    public float getFloat(String key) { return reader.get().getFloatOr(key, 0.0F); }
+    public long getLong(String key) { return reader.get().getLongOr(key, 0L); }
+    public String getString(String key) { return reader.get().getStringOr(key, ""); }
+    public boolean getBoolean(String key) { return reader.get().getBooleanOr(key, false); }
     /** Retained for scripts using the old two-argument API. */
-    public boolean getBoolean(CompoundTag nbt, String key) { return nbt.getBoolean(key); }
+    public boolean getBoolean(CompoundTag nbt, String key) { return nbt.getBooleanOr(key, false); }
 
     public LuaNbtAccessor getCompound(String key) {
-        if (!reader.get().contains(key)) return null;
-        return new LuaNbtAccessor(() -> reader.get().getCompound(key), change -> writer.accept(root -> {
-            if (!root.contains(key)) root.put(key, new CompoundTag());
-            change.accept(root.getCompound(key));
+        if (!NbtCompat.contains(reader.get(), key, Tag.TAG_COMPOUND)) return null;
+        return new LuaNbtAccessor(() -> reader.get().getCompoundOrEmpty(key), change -> writer.accept(root -> {
+            if (!NbtCompat.contains(root, key, Tag.TAG_COMPOUND)) root.put(key, new CompoundTag());
+            change.accept(root.getCompoundOrEmpty(key));
         }));
     }
 
