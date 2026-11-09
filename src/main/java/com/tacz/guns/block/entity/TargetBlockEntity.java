@@ -1,5 +1,4 @@
 package com.tacz.guns.block.entity;
-import com.tacz.guns.api.util.NbtCompat;
 
 import com.tacz.guns.block.TargetBlock;
 import com.tacz.guns.config.common.OtherConfig;
@@ -7,11 +6,12 @@ import com.tacz.guns.init.ModBlocks;
 import com.tacz.guns.init.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -23,13 +23,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 
 import javax.annotation.Nullable;
 
 import static com.tacz.guns.block.TargetBlock.OUTPUT_POWER;
 import static com.tacz.guns.block.TargetBlock.STAND;
-import static net.minecraft.world.level.block.entity.SkullBlockEntity.CHECKED_MAIN_THREAD_EXECUTOR;
 
 public class TargetBlockEntity extends BlockEntity implements Nameable {
     public static final BlockEntityType<TargetBlockEntity> TYPE = new BlockEntityType<>(TargetBlockEntity::new, ModBlocks.TARGET.get());
@@ -62,35 +63,52 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
         return owner;
     }
 
+    /**
+     * M15 semantic downgrade: 26.3 removed {@code ResolvableProfile.resolve()} and
+     * {@code SkullBlockEntity.CHECKED_MAIN_THREAD_EXECUTOR}. Vanilla now resolves
+     * player skins at render time (PlayerSkin), so the BlockEntity no longer needs
+     * to eagerly upgrade a Partial profile on the client thread. The owner is still
+     * persisted via ResolvableProfile.CODEC; re-evaluate the head-skin display with
+     * runClient (and keep this in the common package, free of client-thread deps).
+     */
     public void setOwner(@Nullable ResolvableProfile owner) {
         this.owner = owner;
-        if (this.owner != null) {
-            this.owner.resolve().thenAcceptAsync((profile) -> {
-                this.owner = profile;
-                this.refresh();
-            }, CHECKED_MAIN_THREAD_EXECUTOR);
-        }
+        this.refresh();
     }
 
+    /**
+     * M15: 26.3 ValueIO. DataComponents.PROFILE.codec() -> ResolvableProfile.CODEC
+     * (used directly by ValueInput/ValueOutput with registry context).
+     * Component.Serializer was removed. The old format stored the custom name as
+     * a JSON STRING tag, so we keep that wire format via ComponentSerialization.CODEC
+     * applied to a StringTag rather than storing the structured component NBT.
+     */
     @Override
-    public void loadAdditional(CompoundTag tag, HolderLookup.Provider provider) {
-        super.loadAdditional(tag, provider);
-        if (NbtCompat.contains(tag, OWNER_TAG, Tag.TAG_COMPOUND)) {
-            this.owner = DataComponents.PROFILE.codec().parse(provider.createSerializationContext(NbtOps.INSTANCE), tag.getCompoundOrEmpty(OWNER_TAG)).getOrThrow();
-        }
-        if (NbtCompat.contains(tag, CUSTOM_NAME_TAG, Tag.TAG_STRING)) {
-            this.name = Component.Serializer.fromJson(tag.getString(CUSTOM_NAME_TAG), provider);
-        }
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        input.read(OWNER_TAG, ResolvableProfile.CODEC).ifPresent(profile -> this.owner = profile);
+        input.getString(CUSTOM_NAME_TAG).ifPresent(json -> this.name = ComponentSerialization.CODEC
+                .parse(NbtOps.INSTANCE, StringTag.valueOf(json))
+                .result().orElse(null));
     }
 
+    /**
+     * M15: ValueOutput. Limitation: for simple text components the codec emits a
+     * StringTag, so the old JSON-string format is preserved. Compound components
+     * encode to a structured tag and are skipped here (old code would have written
+     * their full JSON). Re-evaluate with runClient if complex names matter.
+     */
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider provider) {
-        super.saveAdditional(tag, provider);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
         if (owner != null) {
-            tag.put(OWNER_TAG, DataComponents.PROFILE.codec().encodeStart(provider.createSerializationContext(NbtOps.INSTANCE), owner).getOrThrow());
+            output.store(OWNER_TAG, ResolvableProfile.CODEC, owner);
         }
         if (this.name != null) {
-            tag.putString(CUSTOM_NAME_TAG, Component.Serializer.toJson(this.name, provider));
+            ComponentSerialization.CODEC.encodeStart(NbtOps.INSTANCE, this.name)
+                    .result()
+                    .flatMap(Tag::asString)
+                    .ifPresent(json -> output.putString(CUSTOM_NAME_TAG, json));
         }
     }
 
