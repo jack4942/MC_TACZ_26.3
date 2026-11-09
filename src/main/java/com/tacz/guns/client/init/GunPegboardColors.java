@@ -25,7 +25,7 @@ public final class GunPegboardColors {
     @SubscribeEvent
     public static void itemColors(RegisterColorHandlersEvent.Item event) {
         event.register((stack, tint) -> GunPegboardItem.hasCustomColor(stack)
-                ? net.minecraft.util.FastColor.ARGB32.opaque(GunPegboardItem.getColor(stack)) : -1, ModItems.GUN_PEGBOARD.get(), ModItems.GLOW_GUN_PEGBOARD.get());
+                ? net.minecraft.util.ARGB.opaque(GunPegboardItem.getColor(stack)) : -1, ModItems.GUN_PEGBOARD.get(), ModItems.GLOW_GUN_PEGBOARD.get());
     }
 
     @SubscribeEvent

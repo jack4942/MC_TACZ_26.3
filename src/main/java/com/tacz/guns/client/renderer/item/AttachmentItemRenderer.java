@@ -44,7 +44,7 @@ public class AttachmentItemRenderer extends BlockEntityWithoutLevelRenderer {
                     poseStack.translate(0.5, 1.5, 0.5);
                     poseStack.rotate(Axis.ZN.rotationDegrees(180));
                     VertexConsumer buffer = pBuffer.getBuffer(RenderTypes.entityTranslucent(attachmentIndex.getSlotTexture()));
-                    SLOT_ATTACHMENT_MODEL.renderToBuffer(poseStack, buffer, pPackedLight, pPackedOverlay, net.minecraft.util.FastColor.ARGB32.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
+                    SLOT_ATTACHMENT_MODEL.renderToBuffer(poseStack, buffer, pPackedLight, pPackedOverlay, net.minecraft.util.ARGB.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
                     return;
                 }
                 poseStack.translate(0.5, 2, 0.5);
@@ -60,7 +60,7 @@ public class AttachmentItemRenderer extends BlockEntityWithoutLevelRenderer {
                 poseStack.translate(0.5, 1.5, 0.5);
                 poseStack.rotate(Axis.ZN.rotationDegrees(180));
                 VertexConsumer buffer = pBuffer.getBuffer(RenderTypes.entityTranslucent(MissingTextureAtlasSprite.getLocation()));
-                SLOT_ATTACHMENT_MODEL.renderToBuffer(poseStack, buffer, pPackedLight, pPackedOverlay, net.minecraft.util.FastColor.ARGB32.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
+                SLOT_ATTACHMENT_MODEL.renderToBuffer(poseStack, buffer, pPackedLight, pPackedOverlay, net.minecraft.util.ARGB.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
             });
             poseStack.popPose();
         }
@@ -94,7 +94,7 @@ public class AttachmentItemRenderer extends BlockEntityWithoutLevelRenderer {
                 poseStack.rotate(Axis.YP.rotationDegrees(90));
             }
             VertexConsumer buffer = pBuffer.getBuffer(RenderTypes.entityTranslucent(attachmentIndex.getSlotTexture()));
-            SLOT_ATTACHMENT_MODEL.renderToBuffer(poseStack, buffer, pPackedLight, pPackedOverlay, net.minecraft.util.FastColor.ARGB32.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
+            SLOT_ATTACHMENT_MODEL.renderToBuffer(poseStack, buffer, pPackedLight, pPackedOverlay, net.minecraft.util.ARGB.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
         }
         if (variant != null && variant.isOverlayMode()) {
             renderVariantOverlay(transformType, poseStack, pPackedLight, pPackedOverlay, variant, pBuffer);

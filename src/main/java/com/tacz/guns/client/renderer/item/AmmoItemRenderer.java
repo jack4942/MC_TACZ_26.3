@@ -74,7 +74,7 @@ public class AmmoItemRenderer extends BlockEntityWithoutLevelRenderer {
                 poseStack.translate(0.5, 1.5, 0.5);
                 poseStack.rotate(Axis.ZN.rotationDegrees(180));
                 VertexConsumer buffer = pBuffer.getBuffer(RenderTypes.entityTranslucent(ammoIndex.getSlotTextureLocation()));
-                SLOT_AMMO_MODEL.renderToBuffer(poseStack, buffer, pPackedLight, pPackedOverlay, net.minecraft.util.FastColor.ARGB32.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
+                SLOT_AMMO_MODEL.renderToBuffer(poseStack, buffer, pPackedLight, pPackedOverlay, net.minecraft.util.ARGB.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
                 return;
             }
             // 剩下的渲染
@@ -95,7 +95,7 @@ public class AmmoItemRenderer extends BlockEntityWithoutLevelRenderer {
             poseStack.translate(0.5, 1.5, 0.5);
             poseStack.rotate(Axis.ZN.rotationDegrees(180));
             VertexConsumer buffer = pBuffer.getBuffer(RenderTypes.entityTranslucent(MissingTextureAtlasSprite.getLocation()));
-            SLOT_AMMO_MODEL.renderToBuffer(poseStack, buffer, pPackedLight, pPackedOverlay, net.minecraft.util.FastColor.ARGB32.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
+            SLOT_AMMO_MODEL.renderToBuffer(poseStack, buffer, pPackedLight, pPackedOverlay, net.minecraft.util.ARGB.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
         });
         poseStack.popPose();
     }

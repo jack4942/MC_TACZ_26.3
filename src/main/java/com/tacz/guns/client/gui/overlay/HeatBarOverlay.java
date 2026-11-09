@@ -17,7 +17,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.neoforged.neoforge.client.gui.GuiLayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
 
 import java.text.DecimalFormat;
@@ -99,9 +99,9 @@ public class HeatBarOverlay implements GuiLayer {
         if (percent < 0.4) return 0x9FFFFFFF;
         int color;
         if (percent <= 0.65) {
-            color = FastColor.ARGB32.lerp(percent * 4 - 1.6f, 0x9FFFFFFF, 0x9FFFFF00);
+            color = ARGB.srgbLerp(percent * 4 - 1.6f, 0x9FFFFFFF, 0x9FFFFF00);
         } else {
-            color = FastColor.ARGB32.lerp((percent-0.65f) / 0.35f, 0x9FFFFF00, 0x9FFF0000);
+            color = ARGB.srgbLerp((percent-0.65f) / 0.35f, 0x9FFFFF00, 0x9FFF0000);
         }
         return color;
     }

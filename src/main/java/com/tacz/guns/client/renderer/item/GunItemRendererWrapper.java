@@ -404,7 +404,7 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
         poseStack.translate(0.5, 1.5, 0.5);
         poseStack.rotate(Axis.ZN.rotationDegrees(180));
         VertexConsumer buffer = bufferSource.getBuffer(RenderTypes.entityTranslucent(texture));
-        SLOT_GUN_MODEL.renderToBuffer(poseStack, buffer, packedLight, packedOverlay, net.minecraft.util.FastColor.ARGB32.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
+        SLOT_GUN_MODEL.renderToBuffer(poseStack, buffer, packedLight, packedOverlay, net.minecraft.util.ARGB.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
     }
 
 }

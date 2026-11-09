@@ -1,5 +1,4 @@
 package com.tacz.guns.block.entity;
-import com.tacz.guns.api.util.NbtCompat;
 
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.init.ModBlocks;
@@ -7,7 +6,6 @@ import com.tacz.guns.inventory.GunSmithTableMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -20,15 +18,19 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Optional;
+
 public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvider {
-    public static final BlockEntityType<GunSmithTableBlockEntity> TYPE = BlockEntityType.Builder.of(GunSmithTableBlockEntity::new,
+    public static final BlockEntityType<GunSmithTableBlockEntity> TYPE = new BlockEntityType<>(GunSmithTableBlockEntity::new,
             ModBlocks.GUN_SMITH_TABLE.get(),
             ModBlocks.WORKBENCH_111.get(),
             ModBlocks.WORKBENCH_121.get(),
             ModBlocks.WORKBENCH_211.get()
-    ).build(null);
+    );
 
     private static final String ID_TAG = "BlockId";
 
@@ -65,24 +67,29 @@ public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvide
         return new GunSmithTableMenu(id, inventory, getId());
     }
 
+    /**
+     * M14: 26.3 replaced BlockEntity.loadAdditional(CompoundTag, HolderLookup.Provider)
+     * with loadAdditional(ValueInput). getString(name) returns Optional<String> and is
+     * empty when the tag is missing OR of the wrong type - equivalent to the old
+     * NbtCompat.contains(tag, key, Tag.TAG_STRING) type check.
+     */
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider provider) {
-        super.loadAdditional(tag, provider);
-        if (NbtCompat.contains(tag, ID_TAG, Tag.TAG_STRING)) {
-            this.id = Identifier.tryParse(tag.getStringOr(ID_TAG, ""));
-        } else {
-            this.id = DefaultAssets.DEFAULT_BLOCK_ID;
-        }
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        Optional<String> raw = input.getString(ID_TAG);
+        this.id = raw.isPresent() ? Identifier.tryParse(raw.get()) : DefaultAssets.DEFAULT_BLOCK_ID;
     }
 
+    /** M14: ValueOutput replaces the CompoundTag write side. */
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider provider) {
-        super.saveAdditional(tag, provider);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
         if (id != null) {
-            tag.putString(ID_TAG, id.toString());
+            output.putString(ID_TAG, id.toString());
         }
     }
 
+    /** Unchanged in 26.3: still HolderLookup.Provider -> CompoundTag. */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider provider) {
         return saveWithoutMetadata(provider);
