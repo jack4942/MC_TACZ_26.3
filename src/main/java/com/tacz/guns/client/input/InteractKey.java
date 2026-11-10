@@ -1,4 +1,5 @@
 package com.tacz.guns.client.input;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.tacz.guns.client.input.TaczKeyCategories;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -75,7 +76,7 @@ public class InteractKey {
             GunDisplayCaseClientInteractionEvent.showHintForTarget(mc, true);
         }
         if (block.getBlock() instanceof AmmoStorageBlock) {
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new ClientMessageAmmoStorageInteract(blockPos));
+            ClientPacketDistributor.sendToServer(new ClientMessageAmmoStorageInteract(blockPos));
             return;
         }
         if (InteractKeyConfigRead.canInteractBlock(block)) {

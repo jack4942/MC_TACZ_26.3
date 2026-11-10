@@ -21,7 +21,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.LogicalSide;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 public class LocalPlayerReload {
     private final LocalPlayerDataHolder data;
@@ -46,7 +46,7 @@ public class LocalPlayerReload {
                 return;
             }
             // 发包通知服务器
-            PacketDistributor.sendToServer(ClientMessagePlayerCancelReload.INSTANCE);
+            ClientPacketDistributor.sendToServer(ClientMessagePlayerCancelReload.INSTANCE);
             // 执行本地取消换弹逻辑
             this.cancelReload(display);
         });
@@ -90,7 +90,7 @@ public class LocalPlayerReload {
                 return;
             }
             // 发包通知服务器
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(ClientMessagePlayerReloadGun.INSTANCE);
+            ClientPacketDistributor.sendToServer(ClientMessagePlayerReloadGun.INSTANCE);
             if (gunData.isForceAimExitOnReload()) {
                 IClientPlayerGunOperator.fromLocalPlayer(player).aim(false);
             }

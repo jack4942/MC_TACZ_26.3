@@ -579,11 +579,11 @@ public class EntityKineticBullet extends Projectile implements IEntityWithComple
     private Pair<DamageSource, DamageSource> createDamageSources(MaybeMultipartEntity parts) {
         DamageSource source1, source2;
         var hitPartType = parts.hitPart().getType();
-        var directCause = hitPartType.is(PRETEND_MELEE_DAMAGE_ON) ? this.getOwner() : this;
+        var directCause = hitPartType.builtInRegistryHolder().is(PRETEND_MELEE_DAMAGE_ON) ? this.getOwner() : this;
         // 给末影人造成伤害
-        if (hitPartType.is(USE_MAGIC_DAMAGE_ON)) {
+        if (hitPartType.builtInRegistryHolder().is(USE_MAGIC_DAMAGE_ON)) {
             source1 = source2 = this.damageSources().indirectMagic(this, getOwner());
-        } else if (hitPartType.is(USE_VOID_DAMAGE_ON)) {
+        } else if (hitPartType.builtInRegistryHolder().is(USE_VOID_DAMAGE_ON)) {
             source1 = ModDamageTypes.Sources.bulletVoid(this.registryAccess(), directCause, this.getOwner(), false);
             source2 = ModDamageTypes.Sources.bulletVoid(this.registryAccess(), directCause, this.getOwner(), true);
         } else {

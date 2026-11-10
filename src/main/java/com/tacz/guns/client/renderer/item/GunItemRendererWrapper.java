@@ -393,7 +393,7 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
         if (currentEntity == null) return;
 
         Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
-        Vec3 camPos = camera.getPosition();
+        Vec3 camPos = camera.position();
 
         // 实体物品的 PoseStack 已是世界朝向，相机旋转由全局 ModelView 处理。
         Matrix4f muzzleWorld = ParticleRenderMath.worldPose(pose, camPos.x, camPos.y, camPos.z);

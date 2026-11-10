@@ -11,7 +11,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 public class LocalPlayerAim {
     private final LocalPlayerDataHolder data;
@@ -33,13 +33,13 @@ public class LocalPlayerAim {
             if (isAim && shouldBlockAim(gunIndex.getGunData())) {
                 if (data.clientIsAiming) {
                     data.clientIsAiming = false;
-                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(new ClientMessagePlayerAim(false));
+                    ClientPacketDistributor.sendToServer(new ClientMessagePlayerAim(false));
                 }
                 return;
             }
             data.clientIsAiming = isAim;
             // 发送切换开火模式的数据包，通知服务器
-            PacketDistributor.sendToServer(new ClientMessagePlayerAim(isAim));
+            ClientPacketDistributor.sendToServer(new ClientMessagePlayerAim(isAim));
         });
     }
 

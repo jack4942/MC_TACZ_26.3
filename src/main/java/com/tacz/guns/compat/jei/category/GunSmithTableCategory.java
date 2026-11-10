@@ -67,7 +67,7 @@ public class GunSmithTableCategory implements IRecipeCategory<RecipeHolder<GunSm
     private List<ItemStack> getInput(List<GunSmithTableIngredient> inputs, int index) {
         if (index < inputs.size()) {
             GunSmithTableIngredient ingredient = inputs.get(index);
-            ItemStack[] items = ingredient.getIngredient().getItems();
+            ItemStack[] items = ingredient.getIngredient().items().map(ItemStack::new).toArray(ItemStack[]::new);
             return Arrays.stream(items).map(stack -> stack.copyWithCount(ingredient.getCount())).toList();
         }
         return Collections.singletonList(ItemStack.EMPTY);

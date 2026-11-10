@@ -169,7 +169,7 @@ public class BulletHoleParticle extends TextureSheetParticle {
         if (!this.validAttachment || this.subLevelAttachment != null && this.subLevelAttachment.isRemoved()) {
             return;
         }
-        Vec3 view = renderInfo.getPosition();
+        Vec3 view = renderInfo.position();
         SableCompat.BulletHolePose attachmentPose = this.subLevelAttachment == null
                 ? null : this.subLevelAttachment.renderPose(this.direction, partialTicks);
         Vec3 position = attachmentPose == null

@@ -14,7 +14,7 @@ import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import static com.tacz.guns.util.InputExtraCheck.isInGame;
 
@@ -41,7 +41,7 @@ public class ZoomKey {
         }
         IClientPlayerGunOperator operator = IClientPlayerGunOperator.fromLocalPlayer(player);
         if (operator.isAim()) {
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(ClientMessagePlayerZoom.INSTANCE);
+            ClientPacketDistributor.sendToServer(ClientMessagePlayerZoom.INSTANCE);
             return true;
         }
         return false;

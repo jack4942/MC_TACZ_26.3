@@ -21,6 +21,6 @@ public final class ThermalImagingHelper {
     /** A blacklist veto takes precedence, including when a type also appears in the whitelist. */
     public static boolean isHeatSource(Entity entity) {
         EntityType<?> type = entity.getType();
-        return !type.is(BLACKLIST) && (entity instanceof LivingEntity || type.is(WHITELIST));
+        return !type.builtInRegistryHolder().is(BLACKLIST) && (entity instanceof LivingEntity || type.builtInRegistryHolder().is(WHITELIST));
     }
 }

@@ -1,5 +1,6 @@
 package com.tacz.guns.client.gameplay;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.entity.IGunOperator;
@@ -67,7 +68,7 @@ public class LocalPlayerUnload {
         if (Minecraft.getInstance().gameMode != null) {
             Minecraft.getInstance().gameMode.ensureHasSentCarriedItem();
         }
-        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new ClientMessagePlayerUnloadGun(player.getInventory().getSelectedSlot(), gunId));
+        ClientPacketDistributor.sendToServer(new ClientMessagePlayerUnloadGun(player.getInventory().getSelectedSlot(), gunId));
     }
 
     private void showCannotUnload() {

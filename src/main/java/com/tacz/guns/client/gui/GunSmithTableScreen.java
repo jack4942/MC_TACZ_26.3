@@ -61,7 +61,7 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.neoforged.neoforge.common.CreativeModeTabRegistry;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4fStack;
@@ -442,7 +442,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                         return;
                     }
                 }
-                PacketDistributor.sendToServer(new ClientMessageCraft(this.selectedRecipe.id().identifier(), this.menu.containerId));
+                ClientPacketDistributor.sendToServer(new ClientMessageCraft(this.selectedRecipe.id().identifier(), this.menu.containerId));
             }
         }));
         craftButton.active = hasRecipe;
@@ -727,7 +727,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 GunSmithTableIngredient smithTableIngredient = inputs.get(index);
                 Ingredient ingredient = smithTableIngredient.getIngredient();
 
-                ItemStack[] items = ingredient.getItems();
+                ItemStack[] items = ingredient.items().map(ItemStack::new).toArray(ItemStack[]::new);
                 int itemIndex = ((int) (GunTime.nowMillis() / 1_000)) % items.length;
                 ItemStack item = items[itemIndex];
 
@@ -775,7 +775,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                     continue;
                 }
 
-                ItemStack[] items = inputs.get(index).getIngredient().getItems();
+                ItemStack[] items = inputs.get(index).getIngredient().items().map(ItemStack::new).toArray(ItemStack[]::new);
                 if (items.length == 0) {
                     return;
                 }

@@ -178,7 +178,7 @@ public class DisplayGunMeshGroup {
 
         int range = RenderConfig.GUN_LOD_RENDER_DISTANCE.get();
         boolean useLod = range == 0 || blockEntity.getBlockPos().distToCenterSqr(
-                Minecraft.getInstance().gameRenderer.mainCamera().getPosition()) >= (double) range * range;
+                Minecraft.getInstance().gameRenderer.mainCamera().position()) >= (double) range * range;
         return variants.select(useLod);
     }
 }

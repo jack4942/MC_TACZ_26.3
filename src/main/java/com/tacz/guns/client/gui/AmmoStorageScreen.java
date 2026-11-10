@@ -1,5 +1,6 @@
 package com.tacz.guns.client.gui;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.minecraft.client.renderer.RenderPipelines;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.tacz.guns.inventory.AmmoStorageEntry;
@@ -88,7 +89,7 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
             int entryId = cell < menu.getEntries().size() ? menu.getEntries().get(cell).id() : -1;
             AmmoStorageMenu.Action action = Minecraft.getInstance().hasShiftDown() ? AmmoStorageMenu.Action.QUICK_MOVE
                     : button == 1 ? AmmoStorageMenu.Action.PICKUP_HALF : AmmoStorageMenu.Action.PICKUP;
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new ClientMessageAmmoStorageClick(menu.containerId, entryId, action));
+            ClientPacketDistributor.sendToServer(new ClientMessageAmmoStorageClick(menu.containerId, entryId, action));
             virtualClickButton = button;
             return true;
         }

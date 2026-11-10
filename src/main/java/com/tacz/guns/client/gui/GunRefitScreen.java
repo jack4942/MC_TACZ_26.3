@@ -1,5 +1,6 @@
 package com.tacz.guns.client.gui;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
@@ -211,14 +212,14 @@ public class GunRefitScreen extends Screen {
                     }
                     SoundPlayManager.playerRefitSound(attachmentStack, player, SoundManager.INSTALL_SOUND);
                     ClientMessageInstallVirtualAttachment message = new ClientMessageInstallVirtualAttachment(inventory.getSelectedSlot(), attachmentType, attachment.getAttachmentId(attachmentStack));
-                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(message);
+                    ClientPacketDistributor.sendToServer(message);
                 });
             } else {
                 button = new InventoryAttachmentSlot(startX, currentY, entry.slotIndex(), inventory, b -> {
                     int slotIndex = ((InventoryAttachmentSlot) b).getSlotIndex();
                     SoundPlayManager.playerRefitSound(inventory.getItem(slotIndex), player, SoundManager.INSTALL_SOUND);
                     ClientMessageRefitGun message = new ClientMessageRefitGun(slotIndex, inventory.getSelectedSlot(), attachmentType);
-                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(message);
+                    ClientPacketDistributor.sendToServer(message);
                 });
             }
             this.addRenderableWidget(button);
@@ -308,7 +309,7 @@ public class GunRefitScreen extends Screen {
                         if (freeSlot != -1 || VirtualOemAttachment.isMarked(attachmentItem)) {
                             SoundPlayManager.playerRefitSound(attachmentItem, player, SoundManager.UNINSTALL_SOUND);
                             ClientMessageUnloadAttachment message = new ClientMessageUnloadAttachment(inventory.getSelectedSlot(), RefitTransform.getCurrentTransformType());
-                            net.neoforged.neoforge.network.PacketDistributor.sendToServer(message);
+                            ClientPacketDistributor.sendToServer(message);
                         } else {
                             player.sendSystemMessage(Component.translatable("gui.tacz.gun_refit.unload.no_space"));
                         }
@@ -356,7 +357,7 @@ public class GunRefitScreen extends Screen {
                 ? Component.literal("> ").append(Component.translatable("gui.tacz.refit.variant_default"))
                 : Component.translatable("gui.tacz.refit.variant_default");
         this.addRenderableWidget(new FlatColorButton(x, y, VARIANT_BUTTON_WIDTH, VARIANT_BUTTON_HEIGHT, standardLabel, b -> {
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new ClientMessageSetAttachmentVariant(inventory.getSelectedSlot(), type, null));
+            ClientPacketDistributor.sendToServer(new ClientMessageSetAttachmentVariant(inventory.getSelectedSlot(), type, null));
             this.init();
         }));
         int currentY = y + VARIANT_BUTTON_HEIGHT + VARIANT_BUTTON_SPACING;
@@ -365,7 +366,7 @@ public class GunRefitScreen extends Screen {
             Component name = Component.translatable(entry.getValue().getPojo().getName());
             Component label = variantId.equals(current) ? Component.literal("> ").append(name) : name;
             this.addRenderableWidget(new FlatColorButton(x, currentY, VARIANT_BUTTON_WIDTH, VARIANT_BUTTON_HEIGHT, label, b -> {
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new ClientMessageSetAttachmentVariant(inventory.getSelectedSlot(), type, variantId));
+                ClientPacketDistributor.sendToServer(new ClientMessageSetAttachmentVariant(inventory.getSelectedSlot(), type, variantId));
                 this.init();
             }));
             currentY += VARIANT_BUTTON_HEIGHT + VARIANT_BUTTON_SPACING;
@@ -398,7 +399,7 @@ public class GunRefitScreen extends Screen {
                 : Component.translatable("gui.tacz.refit.adapter_none");
         FlatColorButton noneButton = new FlatColorButton(x, currentY, VARIANT_BUTTON_WIDTH, VARIANT_BUTTON_HEIGHT, noneLabel, b -> {
             currentPage = 0;
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new ClientMessageSetSlotAdapter(inventory.getSelectedSlot(), type, null));
+            ClientPacketDistributor.sendToServer(new ClientMessageSetSlotAdapter(inventory.getSelectedSlot(), type, null));
             this.init();
         });
         if (currentAttachmentId != null && !SlotAdapterHelper.allowsDirectAttachment(gunItem, currentAttachmentId)) {
@@ -414,7 +415,7 @@ public class GunRefitScreen extends Screen {
             Component label = adapterId.equals(current) ? Component.literal("> ").append(name) : name;
             FlatColorButton adapterButton = new FlatColorButton(x, currentY, VARIANT_BUTTON_WIDTH, VARIANT_BUTTON_HEIGHT, label, b -> {
                 currentPage = 0;
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new ClientMessageSetSlotAdapter(inventory.getSelectedSlot(), type, adapterId));
+                ClientPacketDistributor.sendToServer(new ClientMessageSetSlotAdapter(inventory.getSelectedSlot(), type, adapterId));
                 this.init();
             });
             if (currentAttachmentId != null && !entry.getValue().allowsAttachment(currentAttachmentId)) {
@@ -434,7 +435,7 @@ public class GunRefitScreen extends Screen {
             ItemStack gun = player.getMainHandItem();
             if (player.getMainHandItem().getItem() instanceof IGun) {
                 ClientMessageLaserColor message = new ClientMessageLaserColor(gun, player.getInventory().getSelectedSlot());
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(message);
+                ClientPacketDistributor.sendToServer(message);
             }
         }
         super.onClose();
