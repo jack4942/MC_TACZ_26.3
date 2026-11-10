@@ -145,7 +145,7 @@ public class TargetBlock extends BaseEntityBlock {
                 if (projectile instanceof EntityKineticBullet bullet) {
                     String formattedDamage = String.format("%.1f", bullet.getDamage(hit.getLocation()));
                     String formattedDistance = String.format("%.2f", hit.getLocation().distanceTo(player.position()));
-                    player.displayClientMessage(Component.translatable("message.tacz.target_minecart.hit", formattedDamage, formattedDistance), true);
+                    player.sendOverlayMessage(Component.translatable("message.tacz.target_minecart.hit", formattedDamage, formattedDistance));
                     if (player instanceof ServerPlayer sp) {
                         TargetHitTrigger.INSTANCE.trigger(sp, hit.getLocation().distanceTo(player.position()));
                     }
@@ -199,7 +199,7 @@ public class TargetBlock extends BaseEntityBlock {
         if (!world.isClientSide()) {
             BlockPos above = pos.above();
             world.setBlock(above, state.setValue(HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
-            world.blockUpdated(pos, Blocks.AIR);
+            world.updateNeighborsAt(pos, Blocks.AIR);
             state.updateNeighbourShapes(world, pos, Block.UPDATE_ALL);
             if (stack.has(DataComponents.CUSTOM_NAME)) {
                 BlockEntity blockentity = world.getBlockEntity(pos);

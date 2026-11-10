@@ -45,12 +45,12 @@ public class LocalPlayerUnload {
             return;
         }
         if (!index.canUnloadAmmo() || gun.useInventoryAmmo(stack)) {
-            player.displayClientMessage(Component.translatable("message.tacz.unload.unsupported"), true);
+            player.sendOverlayMessage(Component.translatable("message.tacz.unload.unsupported"));
             return;
         }
         if (gun.getCurrentAmmoCount(stack) <= 0
                 && (index.getGunData().getBolt() == Bolt.OPEN_BOLT || !gun.hasBulletInBarrel(stack))) {
-            player.displayClientMessage(Component.translatable("message.tacz.unload.no_ammo"), true);
+            player.sendOverlayMessage(Component.translatable("message.tacz.unload.no_ammo"));
             return;
         }
 
@@ -71,7 +71,7 @@ public class LocalPlayerUnload {
     }
 
     private void showCannotUnload() {
-        player.displayClientMessage(Component.translatable("message.tacz.unload.cannot"), true);
+        player.sendOverlayMessage(Component.translatable("message.tacz.unload.cannot"));
     }
 
     private boolean isSyncIdle(IGunOperator operator) {

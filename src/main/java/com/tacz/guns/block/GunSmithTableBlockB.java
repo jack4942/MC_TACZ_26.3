@@ -65,7 +65,7 @@ public class GunSmithTableBlockB extends AbstractGunSmithTableBlock {
         if (!worldIn.isClientSide()) {
             BlockPos relative = pos.relative(state.getValue(FACING));
             worldIn.setBlock(relative, state.setValue(PART, BedPart.HEAD), Block.UPDATE_ALL);
-            worldIn.blockUpdated(pos, Blocks.AIR);
+            worldIn.updateNeighborsAt(pos, Blocks.AIR);
             state.updateNeighbourShapes(worldIn, pos, Block.UPDATE_ALL);
         }
     }

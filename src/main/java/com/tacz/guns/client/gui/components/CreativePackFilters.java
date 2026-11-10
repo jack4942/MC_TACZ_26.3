@@ -54,16 +54,16 @@ public class CreativePackFilters {
     public void init(Consumer<AbstractWidget> add, CreativeModeTab tab) {
         buttons.clear();
         for (int i = 0; i <= VISIBLE_PACKS; i++) {
-            PackFilterButton button = new PackFilterButton(screen.getGuiLeft() - 28,
-                    screen.getGuiTop() + 11 + TAB_SPACING * i);
+            PackFilterButton button = new PackFilterButton(screen.getLeftPos() - 28,
+                    screen.getTopPos() + 11 + TAB_SPACING * i);
             buttons.add(button);
             add.accept(button);
         }
         previousButton = Button.builder(Component.literal("▲"), button -> scrollPacks(-1))
-                .bounds(screen.getGuiLeft() - 24, screen.getGuiTop() - 3, 20, 12)
+                .bounds(screen.getLeftPos() - 24, screen.getTopPos() - 3, 20, 12)
                 .tooltip(Tooltip.create(Component.translatable("gui.tacz.creative_pack_filter.previous"))).build();
         nextButton = Button.builder(Component.literal("▼"), button -> scrollPacks(1))
-                .bounds(screen.getGuiLeft() - 24, screen.getGuiTop() + 127, 20, 12)
+                .bounds(screen.getLeftPos() - 24, screen.getTopPos() + 127, 20, 12)
                 .tooltip(Tooltip.create(Component.translatable("gui.tacz.creative_pack_filter.next"))).build();
         add.accept(previousButton);
         add.accept(nextButton);
@@ -216,8 +216,8 @@ public class CreativePackFilters {
         if (!RenderConfig.RENDER_CREATIVE_PACK_SIDEBAR.get() || currentTab == null || delta == 0) {
             return false;
         }
-        int x = screen.getGuiLeft() - 28;
-        int y = screen.getGuiTop() + 11;
+        int x = screen.getLeftPos() - 28;
+        int y = screen.getTopPos() + 11;
         if (mouseX >= x && mouseX < x + 32 && mouseY >= y && mouseY < y + TAB_SPACING * VISIBLE_PACKS + TAB_HEIGHT) {
             scrollPacks(delta > 0 ? -1 : 1);
             return true;

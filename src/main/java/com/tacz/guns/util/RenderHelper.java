@@ -53,7 +53,7 @@ public final class RenderHelper {
         RenderSystem.assertOnRenderThread();
         if (!IS_OPTIFINE_INSTALLED) {
             // enableStencil resizes the target; doing this inside an item draw invalidates its attachments.
-            Minecraft.getInstance().getMainRenderTarget().enableStencil();
+            Minecraft.getInstance().gameRenderer.mainRenderTarget().enableStencil();
         }
     }
 

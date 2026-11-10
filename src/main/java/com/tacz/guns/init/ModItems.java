@@ -20,7 +20,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import javax.annotation.Nullable;
 import java.util.List;
 
-@net.neoforged.fml.common.EventBusSubscriber(bus = net.neoforged.fml.common.EventBusSubscriber.Bus.MOD)
+@net.neoforged.fml.common.EventBusSubscriber
 public class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(GunMod.MOD_ID);
 

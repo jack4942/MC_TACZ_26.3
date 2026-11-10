@@ -71,7 +71,7 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
             this.markHurt();
             this.setDamage(10);
             double dis = this.position().distanceTo(sourceEntity.position());
-            player.displayClientMessage(Component.translatable("message.tacz.target_minecart.hit", String.format("%.1f", damage), String.format("%.2f", dis)), true);
+            player.sendOverlayMessage(Component.translatable("message.tacz.target_minecart.hit", String.format("%.1f", damage), String.format("%.2f", dis)));
             if (player instanceof ServerPlayer sp) {
                 TargetHitTrigger.INSTANCE.trigger(sp, dis);
             }

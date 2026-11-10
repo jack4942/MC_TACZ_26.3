@@ -79,7 +79,7 @@ public class ScopeThermalRenderer {
         if (shader == null || !RenderConfig.EXPERIMENTAL_SCOPE_LENS.get() || !RenderConfig.SCOPE_THERMAL_ENABLE.get()
                 || mc.level == null || mc.player == null || mc.getCameraEntity() != mc.player
                 || !mc.options.getCameraType().isFirstPerson() || mc.options.hideGui
-                || IClientPlayerGunOperator.fromLocalPlayer(mc.player).getClientAimingProgress(mc.getTimer().getGameTimeDeltaPartialTick(true)) <= 0.001f
+                || IClientPlayerGunOperator.fromLocalPlayer(mc.player).getClientAimingProgress(mc.getDeltaTracker().getGameTimeDeltaPartialTick(true)) <= 0.001f
                 || IrisCompat.isRenderShadow()) return false;
         // Resolve attachment NBT and variants once per frame, rather than once per entity draw.
         if (thermalScope == null) thermalScope = hasThermalScope(mc.player.getMainHandItem());
@@ -120,7 +120,7 @@ public class ScopeThermalRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || IrisCompat.isRenderShadow()) return;
         collecting = false;
         if (!enabled()) return;
-        var main = Minecraft.getInstance().getMainRenderTarget();
+        var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         try (MemoryStack stack = MemoryStack.stackPush(); var state = new ScopeLensRenderer.RenderState(stack)) {
             // Unsupported render scales/targets fall back to the optical lens for this frame.
             if (state.drawFbo == 0 || state.viewport.get(0) != 0 || state.viewport.get(1) != 0

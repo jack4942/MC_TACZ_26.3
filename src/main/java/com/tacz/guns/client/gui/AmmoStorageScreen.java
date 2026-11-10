@@ -7,6 +7,7 @@ import com.tacz.guns.inventory.AmmoStorageMenu;
 import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.ClientMessageAmmoStorageClick;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -87,7 +88,7 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
         int cell = getVirtualCell(mouseX, mouseY);
         if (cell >= 0 && (button == 0 || button == 1)) {
             int entryId = cell < menu.getEntries().size() ? menu.getEntries().get(cell).id() : -1;
-            AmmoStorageMenu.Action action = hasShiftDown() ? AmmoStorageMenu.Action.QUICK_MOVE
+            AmmoStorageMenu.Action action = Minecraft.getInstance().hasShiftDown() ? AmmoStorageMenu.Action.QUICK_MOVE
                     : button == 1 ? AmmoStorageMenu.Action.PICKUP_HALF : AmmoStorageMenu.Action.PICKUP;
             net.neoforged.neoforge.network.PacketDistributor.sendToServer(new ClientMessageAmmoStorageClick(menu.containerId, entryId, action));
             virtualClickButton = button;

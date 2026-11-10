@@ -63,13 +63,13 @@ public class ClientMessagePlayerUnloadGun implements net.minecraft.network.proto
                     return;
                 }
                 if (!index.canUnloadAmmo() || gun.useInventoryAmmo(stack)) {
-                    player.displayClientMessage(Component.translatable("message.tacz.unload.unsupported"), true);
+                    player.sendOverlayMessage(Component.translatable("message.tacz.unload.unsupported"));
                     return;
                 }
                 Bolt bolt = index.getGunData().getBolt();
                 long ammoBefore = getLoadedAmmoCount(gun, stack, bolt);
                 if (ammoBefore == 0) {
-                    player.displayClientMessage(Component.translatable("message.tacz.unload.no_ammo"), true);
+                    player.sendOverlayMessage(Component.translatable("message.tacz.unload.no_ammo"));
                     return;
                 }
                 var gunDisplayId = gun.getGunDisplayId(stack);
@@ -90,6 +90,6 @@ public class ClientMessagePlayerUnloadGun implements net.minecraft.network.proto
     }
 
     private static void showCannotUnload(ServerPlayer player) {
-        player.displayClientMessage(Component.translatable("message.tacz.unload.cannot"), true);
+        player.sendOverlayMessage(Component.translatable("message.tacz.unload.cannot"));
     }
 }

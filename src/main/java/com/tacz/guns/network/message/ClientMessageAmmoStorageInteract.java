@@ -79,7 +79,7 @@ public class ClientMessageAmmoStorageInteract implements net.minecraft.network.p
                 ItemStack extracted = storage.extractAmmo(ammoId, amount, false);
                 if (extracted.isEmpty()) {
                     player.getPersistentData().putLong(LAST_PICKUP_TAG, gameTime);
-                    player.displayClientMessage(Component.translatable("message.tacz.ammo_storage.no_gun_stock"), true);
+                    player.sendOverlayMessage(Component.translatable("message.tacz.ammo_storage.no_gun_stock"));
                     return;
                 }
                 player.getPersistentData().putLong(LAST_PICKUP_TAG, gameTime);
@@ -88,7 +88,7 @@ public class ClientMessageAmmoStorageInteract implements net.minecraft.network.p
                     player.drop(extracted, false);
                 }
                 int accumulatedCount = getAccumulatedCount(player, ammoId, count, gameTime);
-                player.displayClientMessage(Component.translatable("message.tacz.ammo_storage.picked", AmmoStorageHelper.createAmmoStack(ammoId, 1).getHoverName(), accumulatedCount), true);
+                player.sendOverlayMessage(Component.translatable("message.tacz.ammo_storage.picked", AmmoStorageHelper.createAmmoStack(ammoId, 1).getHoverName(), accumulatedCount));
                 player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_IRON.value(), SoundSource.PLAYERS, 0.8F, 1.0F);
             });
         }

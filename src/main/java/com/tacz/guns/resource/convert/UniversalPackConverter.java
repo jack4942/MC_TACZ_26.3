@@ -427,7 +427,7 @@ public final class UniversalPackConverter {
                         String functionType = fn.get("function").getAsString();
                         if (functionType.equals("minecraft:set_nbt")) {
                             CompoundTag oldTag = LegacyItemStackUpgrader.readNbt(fn.get("tag"));
-                            if (oldTag.getAllKeys().stream().anyMatch(VANILLA_NBT::contains)) {
+                            if (oldTag.keySet().stream().anyMatch(VANILLA_NBT::contains)) {
                                 throw fail(path + ".functions", "LOOT_NBT_SEMANTICS", "set_nbt with vanilla fields requires a context-preserving component adapter");
                             }
                             JsonObject components = items.upgradeComponents(item == null ? "minecraft:stick" : item, fn.get("tag"), plan, path + ".functions");
@@ -583,13 +583,13 @@ public final class UniversalPackConverter {
     private static CompoundTag upgradeCustomPredicate(CompoundTag input, String path, int depth) {
         if (depth > 16) throw fail(path, "NBT_PREDICATE", "Embedded predicate nesting exceeds 16 levels");
         CompoundTag output = input.copy();
-        for (String key : input.getAllKeys()) {
+        for (String key : input.keySet()) {
             if (VANILLA_NBT.contains(key)) throw fail(path + "." + key, "NBT_PREDICATE", "Vanilla component fields require a dedicated predicate adapter");
             if (!EMBEDDED_ATTACHMENTS.contains(key)) continue;
             if (!NbtCompat.contains(input, key, net.minecraft.nbt.Tag.TAG_COMPOUND)) throw fail(path + "." + key, "NBT_PREDICATE", "Attachment predicate must be a compound");
             CompoundTag oldStack = input.getCompoundOrEmpty(key);
             CompoundTag newStack = new CompoundTag();
-            for (String field : oldStack.getAllKeys()) {
+            for (String field : oldStack.keySet()) {
                 switch (field) {
                     case "id" -> {
                         if (!NbtCompat.contains(oldStack, field, net.minecraft.nbt.Tag.TAG_STRING)) throw fail(path, "NBT_PREDICATE", "Attachment ID must be a string");

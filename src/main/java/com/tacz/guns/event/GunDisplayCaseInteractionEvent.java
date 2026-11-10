@@ -39,7 +39,7 @@ public class GunDisplayCaseInteractionEvent {
         if (!(state.getBlock() instanceof GunDisplayCaseBlock displayCaseBlock)) {
             return;
         }
-        event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide()));
+        event.setCancellationResult((level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER));
         event.setCanceled(true);
         displayCaseBlock.toggleLockFromInteraction(level, pos, state);
     }

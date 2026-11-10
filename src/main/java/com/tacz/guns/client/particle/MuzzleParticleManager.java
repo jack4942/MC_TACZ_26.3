@@ -302,7 +302,7 @@ public final class MuzzleParticleManager {
         Matrix4f muzzleBone = new Matrix4f(poseStack.last().pose());
         poseStack.popPose();
 
-        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
 
         // 4. 为本手所有存活发射器刷新变换。
         for (BoundEmitter be : bound) {

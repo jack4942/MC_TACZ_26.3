@@ -96,7 +96,7 @@ public class EntityBulletRenderer extends EntityRenderer<EntityKineticBullet> {
 
                 if (isFirstPerson) {
                     // 第一人称渲染自己的曳光弹的时候需要应用偏移
-                    Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+                    Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
                     Vector3f offset = bullet.getFirstPersonRenderOffset();
                     if (offset == null) {
                         offset = new Vector3f(GunItemRendererWrapper.muzzleRenderOffset);

@@ -77,7 +77,7 @@ public final class ScopeLensRenderer {
         if (shader == null || !RenderConfig.EXPERIMENTAL_SCOPE_LENS.get() || radius <= 0.001f
                 || IrisCompat.isRenderShadow()) return false;
         Minecraft mc = Minecraft.getInstance();
-        var main = mc.getMainRenderTarget();
+        var main = mc.gameRenderer.mainRenderTarget();
         int drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         if (drawFbo == 0 || main.width <= 0 || main.height <= 0) return false;
         if (GL30.glGetFramebufferAttachmentParameteri(GL30.GL_DRAW_FRAMEBUFFER,
@@ -162,7 +162,7 @@ public final class ScopeLensRenderer {
     /** Both entry points run before screen overlays / Iris' final colour-space conversion. */
     public static void render() {
         if (LENSES.isEmpty()) return;
-        var main = Minecraft.getInstance().getMainRenderTarget();
+        var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         try (MemoryStack stack = MemoryStack.stackPush(); RenderState state = new RenderState(stack)) {
             var modelView = RenderSystem.getModelViewStack();
             modelView.pushMatrix();

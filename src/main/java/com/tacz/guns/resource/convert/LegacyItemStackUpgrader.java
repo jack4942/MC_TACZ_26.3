@@ -127,7 +127,7 @@ public final class LegacyItemStackUpgrader {
     private static void preserveCustomDataTypes(Tag nbt, JsonElement json) {
         if (nbt instanceof CompoundTag compound && json.isJsonObject()) {
             JsonObject object = json.getAsJsonObject();
-            for (String key : compound.getAllKeys()) {
+            for (String key : compound.keySet()) {
                 Tag value = compound.get(key);
                 if (value instanceof CompoundTag && java.util.Set.of("minecraft:custom_data", "minecraft:entity_data", "minecraft:block_entity_data", "minecraft:bucket_entity_data").contains(key)) {
                     object.addProperty(key, value.toString());

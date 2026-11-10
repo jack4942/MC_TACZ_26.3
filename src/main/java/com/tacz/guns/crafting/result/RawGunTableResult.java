@@ -66,7 +66,7 @@ public class RawGunTableResult {
             } else {
                 CompoundTag extra = customData.get().copyTag();
                 stack.update(DataComponents.CUSTOM_DATA, CustomData.EMPTY, data -> data.update(tag -> {
-                    for (String key : extra.getAllKeys()) tag.put(key, extra.get(key).copy());
+                    for (String key : extra.keySet()) tag.put(key, extra.get(key).copy());
                 }));
             }
         }
@@ -81,7 +81,7 @@ public class RawGunTableResult {
         };
         if (raw.nbt != null) {
             result.getResult().update(DataComponents.CUSTOM_DATA, CustomData.EMPTY, data -> data.update(tag -> {
-                for (String key : raw.nbt.getAllKeys()) {
+                for (String key : raw.nbt.keySet()) {
                     Tag value = raw.nbt.get(key);
                     if (value != null) {
                         tag.put(key, value);

@@ -13,7 +13,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 
-@net.neoforged.fml.common.EventBusSubscriber(modid = GunMod.MOD_ID, bus = net.neoforged.fml.common.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@net.neoforged.fml.common.EventBusSubscriber(modid = GunMod.MOD_ID, value = Dist.CLIENT)
 public final class GunPegboardColors {
     @SubscribeEvent
     public static void blockColors(RegisterColorHandlersEvent.Block event) {
