@@ -1,5 +1,6 @@
 package com.tacz.guns.client.gui;
 
+import net.minecraft.client.renderer.RenderPipelines;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
@@ -854,12 +855,12 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
     @Override
     protected void renderBg(@NotNull GuiGraphicsExtractor gui, float partialTick, int mouseX, int mouseY) {
-        gui.blit(SIDE, leftPos, topPos, 0, 0, 134, 187);
+        gui.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos, topPos, 0, 0, 134, 187, 256, 256);
         if (!this.emptyByHandFilterMessage.isEmpty()) {
             // Reuse the ingredient panel's frame as one panel without interior dividers.
             com.tacz.guns.client.gui.components.GuiTextureHelper.blitNineSliced(gui, TEXTURE, leftPos + 136, topPos, 208, this.imageHeight + 1, 4, 96, 107, 112, 19);
         } else {
-            gui.blit(TEXTURE, leftPos + 136, topPos + 27, 0, 0, 208, 160);
+            gui.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, leftPos + 136, topPos + 27, 0, 0, 208, 160, 256, 256);
         }
     }
 

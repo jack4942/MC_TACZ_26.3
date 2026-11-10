@@ -1,5 +1,6 @@
 package com.tacz.guns.client.gui.components;
 
+import net.minecraft.client.renderer.RenderPipelines;
 import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.tacz.guns.client.gui.GunSmithTableScreen;
@@ -270,7 +271,7 @@ public class GunPackList extends ContainerObjectSelectionList<GunPackList.Entry>
                     texture = CHECKBOX;
                 }
             }
-            pGuiGraphics.blit(texture, this.getX(), this.getY(), 0.0F, 0.0F, 10, 10, 10, 10);
+            pGuiGraphics.blit(RenderPipelines.GUI_TEXTURED, texture, this.getX(), this.getY(), 0.0F, 0.0F, 10, 10, 10, 10);
             pGuiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
             if (this.showLabel) {
                 pGuiGraphics.text(font, this.getMessage(), this.getX() + 24, this.getY() + (this.height - 8) / 2, 14737632 | Mth.ceil(this.alpha * 255.0F) << 24);

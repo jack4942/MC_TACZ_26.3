@@ -1,5 +1,6 @@
 package com.tacz.guns.client.gui.components;
 
+import net.minecraft.client.renderer.RenderPipelines;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.DefaultAssets;
@@ -260,13 +261,13 @@ public class CreativePackFilters {
             int sourceWidth = selected ? 35 : 30;
             // Both sprites are 35x27; the unselected tab has five transparent columns on the right.
             // Crop only the flat center to preserve the borders and the selected tab's panel join.
-            graphics.blitSprite(background, 35, 27, 0, 0,
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, background, 35, 27, 0, 0,
                     getX(), getY(), backgroundWidth - 3, TAB_HEIGHT);
-            graphics.blitSprite(background, 35, 27, sourceWidth - 3, 0,
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, background, 35, 27, sourceWidth - 3, 0,
                     getX() + backgroundWidth - 3, getY(), 3, TAB_HEIGHT);
             if (option.logo() != null) {
                 // UVs cover the full image, independently of its pixel dimensions.
-                graphics.blit(option.logo(), getX() + 8, getY() + 5, 0, 0, 16, 16, 16, 16);
+                graphics.blit(RenderPipelines.GUI_TEXTURED, option.logo(), getX() + 8, getY() + 5, 0, 0, 16, 16, 16, 16);
             } else {
                 graphics.item(option.icon(), getX() + 8, getY() + 5);
             }
