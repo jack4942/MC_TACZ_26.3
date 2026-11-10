@@ -1,8 +1,8 @@
 package com.tacz.guns.client.gui.overlay;
 
+import org.joml.Matrix3x2fStack;
 import net.minecraft.client.renderer.RenderPipelines;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
@@ -121,30 +121,30 @@ public class GunHudOverlay implements GuiLayer {
         // 竖线
         graphics.fill(width - 75, height - 43, width - 74, height - 25, 0xFFFFFFFF);
 
-        PoseStack poseStack = graphics.pose();
+        Matrix3x2fStack poseStack = graphics.pose();
 
         Font font = mc.font;
 
         // 数字
-        poseStack.pushPose();
-        poseStack.scale(1.5f, 1.5f, 1);
-        graphics.text(font, currentAmmoCountText, (width - 70) / 1.5f, (height - 43) / 1.5f, ammoCountColor, false);
-        poseStack.popPose();
+        poseStack.pushMatrix();
+        poseStack.scale(1.5f, 1.5f);
+        graphics.text(font, currentAmmoCountText, (int) ((width - 70) / 1.5f), (int) ((height - 43) / 1.5f), ammoCountColor, false);
+        poseStack.popMatrix();
 
-        poseStack.pushPose();
-        poseStack.scale(0.8f, 0.8f, 1);
-        graphics.text(font, inventoryAmmoCountText, (width - 68 + mc.font.width(currentAmmoCountText) * 1.5f) / 0.8f, (height - 43) / 0.8f, inventoryAmmoCountColor, false);
-        poseStack.popPose();
+        poseStack.pushMatrix();
+        poseStack.scale(0.8f, 0.8f);
+        graphics.text(font, inventoryAmmoCountText, (int) ((width - 68 + mc.font.width(currentAmmoCountText) * 1.5f) / 0.8f), (int) ((height - 43) / 0.8f), inventoryAmmoCountColor, false);
+        poseStack.popMatrix();
 
         // 模组版本信息
         String minecraftVersion = SharedConstants.getCurrentVersion().getName();
         String modVersion = ModList.get().getModFileById(GunMod.MOD_ID).versionString();
         String debugInfo = String.format("%s-%s", minecraftVersion, modVersion);
         // 文本
-        poseStack.pushPose();
-        poseStack.scale(0.5f, 0.5f, 1);
+        poseStack.pushMatrix();
+        poseStack.scale(0.5f, 0.5f);
         graphics.text(font, debugInfo, (int) ((width - 70) / 0.5f), (int) ((height - 29f) / 0.5f), 0xffaaaaaa);
-        poseStack.popPose();
+        poseStack.popMatrix();
 
         // 图标渲染
         RenderSystem.enableDepthTest();

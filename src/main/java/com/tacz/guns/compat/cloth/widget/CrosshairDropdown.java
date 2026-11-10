@@ -52,7 +52,7 @@ public class CrosshairDropdown {
                         }
                         FormattedCharSequence text = this.toTextFunction.apply(this.r).getVisualOrderText();
                         int color = isHover ? 0xffffff : 0x888888;
-                        graphics.text(Minecraft.getInstance().font, text, (float) (x + 6 + 18), (float) (y + 6), color, false);
+                        graphics.text(Minecraft.getInstance().font, text, x + 6 + 18, y + 6, color, false);
 
                         Identifier location = CrosshairType.getTextureLocation(this.r);
                         graphics.blit(RenderPipelines.GUI_TEXTURED, location, x + 4, y + 2, 0, 0, 16, 16, 16, 16);

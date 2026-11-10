@@ -1,7 +1,7 @@
 package com.tacz.guns.client.gui.overlay;
 
+import org.joml.Matrix3x2fStack;
 import net.minecraft.client.renderer.RenderPipelines;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
@@ -52,9 +52,9 @@ public class HeatBarOverlay implements GuiLayer {
             return;
         }
 
-        PoseStack poseStack = graphics.pose();
+        Matrix3x2fStack poseStack = graphics.pose();
         if(gunData.getHeatData() != null && iGun.hasHeatData(stack)) {
-            poseStack.pushPose();
+            poseStack.pushMatrix();
             GunHeatData heatData = gunData.getHeatData();
             float percent = iGun.getHeatAmount(stack) / heatData.getHeatMax();
 
@@ -63,12 +63,12 @@ public class HeatBarOverlay implements GuiLayer {
             if(heatScale < scaleValue) heatScale += 0.05f;
             if(heatScale > scaleValue) heatScale -= 0.025f;
             if(heatScale > scaleValue - 0.03 && heatScale < scaleValue + 0.055) heatScale = scaleValue;
-            poseStack.scale(heatScale, heatScale, 1);
+            poseStack.scale(heatScale, heatScale);
 
             boolean locked = iGun.isOverheatLocked(stack);
 
             renderOverheat(percent, graphics, (int) (width / heatScale), (int) (height / heatScale), locked, guiTicks);
-            poseStack.popPose();
+            poseStack.popMatrix();
         }
     }
 

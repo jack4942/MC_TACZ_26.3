@@ -1,7 +1,7 @@
 package com.tacz.guns.client.gui.overlay;
 
+import org.joml.Matrix3x2fStack;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.config.client.RenderConfig;
@@ -60,14 +60,14 @@ public class KillAmountOverlay implements GuiLayer {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
 
-        PoseStack poseStack = graphics.pose();
+        Matrix3x2fStack poseStack = graphics.pose();
 
-        poseStack.pushPose();
+        poseStack.pushMatrix();
         {
-            poseStack.scale(0.5f, 0.5f, 1);
+            poseStack.scale(0.5f, 0.5f);
             graphics.text(mc.font, text, (int) (width - fontWith / 2.0f), (height - 45) * 2 - 1, color);
         }
-        poseStack.popPose();
+        poseStack.popMatrix();
         RenderSystem.disableBlend();
     }
 

@@ -158,11 +158,13 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
 
     private void renderSizeLabel(GuiGraphicsExtractor graphics, int x, int y, String text) {
         float scale = 0.666F;
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 200);
-        graphics.pose().scale(scale, scale, 1);
+        graphics.pose().pushMatrix();
+        // M20: Matrix3x2fStack is 2D - the old z=200 offset that lifted the
+        // size label above the slot cannot be expressed. z-order now depends
+        // on submission order; re-evaluate with runClient.
+        graphics.pose().scale(scale, scale);
         graphics.text(font, text, (int) ((x + 17 - font.width(text) * scale) / scale),
                 (int) ((y + 12) / scale), 0xFFFFFFFF, true);
-        graphics.pose().popPose();
+        graphics.pose().popMatrix();
     }
 }

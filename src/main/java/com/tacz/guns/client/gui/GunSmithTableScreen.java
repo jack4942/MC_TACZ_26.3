@@ -1,5 +1,6 @@
 package com.tacz.guns.client.gui;
 
+import org.joml.Matrix3x2fStack;
 import net.minecraft.client.renderer.RenderPipelines;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
@@ -652,16 +653,16 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         }
 
         PackInfo packInfo = ClientAssetsManager.INSTANCE.getPackInfo(id);
-        PoseStack poseStack = gui.pose();
+        Matrix3x2fStack poseStack = gui.pose();
         if (packInfo != null) {
-            poseStack.pushPose();
-            poseStack.scale(0.75f, 0.75f, 1);
+            poseStack.pushMatrix();
+            poseStack.scale(0.75f, 0.75f);
             Component nameText = Component.translatable(packInfo.getName());
             gui.text(font, nameText, (int) ((leftPos + 6) / 0.75f), (int) ((topPos + 122) / 0.75f), ChatFormatting.DARK_GRAY.getColor(), false);
-            poseStack.popPose();
+            poseStack.popMatrix();
 
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 1);
+            poseStack.pushMatrix();
+            poseStack.scale(0.5f, 0.5f);
 
             int offsetX = (leftPos + 6) * 2;
             int offsetY = (topPos + 123) * 2;
@@ -698,7 +699,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                             .append(Component.literal(packInfo.getDate()).withStyle(ChatFormatting.DARK_GRAY)),
                     offsetX, offsetY, ChatFormatting.DARK_GRAY.getColor(), false);
 
-            poseStack.popPose();
+            poseStack.popMatrix();
         } else {
             Identifier recipeId = holder.id().identifier();
             gui.text(font, Component.translatable("gui.tacz.gun_smith_table.error").withStyle(ChatFormatting.DARK_RED), leftPos + 6, topPos + 122, 0xAF0000, false);
@@ -733,11 +734,13 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
                 gui.renderFakeItem(item, offsetX, offsetY);
 
-                PoseStack poseStack = gui.pose();
-                poseStack.pushPose();
+                Matrix3x2fStack poseStack = gui.pose();
+                poseStack.pushMatrix();
 
-                poseStack.translate(0, 0, 200);
-                poseStack.scale(0.5f, 0.5f, 1);
+                // M20: Matrix3x2fStack is 2D - the old z=200 offset that lifted the
+                // item-count text above the item cannot be expressed. z-order now
+                // depends on submission order; re-evaluate with runClient.
+                poseStack.scale(0.5f, 0.5f);
                 int count = smithTableIngredient.getCount();
                 if (Minecraft.getInstance().player != null && Minecraft.getInstance().player.isCreative()){
                     gui.text(font, String.format("%d/∞", count), (offsetX + 17) * 2, (offsetY + 10) * 2, 0xFFFFFF, false);
@@ -751,7 +754,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 }
 
 
-                poseStack.popPose();
+                poseStack.popMatrix();
             }
         }
     }
