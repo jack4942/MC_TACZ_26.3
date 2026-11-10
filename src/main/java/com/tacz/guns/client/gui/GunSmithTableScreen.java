@@ -97,9 +97,8 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     private int emptyByHandFilterMessageY;
 
     public GunSmithTableScreen(GunSmithTableMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title);
-        this.imageWidth = 344;
-        this.imageHeight = 186;
+        // M22: imageWidth/imageHeight are final in 26.3; use the 5-arg ctor.
+        super(menu, inventory, title, 344, 186);
         this.classifyRecipes();
         this.typePage = 0;
         this.indexPage = 0;

@@ -23,10 +23,8 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
     private int virtualClickButton = -1;
 
     public AmmoStorageScreen(AmmoStorageMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title);
-        imageWidth = 176;
-        imageHeight = 114 + CONTAINER_ROWS * 18 + AmmoStorageMenu.STATUS_HEIGHT;
-        inventoryLabelY = imageHeight - 94;
+        // M22: final imageWidth/imageHeight + inventoryLabelY are all set by the 5-arg ctor.
+        super(menu, inventory, title, 176, 114 + CONTAINER_ROWS * 18 + AmmoStorageMenu.STATUS_HEIGHT);
     }
 
     @Override
