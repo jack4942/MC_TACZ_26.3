@@ -11,7 +11,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
-import net.minecraft.util.GsonHelper;
+import com.tacz.guns.api.util.GsonCompat;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.apache.logging.log4j.Marker;
 import org.apache.logging.log4j.MarkerManager;
@@ -145,7 +145,7 @@ public class LazyJsonDataManager<T> extends SimplePreparableReloadListener<LazyJ
     @Nullable
     protected final JsonElement readResourceElement(ResourceManager manager, Identifier resourcePath) {
         try (Reader reader = openReader(manager, resourcePath)) {
-            return reader == null ? null : GsonHelper.fromJson(gson, reader, JsonElement.class, true);
+            return reader == null ? null : GsonCompat.fromLenientJson(gson, reader, JsonElement.class);
         } catch (IOException | JsonParseException | IllegalArgumentException exception) {
             GunMod.LOGGER.error(marker, "Failed to read raw data file {}", resourcePath, exception);
             return null;

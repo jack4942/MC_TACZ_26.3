@@ -11,7 +11,9 @@ import com.tacz.guns.resource.filter.RecipeFilter;
 import com.tacz.guns.resource.index.CommonBlockIndex;
 import com.tacz.guns.resource.pojo.data.block.TabConfig;
 import it.unimi.dsi.fastutil.ints.Int2IntArrayMap;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -98,7 +100,7 @@ public class GunSmithTableMenu extends AbstractContainerMenu {
                 return null;
             }
         }
-        RecipeHolder<?> holder = recipeManager.byKey(recipeId).orElse(null);
+        RecipeHolder<?> holder = recipeManager.byKey(ResourceKey.create(Registries.RECIPE, recipeId)).orElse(null);
         if (holder != null && holder.value() instanceof GunSmithTableRecipe gunSmithTableRecipe) {
             boolean flag = TimelessAPI.getCommonBlockIndex(getBlockId()).map(blockIndex -> {
                 return blockIndex.getData().getTabs().stream().noneMatch(tab -> tab.id().equals(gunSmithTableRecipe.getTab()));

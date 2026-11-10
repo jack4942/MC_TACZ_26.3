@@ -268,7 +268,7 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
      * @return 玩家的按键输入是否为上 (对应着移动中的前进按键，如 W)
      */
     public boolean isInputUp() {
-        return Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.input.up).orElse(false);
+        return Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.input.keyPresses.forward()).orElse(false);
     }
 
     /**
@@ -276,7 +276,7 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
      * @return 玩家的按键输入是否为下 (对应着移动中的后退按键，如 S)
      */
     public boolean isInputDown() {
-        return Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.input.down).orElse(false);
+        return Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.input.keyPresses.backward()).orElse(false);
     }
 
     /**
@@ -284,7 +284,7 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
      * @return 玩家的按键输入是否为左 (对应着移动中的左移按键，如 A)
      */
     public boolean isInputLeft() {
-        return Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.input.left).orElse(false);
+        return Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.input.keyPresses.left()).orElse(false);
     }
 
     /**
@@ -292,7 +292,7 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
      * @return 玩家的按键输入是否为右 (对应着移动中的右移按键，如 D)
      */
     public boolean isInputRight() {
-        return Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.input.right).orElse(false);
+        return Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.input.keyPresses.right()).orElse(false);
     }
 
     /**
@@ -300,7 +300,7 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
      * @return 玩家的按键输入是否为跳跃 (对应着移动中的跳跃按键，如 Space)
      */
     public boolean isInputJumping() {
-        return Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.input.jumping).orElse(false);
+        return Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.input.keyPresses.jump()).orElse(false);
     }
 
     /**

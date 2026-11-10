@@ -43,13 +43,13 @@ public class GunSmithTableTransferHandler implements IRecipeTransferHandler<GunS
     @Override
     public IRecipeTransferError transferRecipe(GunSmithTableMenu container, RecipeHolder<GunSmithTableRecipe> recipe, IRecipeSlotsView recipeSlots,
                                                Player player, boolean maxTransfer, boolean doTransfer) {
-        if (!container.canSelectRecipe(recipe.id(), player.level().getRecipeManager())) {
+        if (!container.canSelectRecipe(recipe.id().identifier(), player.level().getRecipeManager())) {
             return this.transferHelper.createUserErrorWithTooltip(Component.translatable("jei.tacz.gun_smith_table.recipe_unavailable"));
         }
         if (doTransfer) {
             // The table crafts from the player's inventory; transferring only selects the recipe.
             // JEI restores the parent screen after this call, which consumes the selection request.
-            container.requestRecipeSelection(recipe.id());
+            container.requestRecipeSelection(recipe.id().identifier());
         }
         return null;
     }

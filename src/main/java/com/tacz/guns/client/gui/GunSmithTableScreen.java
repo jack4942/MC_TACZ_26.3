@@ -49,7 +49,9 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.*;
@@ -138,7 +140,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             Set<String> namespaces = filterList != null ? filterList.namespaceList() : null;
             for (RecipeHolder<GunSmithTableRecipe> holder : recipeList) {
                 GunSmithTableRecipe recipe = holder.value();
-                Identifier id = holder.id();
+                Identifier id = holder.id().identifier();
                 if (namespaces != null && !namespaces.contains(id.getNamespace())) {
                     continue;
                 }
@@ -202,7 +204,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     @Nullable
     private static RecipeSortKey getRecipeSortKey(RecipeHolder<GunSmithTableRecipe> holder) {
         ItemStack output = holder.value().getOutput();
-        String recipeId = holder.id().toString();
+        String recipeId = holder.id().identifier().toString();
         if (output.getItem() instanceof IGun gun) {
             Identifier id = gun.getGunId(output);
             return TimelessAPI.getCommonGunIndex(id)
@@ -283,7 +285,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             this.playerIngredientCount = null;
             return;
         }
-        boolean selectedRecipeExists = this.selectedRecipe != null && selectedRecipeList.contains(this.selectedRecipe.id());
+        boolean selectedRecipeExists = this.selectedRecipe != null && selectedRecipeList.contains(this.selectedRecipe.id().identifier());
         if (!selectedRecipeExists) {
             this.selectedRecipe = this.getSelectedRecipe(selectedRecipeList.get(0));
         }
@@ -328,7 +330,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     private RecipeHolder<GunSmithTableRecipe> getSelectedRecipe(Identifier recipeId) {
         if (Minecraft.getInstance().level != null) {
             RecipeManager recipeManager = Minecraft.getInstance().level.getRecipeManager();
-            RecipeHolder<?> holder = recipeManager.byKey(recipeId).orElse(null);
+            RecipeHolder<?> holder = recipeManager.byKey(ResourceKey.create(Registries.RECIPE, recipeId)).orElse(null);
             if (holder != null && holder.value() instanceof GunSmithTableRecipe) {
                 return (RecipeHolder<GunSmithTableRecipe>) holder;
             }
@@ -439,7 +441,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                         return;
                     }
                 }
-                PacketDistributor.sendToServer(new ClientMessageCraft(this.selectedRecipe.id(), this.menu.containerId));
+                PacketDistributor.sendToServer(new ClientMessageCraft(this.selectedRecipe.id().identifier(), this.menu.containerId));
             }
         }));
         craftButton.active = hasRecipe;
@@ -697,7 +699,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
             poseStack.popPose();
         } else {
-            Identifier recipeId = holder.id();
+            Identifier recipeId = holder.id().identifier();
             gui.text(font, Component.translatable("gui.tacz.gun_smith_table.error").withStyle(ChatFormatting.DARK_RED), leftPos + 6, topPos + 122, 0xAF0000, false);
             gui.text(font, Component.translatable("gui.tacz.gun_smith_table.error.id", recipeId.toString()).withStyle(ChatFormatting.DARK_RED), leftPos + 6, topPos + 134, 0xFFFFFF, false);
             PackInfo errorPackInfo = ClientAssetsManager.INSTANCE.getPackInfo(id);
