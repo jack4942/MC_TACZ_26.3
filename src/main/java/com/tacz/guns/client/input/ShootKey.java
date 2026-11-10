@@ -1,4 +1,5 @@
 package com.tacz.guns.client.input;
+import com.tacz.guns.client.input.TaczKeyCategories;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.tacz.guns.api.TimelessAPI;
@@ -20,7 +21,6 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyModifier;
-import org.lwjgl.glfw.GLFW;
 
 import static com.tacz.guns.util.InputExtraCheck.isInGame;
 
@@ -30,8 +30,8 @@ public class ShootKey {
             KeyConflictContext.IN_GAME,
             KeyModifier.NONE,
             InputConstants.Type.MOUSE,
-            GLFW.GLFW_MOUSE_BUTTON_LEFT,
-            "key.category.tacz");
+            InputConstants.MOUSE_BUTTON_LEFT,
+            TaczKeyCategories.TACZ);
     private static boolean lastTimeShootSuccess = false;
     private static boolean controllerShootDown = false;
 

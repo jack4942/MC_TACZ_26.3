@@ -1,4 +1,5 @@
 package com.tacz.guns.client.input;
+import com.tacz.guns.client.input.TaczKeyCategories;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
@@ -12,7 +13,6 @@ import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
-import org.lwjgl.glfw.GLFW;
 
 import static com.tacz.guns.util.InputExtraCheck.isInGame;
 
@@ -21,9 +21,9 @@ public class MeleeKey {
     public static final KeyMapping MELEE_KEY = new KeyMapping("key.tacz.melee.desc",
             KeyConflictContext.IN_GAME,
             KeyModifier.NONE,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_V,
-            "key.category.tacz");
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_V,
+            TaczKeyCategories.TACZ);
 
     public static boolean onMeleeControllerPress(boolean isPress) {
         return isPress && onMeleePress();

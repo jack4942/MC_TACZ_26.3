@@ -1,4 +1,5 @@
 package com.tacz.guns.client.input;
+import com.tacz.guns.client.input.TaczKeyCategories;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
@@ -14,7 +15,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.lwjgl.glfw.GLFW;
 
 import static com.tacz.guns.util.InputExtraCheck.isInGame;
 
@@ -23,9 +23,9 @@ public class ZoomKey {
     public static final KeyMapping ZOOM_KEY = new KeyMapping("key.tacz.zoom.desc",
             KeyConflictContext.IN_GAME,
             KeyModifier.NONE,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_V,
-            "key.category.tacz");
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_V,
+            TaczKeyCategories.TACZ);
 
     public static boolean onZoomControllerPress(boolean isPress) {
         return isPress && onZoomPress();

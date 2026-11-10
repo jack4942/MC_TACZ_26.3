@@ -7,7 +7,7 @@
   "custom.tacz.error.no_name": "Hata: İsim Yok",
   "commands.tacz.reload.success": "Tüm paket yeniden yüklendi, zaman: %.3f milisaniye",
   "message.tacz.fire_select.fail": "Bilinmeyen atış modu, silah ateşlenemiyor",
-  "key.category.tacz": "Zamansız & Klasik Silahlar: Sıfırdan",
+  "key.category.tacz.main": "Zamansız & Klasik Silahlar: Sıfırdan",
   "message.tacz.target_minecart.hit": "Hasar: %s Uzaklık: %s",
   "key.tacz.reload.desc": "Yeniden Doldur",
   "key.tacz.inspect.desc": "İncele",

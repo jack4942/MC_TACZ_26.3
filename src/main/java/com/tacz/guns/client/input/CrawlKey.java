@@ -1,4 +1,5 @@
 package com.tacz.guns.client.input;
+import com.tacz.guns.client.input.TaczKeyCategories;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
@@ -16,7 +17,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
-import org.lwjgl.glfw.GLFW;
 
 import static com.tacz.guns.util.InputExtraCheck.isInGame;
 
@@ -25,9 +25,9 @@ public class CrawlKey {
     public static final KeyMapping CRAWL_KEY = new KeyMapping("key.tacz.crawl.desc",
             KeyConflictContext.IN_GAME,
             KeyModifier.NONE,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_C,
-            "key.category.tacz");
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_C,
+            TaczKeyCategories.TACZ);
     private static boolean controllerCrawlDown;
 
     public static boolean onCrawlPress() {

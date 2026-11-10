@@ -1,4 +1,5 @@
 package com.tacz.guns.client.input;
+import com.tacz.guns.client.input.TaczKeyCategories;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
@@ -16,7 +17,6 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
-import org.lwjgl.glfw.GLFW;
 
 import static com.tacz.guns.util.InputExtraCheck.isInGame;
 
@@ -26,8 +26,8 @@ public class AimKey {
             KeyConflictContext.IN_GAME,
             KeyModifier.NONE,
             InputConstants.Type.MOUSE,
-            GLFW.GLFW_MOUSE_BUTTON_RIGHT,
-            "key.category.tacz");
+            InputConstants.MOUSE_BUTTON_RIGHT,
+            TaczKeyCategories.TACZ);
     private static boolean controllerAimDown;
 
     public static boolean onAimPress() {

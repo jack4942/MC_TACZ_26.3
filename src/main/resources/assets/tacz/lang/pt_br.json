@@ -32,7 +32,7 @@
   "commands.tacz.config.server_shoot_cooldown_check.enabled": "§a§l[TACZ]§r Server-side shoot cooldown check is enabled.",
   "commands.tacz.config.server_shoot_cooldown_check.disabled": "§a§l[TACZ]§r Server-side shoot cooldown check is disabled.\n §6WARNING: Close this will disable the shoot cooldown check in server-side at all, which may lead to potential for cheating. Only consider to close this when you can't shoot at all often.",
   "message.tacz.fire_select.fail": "Modo de disparo desconhecido, impossível disparar",
-  "key.category.tacz": "Timeless & Classics Guns: Zero",
+  "key.category.tacz.main": "Timeless & Classics Guns: Zero",
   "message.tacz.target_minecart.hit": "Dano: %s Distância: %s",
   "message.tacz.pre": "§a§l[TACZ]§r ",
   "message.tacz.convert_from_legacy.intro": "O TACZ atualizou a extensão dos pacotes de armas, o formato antigo está obsoleto e não é mais utilizado.",

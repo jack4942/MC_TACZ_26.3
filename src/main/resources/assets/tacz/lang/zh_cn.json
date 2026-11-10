@@ -267,7 +267,7 @@
   "jei.tacz.ammo_query.title": "弹药适用枪械",
   "jei.tacz.ammo_query.guns": "适用枪械（%s）",
   "jei.tacz.ammo_query.page": "第 %s/%s 页",
-  "key.category.tacz": "永恒枪械工坊：Zero",
+  "key.category.tacz.main": "永恒枪械工坊：Zero",
   "key.tacz.aim.desc": "瞄准",
   "key.tacz.crawl.desc": "爬行",
   "key.tacz.fire_select.desc": "开火模式",
