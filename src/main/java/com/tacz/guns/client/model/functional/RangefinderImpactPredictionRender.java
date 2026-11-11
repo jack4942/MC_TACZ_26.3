@@ -1,23 +1,23 @@
 package com.tacz.guns.client.model.functional;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.math.Axis;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.tacz.guns.client.model.IFunctionalRenderer;
 import com.tacz.guns.client.model.bedrock.BedrockModel;
+import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
 import com.tacz.guns.client.resource.pojo.display.gun.RangefinderManager;
 import com.tacz.guns.client.util.FirstPersonRenderMath;
-import com.tacz.guns.util.RenderHelper;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
@@ -26,7 +26,30 @@ public class RangefinderImpactPredictionRender implements IFunctionalRenderer {
     private static final float FALLBACK_MODEL_PROJECTION_HALF_HEIGHT = 80.0f;
     private static final float HALF_SIZE = 3.0f;
     private static final float LINE_WIDTH = 1.0f;
-    private static final int FULL_BRIGHT = LightTexture.pack(15, 15);
+    private static final int FULL_BRIGHT = LightCoordsUtil.FULL_BRIGHT;
+
+    /**
+     * 与镭射光束同源（信标光束管线：Position/Color/UV0/UV2 + 不剔除背面），
+     * 但保留深度写入（旧代码是 {@code COLOR_DEPTH_WRITE}），所以不能复用镭射那条。
+     */
+    public static final RenderPipeline BOX_PIPELINE = RenderPipeline.builder(RenderPipelines.BEACON_BEAM_SNIPPET)
+            .withLocation("pipeline/tacz_rangefinder_box")
+            .withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING))
+            .build();
+
+    private static RenderType boxType;
+
+    private static RenderType box() {
+        if (boxType == null) {
+            boxType = RenderType.create("tacz:rangefinder_impact_prediction",
+                    RenderSetup.builder(BOX_PIPELINE)
+                            .withTexture("Sampler0", BeamRenderer.LASER_BEAM_TEXTURE)
+                            .useLightmap()
+                            .setOutline(RenderSetup.OutlineProperty.NONE)
+                            .createRenderSetup());
+        }
+        return boxType;
+    }
 
     private final BedrockModel bedrockModel;
 
@@ -35,13 +58,8 @@ public class RangefinderImpactPredictionRender implements IFunctionalRenderer {
     }
 
     @Override
-    public void render(PoseStack poseStack, VertexConsumer vertexBuffer, ItemDisplayContext transformType, int light, int overlay) {
-        render(poseStack, vertexBuffer, transformType, light, overlay, RenderHelper.getBufferSource(transformType));
-    }
-
-    @Override
-    public void render(PoseStack poseStack, VertexConsumer vertexBuffer, ItemDisplayContext transformType, int light, int overlay, MultiBufferSource bufferSource) {
-        if (!transformType.firstPerson() || !RangefinderManager.shouldRenderImpactPrediction()) {
+    public void submit(PoseStack poseStack, BedrockRenderContext context) {
+        if (!context.transformType().firstPerson() || !RangefinderManager.shouldRenderImpactPrediction()) {
             return;
         }
 
@@ -49,17 +67,17 @@ public class RangefinderImpactPredictionRender implements IFunctionalRenderer {
         Matrix3f normal = new Matrix3f(poseStack.last().normal());
         Matrix4f pose = new Matrix4f(poseStack.last().pose());
 
-        bedrockModel.delegateRender((poseStack1, vertexBuffer1, transformType1, light1, overlay1) -> {
+        bedrockModel.delegateRender((poseStack1, delegateContext) -> {
             PoseStack poseStack2 = new PoseStack();
             poseStack2.last().normal().mul(normal);
             poseStack2.last().pose().mul(pose);
             poseStack2.scale(MODEL_TEXT_SCALE, -MODEL_TEXT_SCALE, -MODEL_TEXT_SCALE);
 
-            RenderType renderType = ImpactPredictionRenderState.getBox();
-            VertexConsumer consumer = bufferSource.getBuffer(renderType);
             float yOffset = getCalibratedYOffset(poseStack2.last().pose());
-            renderBox(consumer, poseStack2.last().pose(), yOffset, RangefinderManager.getImpactPredictionColor(), RangefinderManager.getImpactPredictionScale());
-            RenderHelper.endBatch(bufferSource, renderType);
+            int color = RangefinderManager.getImpactPredictionColor();
+            float scale = RangefinderManager.getImpactPredictionScale();
+            delegateContext.collector().submitCustomGeometry(poseStack2, box(),
+                    (pose1, consumer) -> renderBox(consumer, pose1.pose(), yOffset, color, scale));
         });
     }
 
@@ -78,8 +96,9 @@ public class RangefinderImpactPredictionRender implements IFunctionalRenderer {
 
     private static float projectGuiY(Matrix4f pose, float localY) {
         int height = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        float ndcY = FirstPersonRenderMath.projectNdcY(RenderSystem.getProjectionMatrix(),
-                RenderSystem.getModelViewMatrix(), pose, localY);
+        float ndcY = FirstPersonRenderMath.projectNdcY(
+                FirstPersonRenderMath.cameraProjection(Minecraft.getInstance().gameRenderer.mainCamera()),
+                RenderSystem.getModelViewMatrixCopy(), pose, localY);
         return (1.0f - ndcY) * height / 2.0f;
     }
 
@@ -107,33 +126,5 @@ public class RangefinderImpactPredictionRender implements IFunctionalRenderer {
         consumer.addVertex(pose, minX, maxY, 0.0f).setColor(r, g, b, a).setUv(0.0f, 1.0f).setLight(FULL_BRIGHT);
         consumer.addVertex(pose, maxX, maxY, 0.0f).setColor(r, g, b, a).setUv(1.0f, 1.0f).setLight(FULL_BRIGHT);
         consumer.addVertex(pose, maxX, minY, 0.0f).setColor(r, g, b, a).setUv(1.0f, 0.0f).setLight(FULL_BRIGHT);
-    }
-
-    private static class ImpactPredictionRenderState extends RenderStateShard {
-        private static final RenderType BOX = RenderType.create(
-                "tacz_rangefinder_impact_prediction",
-                DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP,
-                VertexFormat.Mode.QUADS,
-                256,
-                true,
-                true,
-                RenderType.CompositeState.builder()
-                        .setShaderState(POSITION_COLOR_TEX_LIGHTMAP_SHADER)
-                        .setLayeringState(VIEW_OFFSET_Z_LAYERING)
-                        .setTransparencyState(BeamRenderer.LaserBeamRenderState.LIGHTNING_ADDITIVE_TRANSPARENCY)
-                        .setOutputState(ITEM_ENTITY_TARGET)
-                        .setLightmapState(LIGHTMAP)
-                        .setWriteMaskState(COLOR_DEPTH_WRITE)
-                        .setCullState(NO_CULL)
-                        .setTextureState(new TextureStateShard(BeamRenderer.LASER_BEAM_TEXTURE, false, false))
-                        .createCompositeState(false));
-
-        private ImpactPredictionRenderState(String name, Runnable setupState, Runnable clearState) {
-            super(name, setupState, clearState);
-        }
-
-        private static RenderType getBox() {
-            return BOX;
-        }
     }
 }

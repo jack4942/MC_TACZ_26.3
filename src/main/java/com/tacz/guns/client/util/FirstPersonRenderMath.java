@@ -1,5 +1,6 @@
 package com.tacz.guns.client.util;
 
+import net.minecraft.client.Camera;
 import org.joml.*;
 
 import java.lang.Math;
@@ -17,6 +18,21 @@ public final class FirstPersonRenderMath {
     /** The complete CPU view transform; normal geometry still uses the original pose in its shader. */
     public static Matrix4f viewPose(Matrix4fc modelView, Matrix4fc pose) {
         return new Matrix4f(modelView).mul(pose);
+    }
+
+    /**
+     * 26.3 不再暴露 {@code RenderSystem.getProjectionMatrix()}（投影只以 GPU buffer 形式存在）。
+     * 相机内部持有投影，可用 {@code P*VR} 与 {@code VR} 反推出 {@code P}：
+     * {@code (P*VR) * VR⁻¹ = P}。
+     *
+     * <p>注意：这里拿到的是<b>相机</b>投影，不含 {@code GameRenderer} 叠加的视角 bob /
+     * 卡顿补偿；旧代码取的是含 bob 的 level 投影，因此走路镜头晃动时测距框会有极轻微
+     * 纵向偏移（记入语义降级清单）。
+     */
+    public static Matrix4f cameraProjection(Camera camera) {
+        Matrix4f viewRotation = camera.getViewRotationMatrix(new Matrix4f());
+        Matrix4f viewRotationProjection = camera.getViewRotationProjectionMatrix(new Matrix4f());
+        return viewRotationProjection.mul(viewRotation.invert());
     }
 
     /** Projects a point on a node's local Y axis with the same matrices used by its shader. */
