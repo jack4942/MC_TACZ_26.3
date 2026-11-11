@@ -1,12 +1,9 @@
 package com.tacz.guns.client.model.bedrock;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.tacz.guns.client.model.IFunctionalRenderer;
 import com.tacz.guns.client.resource.pojo.model.*;
-import com.tacz.guns.compat.iris.IrisCompat;
-import com.tacz.guns.util.RenderHelper;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec2;
@@ -360,44 +357,33 @@ public class BedrockModel {
         return indexBones.get(name);
     }
 
-    public void render(PoseStack matrixStack, ItemDisplayContext transformType, RenderType renderType, int light, int overlay) {
-        render(matrixStack, transformType, renderType, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
-    }
-
-    public void render(PoseStack matrixStack, ItemDisplayContext transformType, RenderType renderType, int light, int overlay, float red, float green, float blue, float alpha) {
-        render(matrixStack, transformType, renderType, light, overlay, red, green, blue, alpha, RenderHelper.getBufferSource(transformType));
+    public void submit(PoseStack poseStack, ItemDisplayContext transformType, RenderType renderType, int light, int overlay, SubmitNodeCollector collector) {
+        submit(poseStack, transformType, renderType, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F, collector);
     }
 
     /**
-     * 带手部 bufferSource 的渲染入口：由第一人称手部渲染链路调用，
-     * 保证枪体 / 配件 / quad / 粒子共用同一 bufferSource（光影下保持同一投影空间）。
+     * 26.3 两阶段渲染入口：模型几何体作为一个自定义几何节点提交，
+     * 委托渲染器 / 模板窗口粒子渲染器各自提交自己的节点。
+     *
+     * <p>旧版这里是「拿 bufferSource → getBuffer(renderType) → 逐顶点画 → endBatch」，
+     * 26.2 起 {@code MultiBufferSource} 整体移除，顶点消费者只能由引擎在绘制阶段回调提供。
      */
-    public void render(PoseStack matrixStack, ItemDisplayContext transformType, RenderType renderType, int light, int overlay, MultiBufferSource bufferSource) {
-        render(matrixStack, transformType, renderType, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F, bufferSource);
-    }
-
-    public void render(PoseStack matrixStack, ItemDisplayContext transformType, RenderType renderType, int light, int overlay, float red, float green, float blue, float alpha, MultiBufferSource bufferSource) {
-        VertexConsumer builder = bufferSource.getBuffer(renderType);
-
-        matrixStack.pushPose();
-        for (BedrockPart model : shouldRender) {
-            model.render(matrixStack, transformType, builder, light, overlay, red, green, blue, alpha, bufferSource);
-        }
-        matrixStack.popPose();
-        if (!IrisCompat.endBatch(bufferSource)) {
-            RenderHelper.endBatch(bufferSource, renderType);
-        }
+    public void submit(PoseStack poseStack, ItemDisplayContext transformType, RenderType renderType, int light, int overlay,
+                       float red, float green, float blue, float alpha, SubmitNodeCollector collector) {
+        BedrockRenderContext context = new BedrockRenderContext(transformType, renderType, light, overlay, red, green, blue, alpha, collector);
+        context.submitGeometry(poseStack, (stack, builder) -> {
+            for (BedrockPart model : shouldRender) {
+                model.render(stack, builder, context);
+            }
+        });
 
         if (particleWindowRenderer != null) {
-            particleWindowRenderer.render(matrixStack, builder, transformType, light, overlay, bufferSource);
+            particleWindowRenderer.submit(poseStack, context);
             particleWindowRenderer = null;
-            if (!IrisCompat.endBatch(bufferSource)) {
-                RenderHelper.endBatch(bufferSource);
-            }
         }
 
         for (IFunctionalRenderer renderer : delegateRenderers) {
-            renderer.render(matrixStack, builder, transformType, light, overlay, bufferSource);
+            renderer.submit(poseStack, context);
         }
         delegateRenderers = new ArrayList<>();
     }

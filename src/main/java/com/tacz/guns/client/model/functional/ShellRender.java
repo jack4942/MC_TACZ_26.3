@@ -1,21 +1,20 @@
 package com.tacz.guns.client.model.functional;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.client.model.BedrockAmmoModel;
 import com.tacz.guns.client.model.BedrockGunModel;
 import com.tacz.guns.client.model.IFunctionalRenderer;
+import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
 import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.resource.index.ClientGunIndex;
 import com.tacz.guns.client.resource.pojo.display.gun.ShellEjection;
 import com.tacz.guns.compat.iris.IrisCompat;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
-import com.tacz.guns.util.RenderHelper;
 import com.tacz.guns.util.time.GunTime;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
@@ -49,7 +48,7 @@ public class ShellRender implements IFunctionalRenderer {
         SHELL_QUEUE.offerLast(new Data(GunTime.nowMillis(), vector3f));
     }
 
-    private void renderShell(GunDisplayInstance display, GunData gunData, PoseStack poseStack, BedrockGunModel gunModel, MultiBufferSource bufferSource) {
+    private void renderShell(GunDisplayInstance display, GunData gunData, PoseStack poseStack, BedrockGunModel gunModel, BedrockRenderContext context) {
         ShellEjection shellEjection = display.getShellEjection();
         if (shellEjection == null) {
             SHELL_QUEUE.clear();
@@ -87,12 +86,12 @@ public class ShellRender implements IFunctionalRenderer {
         }
 
         // 渲染抛壳
-        gunModel.delegateRender((poseStack1, vertexConsumer1, transformType1, light, overlay) ->{
-            SHELL_QUEUE.forEach(data -> renderSingleShell(transformType1, light, overlay, data, initialVelocity, acceleration, angularVelocity, shellModel, shellTexture, bufferSource));
-        });
+        gunModel.delegateRender((poseStack1, delegateContext) ->
+                SHELL_QUEUE.forEach(data -> renderSingleShell(delegateContext.transformType(), delegateContext.light(), delegateContext.overlay(),
+                        data, initialVelocity, acceleration, angularVelocity, shellModel, shellTexture, delegateContext.collector())));
     }
 
-    private void renderSingleShell(ItemDisplayContext transformType1, int light, int overlay, Data data, Vector3f initialVelocity, Vector3f acceleration, Vector3f angularVelocity, BedrockAmmoModel model, Identifier location, MultiBufferSource bufferSource) {
+    private void renderSingleShell(ItemDisplayContext transformType1, int light, int overlay, Data data, Vector3f initialVelocity, Vector3f acceleration, Vector3f angularVelocity, BedrockAmmoModel model, Identifier location, SubmitNodeCollector collector) {
         // 再检查一次
         if (data.epoch != GunTime.epoch() || data.normal == null && data.pose == null) {
             return;
@@ -122,7 +121,7 @@ public class ShellRender implements IFunctionalRenderer {
         poseStack2.rotate(Axis.ZP.rotationDegrees((float) zw));
         poseStack2.translate(0, -1.5, 0);
 
-        model.render(poseStack2, transformType1, RenderTypes.entityCutout(location), light, overlay, bufferSource);
+        model.submit(poseStack2, transformType1, RenderTypes.entityCutout(location), light, overlay, collector);
     }
 
     private void checkShellQueue(long lifeTime) {
@@ -136,12 +135,7 @@ public class ShellRender implements IFunctionalRenderer {
     }
 
     @Override
-    public void render(PoseStack poseStack, VertexConsumer vertexBuffer, ItemDisplayContext transformType, int light, int overlay) {
-        render(poseStack, vertexBuffer, transformType, light, overlay, RenderHelper.getBufferSource(transformType));
-    }
-
-    @Override
-    public void render(PoseStack poseStack, VertexConsumer vertexBuffer, ItemDisplayContext transformType, int light, int overlay, MultiBufferSource bufferSource) {
+    public void submit(PoseStack poseStack, BedrockRenderContext context) {
         if (IrisCompat.isRenderShadow()) {
             return;
         }
@@ -158,7 +152,7 @@ public class ShellRender implements IFunctionalRenderer {
             return;
         }
         TimelessAPI.getGunDisplay(currentGunItem).ifPresent(display -> {
-            this.renderShell(display, gunData, poseStack, bedrockGunModel, bufferSource);
+            this.renderShell(display, gunData, poseStack, bedrockGunModel, context);
         });
 
     }

@@ -2,7 +2,6 @@ package com.tacz.guns.client.model.bedrock;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Quaternionf;
 
 public class ModelRendererWrapper {
@@ -140,7 +139,7 @@ public class ModelRendererWrapper {
         modelRenderer.zScale = scaleZ;
     }
 
-    public void render(PoseStack poseStack, ItemDisplayContext transformType, VertexConsumer consumer, int light, int overlay) {
-        modelRenderer.render(poseStack, transformType, consumer, light, overlay);
+    public void render(PoseStack poseStack, VertexConsumer consumer, BedrockRenderContext context) {
+        modelRenderer.render(poseStack, consumer, context);
     }
 }

@@ -3,11 +3,9 @@ package com.tacz.guns.client.model;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
+import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
 import com.tacz.guns.client.model.bedrock.UnshadedVertexConsumer;
-import com.tacz.guns.util.RenderHelper;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.world.item.ItemDisplayContext;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -47,19 +45,15 @@ public class FunctionalBedrockPart extends BedrockPart {
     }
 
     @Override
-    public void render(PoseStack poseStack, ItemDisplayContext transformType, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha) {
-        render(poseStack, transformType, consumer, light, overlay, red, green, blue, alpha, RenderHelper.getBufferSource(transformType));
-    }
-
-    @Override
-    public void render(PoseStack poseStack, ItemDisplayContext transformType, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha, @Nullable MultiBufferSource bufferSource) {
-        int cubePackedLight = light;
+    public void render(PoseStack poseStack, VertexConsumer consumer, BedrockRenderContext context) {
+        int cubePackedLight = context.light();
         VertexConsumer cubeConsumer = consumer;
         if (illuminated) {
             // 最大亮度
             cubePackedLight = LightTexture.pack(15, 15);
             cubeConsumer = UnshadedVertexConsumer.wrap(consumer);
         }
+        BedrockRenderContext partContext = context.withLight(cubePackedLight);
 
         poseStack.pushPose();
         this.translateAndRotateAndScale(poseStack);
@@ -67,25 +61,20 @@ public class FunctionalBedrockPart extends BedrockPart {
         if (functionalRenderer != null) {
             @Nullable IFunctionalRenderer renderer = functionalRenderer.apply(this);
             if (renderer != null) {
-                if (bufferSource != null) {
-                    renderer.render(poseStack, cubeConsumer, transformType, cubePackedLight, overlay, bufferSource);
-                } else {
-                    renderer.render(poseStack, cubeConsumer, transformType, cubePackedLight, overlay);
-                }
-            } else {
-                if (this.visible) {
-                    super.compile(poseStack.last(), cubeConsumer, cubePackedLight, overlay, red, green, blue, alpha);
-                    for (BedrockPart part : this.children) {
-                        part.render(poseStack, transformType, cubeConsumer, cubePackedLight, overlay, red, green, blue, alpha, bufferSource);
-                    }
+                // 功能性骨骼自己负责提交几何体（可能用别的渲染类型），此处不再画本体
+                renderer.submit(poseStack, partContext);
+            } else if (this.visible) {
+                super.compile(poseStack.last(), cubeConsumer, cubePackedLight, partContext.overlay(),
+                        partContext.red(), partContext.green(), partContext.blue(), partContext.alpha());
+                for (BedrockPart part : this.children) {
+                    part.render(poseStack, cubeConsumer, partContext);
                 }
             }
-        } else {
-            if (this.visible) {
-                super.compile(poseStack.last(), cubeConsumer, cubePackedLight, overlay, red, green, blue, alpha);
-                for (BedrockPart part : this.children) {
-                    part.render(poseStack, transformType, cubeConsumer, cubePackedLight, overlay, red, green, blue, alpha, bufferSource);
-                }
+        } else if (this.visible) {
+            super.compile(poseStack.last(), cubeConsumer, cubePackedLight, partContext.overlay(),
+                    partContext.red(), partContext.green(), partContext.blue(), partContext.alpha());
+            for (BedrockPart part : this.children) {
+                part.render(poseStack, cubeConsumer, partContext);
             }
         }
         poseStack.popPose();

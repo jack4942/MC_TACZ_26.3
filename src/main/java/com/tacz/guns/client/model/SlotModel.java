@@ -5,12 +5,16 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.tacz.guns.client.model.bedrock.BedrockCubePerFace;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.resource.pojo.model.FaceUVsItem;
-import net.minecraft.client.model.EntityModel;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ItemDisplayContext;
 
-
-public class SlotModel extends EntityModel<Entity> {
+/**
+ * 单个朝向的四边形模型，用于枪口火光、槽位占位等「一张贴图一个面」的场合。
+ *
+ * <p>26.3 的原版 {@code net.minecraft.client.model.Model<S>} 已经改成围绕
+ * {@code RenderState} 的两阶段模型（{@code setupAnim(S)} / {@code submitModel}），
+ * 而这里只是往调用方给的顶点消费者里塞 4 个顶点，不参与原版模型管线，
+ * 因此不再继承 {@code EntityModel}。
+ */
+public class SlotModel {
     private final BedrockPart bone;
 
     public SlotModel(boolean illuminated) {
@@ -24,12 +28,7 @@ public class SlotModel extends EntityModel<Entity> {
         this(false);
     }
 
-    @Override
-    public void setupAnim(Entity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay, int i) {
-        bone.render(poseStack, ItemDisplayContext.GUI, buffer, packedLight, packedOverlay);
+    public void render(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay) {
+        bone.compileTree(poseStack, buffer, packedLight, packedOverlay, 1.0F, 1.0F, 1.0F, 1.0F);
     }
 }

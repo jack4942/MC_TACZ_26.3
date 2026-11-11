@@ -1,20 +1,19 @@
 package com.tacz.guns.client.model;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.world.item.ItemDisplayContext;
+import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
+/**
+ * 模型遍历过程中遇到「功能性骨骼」时执行的渲染器（手臂、枪口火焰、弹壳、文字等）。
+ *
+ * <p>26.3 的绘制是两阶段的：这里只负责<b>提交</b>几何体，不直接画。
+ * 需要自己的渲染类型时用 {@code context.collector().submitCustomGeometry(...)}
+ * 单独提交；只是接着画模型本体时用 {@link BedrockRenderContext#submitGeometry}。
+ */
+@OnlyIn(Dist.CLIENT)
+@FunctionalInterface
 public interface IFunctionalRenderer {
-    @Deprecated
-    void render(PoseStack poseStack, VertexConsumer vertexBuffer, ItemDisplayContext transformType, int light, int overlay);
-
-    /**
-     * 带 bufferSource 的渲染：由模型渲染循环在持有当前 bufferSource 时调用。
-     * 需要按手部 buffer（而非全局 renderBuffers）绘制的渲染器覆写此方法；
-     * 默认实现保留旧函数式委托；需要另取顶点消费者的实现应沿用此 bufferSource。
-     */
-    default void render(PoseStack poseStack, VertexConsumer vertexBuffer, ItemDisplayContext transformType, int light, int overlay, MultiBufferSource bufferSource) {
-        render(poseStack, vertexBuffer, transformType, light, overlay);
-    }
+    void submit(PoseStack poseStack, BedrockRenderContext context);
 }

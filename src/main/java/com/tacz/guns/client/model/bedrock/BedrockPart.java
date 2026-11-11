@@ -3,12 +3,9 @@ package com.tacz.guns.client.model.bedrock;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import com.tacz.guns.util.RenderHelper;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.util.LightCoordsUtil;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Quaternionf;
@@ -56,20 +53,48 @@ public class BedrockPart {
         this.z = z;
     }
 
-    public void render(PoseStack poseStack, ItemDisplayContext transformType, VertexConsumer consumer, int light, int overlay) {
-        this.render(poseStack, transformType, consumer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
+    /**
+     * 26.3 两阶段渲染下的绘制：顶点消费者由提交节点在绘制阶段给出，
+     * 渲染类型 / 光照 / 色调都从 {@link BedrockRenderContext} 读取。
+     */
+    public void render(PoseStack poseStack, VertexConsumer consumer, BedrockRenderContext context) {
+        int cubePackedLight = context.light();
+        VertexConsumer cubeConsumer = consumer;
+        if (illuminated) {
+            // 最大亮度
+            cubePackedLight = LightCoordsUtil.FULL_BRIGHT;
+            cubeConsumer = UnshadedVertexConsumer.wrap(consumer);
+        }
+        if (this.visible) {
+            if (!this.cubes.isEmpty() || !this.children.isEmpty()) {
+                poseStack.pushPose();
+                this.translateAndRotateAndScale(poseStack);
+                this.compile(poseStack.last(), cubeConsumer, cubePackedLight, context.overlay(),
+                        context.red(), context.green(), context.blue(), context.alpha());
+
+                BedrockRenderContext childContext = context.withLight(cubePackedLight);
+                for (BedrockPart part : this.children) {
+                    // 保持虚分派：功能骨骼（FunctionalBedrockPart）靠重写 render 生效
+                    part.render(poseStack, cubeConsumer, childContext);
+                }
+
+                poseStack.popPose();
+            }
+        }
     }
 
-    public void render(PoseStack poseStack, ItemDisplayContext transformType, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha) {
-        render(poseStack, transformType, consumer, light, overlay, red, green, blue, alpha, RenderHelper.getBufferSource(transformType));
-    }
-
-    public void render(PoseStack poseStack, ItemDisplayContext transformType, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha, @Nullable MultiBufferSource bufferSource) {
+    /**
+     * 直接往给定顶点消费者里画整棵骨骼树（不经过提交节点）。
+     * 只给「顶点消费者已经由调用方持有」的场合用，例如 GUI 预览、
+     * 由 {@code submitCustomGeometry} 回调内部转发的绘制。
+     */
+    public void compileTree(PoseStack poseStack, VertexConsumer consumer, int light, int overlay,
+                            float red, float green, float blue, float alpha) {
         int cubePackedLight = light;
         VertexConsumer cubeConsumer = consumer;
         if (illuminated) {
             // 最大亮度
-            cubePackedLight = LightTexture.pack(15, 15);
+            cubePackedLight = LightCoordsUtil.FULL_BRIGHT;
             cubeConsumer = UnshadedVertexConsumer.wrap(consumer);
         }
         if (this.visible) {
@@ -79,7 +104,7 @@ public class BedrockPart {
                 this.compile(poseStack.last(), cubeConsumer, cubePackedLight, overlay, red, green, blue, alpha);
 
                 for (BedrockPart part : this.children) {
-                    part.render(poseStack, transformType, cubeConsumer, cubePackedLight, overlay, red, green, blue, alpha, bufferSource);
+                    part.compileTree(poseStack, cubeConsumer, cubePackedLight, overlay, red, green, blue, alpha);
                 }
 
                 poseStack.popPose();
