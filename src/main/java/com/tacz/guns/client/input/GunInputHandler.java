@@ -97,7 +97,7 @@ public final class GunInputHandler {
     private static boolean closeRefitScreen(InputConstants.Key key) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.getOverlay() != null || !mc.isWindowActive()
-                || !(mc.screen instanceof GunRefitScreen refitScreen)) {
+                || !(mc.gui.screen() instanceof GunRefitScreen refitScreen)) {
             return false;
         }
         KeyMapping refitKey = RefitKey.REFIT_KEY;

@@ -1,5 +1,6 @@
 package com.tacz.guns.client.renderer.scope;
 
+import net.minecraft.client.input.InputQuirks;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -147,7 +148,7 @@ public final class ScopeLensRenderer {
                 capture = new Capture(width, height);
                 CAPTURES.add(capture);
             } else {
-                capture.target.resize(width, height, Minecraft.ON_OSX);
+                capture.target.resize(width, height, InputQuirks.ON_OSX);
             }
             capture.target.setFilterMode(GL11.GL_LINEAR);
             return capture;
@@ -307,7 +308,7 @@ public final class ScopeLensRenderer {
         final ReticleBuffers reticle = new ReticleBuffers();
 
         Capture(int width, int height) {
-            target = new TextureTarget(width, height, true, Minecraft.ON_OSX);
+            target = new TextureTarget(width, height, true, InputQuirks.ON_OSX);
             target.enableStencil();
         }
     }

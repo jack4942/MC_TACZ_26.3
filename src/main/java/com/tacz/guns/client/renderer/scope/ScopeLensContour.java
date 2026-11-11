@@ -1,5 +1,6 @@
 package com.tacz.guns.client.renderer.scope;
 
+import net.minecraft.client.input.InputQuirks;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
@@ -65,7 +66,7 @@ final class ScopeLensContour {
         RenderSystem.activeTexture(GL13.GL_TEXTURE0);
         for (int i = 0; i < TARGETS.length; i++) {
             if (TARGETS[i] == null) {
-                TARGETS[i] = new TextureTarget(MAX_SIZE, MAX_SIZE, false, Minecraft.ON_OSX);
+                TARGETS[i] = new TextureTarget(MAX_SIZE, MAX_SIZE, false, InputQuirks.ON_OSX);
                 // Packed integer seed coordinates must never be interpolated.
                 TARGETS[i].setFilterMode(GL11.GL_NEAREST);
             }
@@ -80,7 +81,7 @@ final class ScopeLensContour {
         RenderSystem.viewport(0, 0, screenWidth, screenHeight);
         RenderSystem.enableScissor(x, y, width, height);
         RenderSystem.clearColor(0, 0, 0, 0);
-        RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT, Minecraft.ON_OSX);
+        RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT, InputQuirks.ON_OSX);
         GL11.glEnable(GL11.GL_STENCIL_TEST);
         RenderSystem.stencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_KEEP);
         RenderSystem.setShader(() -> maskShader);

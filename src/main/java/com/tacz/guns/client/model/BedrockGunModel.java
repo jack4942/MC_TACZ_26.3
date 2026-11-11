@@ -1,5 +1,6 @@
 package com.tacz.guns.client.model;
 
+import net.minecraft.client.input.InputQuirks;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -342,7 +343,7 @@ public class BedrockGunModel extends BedrockAnimatedModel {
         super.render(matrixStack, transformType, renderType, light, overlay, red, green, blue, alpha, bufferSource);
         RenderHelper.disableItemEntityStencilTest();
         RenderSystem.clearStencil(0);
-        RenderSystem.clear(GL11.GL_STENCIL_BUFFER_BIT, Minecraft.ON_OSX);
+        RenderSystem.clear(GL11.GL_STENCIL_BUFFER_BIT, InputQuirks.ON_OSX);
     }
 
 	public void renderAccelerated(PoseStack matrixStack, ItemStack gunItem, ItemDisplayContext transformType, RenderType renderType, int light, int overlay, MultiBufferSource bufferSource) {
@@ -403,7 +404,7 @@ public class BedrockGunModel extends BedrockAnimatedModel {
 			RenderHelper.disableItemEntityStencilTest();
 			// 重置模板缓冲区
 			RenderSystem.clearStencil(0);
-			RenderSystem.clear(GL11.GL_STENCIL_BUFFER_BIT, Minecraft.ON_OSX);
+			RenderSystem.clear(GL11.GL_STENCIL_BUFFER_BIT, InputQuirks.ON_OSX);
 
 			// 最后执行被覆盖的层后方法
 			after.run();

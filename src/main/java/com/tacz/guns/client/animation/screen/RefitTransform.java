@@ -41,11 +41,11 @@ public class RefitTransform {
     }
 
     public static boolean isActive() {
-        return Minecraft.getInstance().screen instanceof GunRefitScreen || refitScreenOpeningProgress > 0;
+        return Minecraft.getInstance().gui.screen() instanceof GunRefitScreen || refitScreenOpeningProgress > 0;
     }
 
     public static boolean shouldSuppressMouseTurn() {
-        return !(Minecraft.getInstance().screen instanceof GunRefitScreen) && refitScreenOpeningProgress > 0;
+        return !(Minecraft.getInstance().gui.screen() instanceof GunRefitScreen) && refitScreenOpeningProgress > 0;
     }
 
     public static float getOpeningProgress() {
@@ -83,7 +83,7 @@ public class RefitTransform {
         if (refitScreenOpeningTimestamp == -1) {
             refitScreenOpeningTimestamp = GunTime.nowMillis();
         }
-        if (Minecraft.getInstance().screen instanceof GunRefitScreen) {
+        if (Minecraft.getInstance().gui.screen() instanceof GunRefitScreen) {
             refitScreenOpeningProgress += (GunTime.nowMillis() - refitScreenOpeningTimestamp) / (REFIT_SCREEN_TRANSFORM_TIMES * 1000);
             if (refitScreenOpeningProgress > 1) {
                 refitScreenOpeningProgress = 1;

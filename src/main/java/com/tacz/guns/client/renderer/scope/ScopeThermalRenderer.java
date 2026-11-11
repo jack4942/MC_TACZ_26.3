@@ -1,5 +1,6 @@
 package com.tacz.guns.client.renderer.scope;
 
+import net.minecraft.client.input.InputQuirks;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
@@ -139,14 +140,14 @@ public class ScopeThermalRenderer {
             RenderSystem.depthMask(false);
             if (target == null) {
                 // Own only the mask colour. Borrow the live scene depth with all depth writes disabled.
-                target = new TextureTarget(main.width, main.height, false, Minecraft.ON_OSX);
+                target = new TextureTarget(main.width, main.height, false, InputQuirks.ON_OSX);
                 target.setClearColor(0, 0, 0, 0);
                 target.setFilterMode(GL11.GL_LINEAR);
             } else if (target.width != main.width || target.height != main.height) {
-                target.resize(main.width, main.height, Minecraft.ON_OSX);
+                target.resize(main.width, main.height, InputQuirks.ON_OSX);
                 target.setFilterMode(GL11.GL_LINEAR);
             }
-            target.clear(Minecraft.ON_OSX);
+            target.clear(InputQuirks.ON_OSX);
             var view = RenderSystem.getModelViewStack();
             view.pushMatrix();
             target.bindWrite(true);
