@@ -11,8 +11,8 @@ import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.block.model.ItemTransform;
-import net.minecraft.client.renderer.block.model.ItemTransforms;
+import net.minecraft.client.resources.model.cuboid.ItemTransform;
+import net.minecraft.client.resources.model.cuboid.ItemTransforms;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.resources.Identifier;
@@ -42,7 +42,7 @@ public class GunSmithTableItemRenderer extends BlockEntityWithoutLevelRenderer {
             if (transforms != null) {
                 poseStack.translate(0.5F, 0.5F, 0.5F);
                 ItemTransform transform = transforms.getTransform(transformType);
-                transform.apply(false, poseStack);
+                transform.apply(false, poseStack.last());
                 poseStack.translate(-0.5F, -0.5F, -0.5F);
             }
 

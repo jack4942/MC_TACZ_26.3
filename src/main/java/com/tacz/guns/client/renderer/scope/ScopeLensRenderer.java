@@ -261,7 +261,7 @@ public final class ScopeLensRenderer {
         shader.safeGetUniform("VisionMode").set(mode.ordinal());
         shader.safeGetUniform("VisionGain").set(config.getVisionGain());
         shader.safeGetUniform("VisionNoise").set(config.getVisionNoise());
-        shader.safeGetUniform("SensorTime").set((net.minecraft.Util.getMillis() % 60000L) / 1000f);
+        shader.safeGetUniform("SensorTime").set((net.minecraft.util.Util.getMillis() % 60000L) / 1000f);
         shader.safeGetUniform("ThermalReady").set(ScopeThermalRenderer.isReady(width, height) ? 1 : 0);
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
