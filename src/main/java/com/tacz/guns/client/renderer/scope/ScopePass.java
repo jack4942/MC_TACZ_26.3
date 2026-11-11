@@ -45,8 +45,7 @@ public final class ScopePass {
      * 收集结束、主目标可写时才生效，所以这里只记录「矩阵快照 + 渲染类型 + 几何回调」，
      * 由外层钩子在手部渲染结束后按记录顺序 {@link #replay()}。
      */
-    private record Segment(String label, PoseStack.Pose pose, RenderType renderType,
-                           SubmitNodeCollector.CustomGeometryRenderer geometry) {
+    private record Segment(String label, Consumer<SubmitNodeCollector> submitter) {
     }
 
     private static final List<Segment> QUEUE = new ArrayList<>();
@@ -54,10 +53,18 @@ public final class ScopePass {
     private ScopePass() {
     }
 
-    /** 记录一段几何（不立即绘制）。 */
-    public static void record(String label, PoseStack poseStack, RenderType renderType,
-                              SubmitNodeCollector.CustomGeometryRenderer geometry) {
-        QUEUE.add(new Segment(label, poseStack.last().copy(), renderType, geometry));
+    /**
+     * 记录一段提交（不立即绘制）。段内可以有任意多条 {@code submitCustomGeometry}，
+     * 只要它们同属一个模板状态（即同一个 RenderType 的 pipeline）。
+     */
+    public static void record(String label, Consumer<SubmitNodeCollector> submitter) {
+        QUEUE.add(new Segment(label, submitter));
+    }
+
+    /** 记录一条自定义几何。 */
+    public static void recordGeometry(String label, PoseStack poseStack, RenderType renderType,
+                                      SubmitNodeCollector.CustomGeometryRenderer geometry) {
+        record(label, collector -> collector.submitCustomGeometry(poseStack, renderType, geometry));
     }
 
     public static boolean hasQueuedSegments() {
@@ -67,8 +74,7 @@ public final class ScopePass {
     /** 按记录顺序，一段一个 pass 地绘制。可安全在记录为空时调用。 */
     public static void replay() {
         for (Segment segment : QUEUE) {
-            renderGeometry(segment.label, BedrockRenderContext.newStack(segment.pose),
-                    segment.renderType, segment.geometry);
+            renderSegment(segment.label, segment.submitter);
         }
         QUEUE.clear();
     }

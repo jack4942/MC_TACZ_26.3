@@ -46,7 +46,6 @@ import static net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR;
 public class ClientSetupEvent {
     @SubscribeEvent
     public static void onRegisterShaders(RegisterShadersEvent event) {
-        ScopeLensRenderer.registerShader(event);
     }
 
     @SubscribeEvent
