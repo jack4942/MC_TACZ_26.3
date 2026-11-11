@@ -181,6 +181,15 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
         return true;
     }
 
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        // M25: 26.3 removed Block.onRemove. LevelChunk calls this hook before
+        // removing the BE; affectNeighborsAfterRemoval is conditional and would
+        // silently skip the drops. Vanilla CampfireBlockEntity uses the same
+        // pattern (override without calling super).
+        this.dropAllItems();
+    }
+
     public void dropAllItems() {
         if (level == null) {
             return;

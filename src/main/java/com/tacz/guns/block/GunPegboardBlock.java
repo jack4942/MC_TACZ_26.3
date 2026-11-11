@@ -234,17 +234,6 @@ public class GunPegboardBlock extends BaseEntityBlock {
     }
 
     @Override
-    public void onRemove(BlockState oldState, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!oldState.is(newState.getBlock())) {
-            BlockEntity blockEntity = level.getBlockEntity(pos);
-            if (blockEntity instanceof GunPegboardBlockEntity pegboard) {
-                pegboard.dropAllItems();
-            }
-        }
-        super.onRemove(oldState, level, pos, newState, movedByPiston);
-    }
-
-    @Override
     public RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }

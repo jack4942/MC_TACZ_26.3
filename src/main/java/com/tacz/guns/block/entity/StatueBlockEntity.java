@@ -58,6 +58,15 @@ public class StatueBlockEntity extends BlockEntity {
         this.setChanged();
     }
 
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        // M25: 26.3 removed Block.onRemove. LevelChunk calls this hook before
+        // removing the BE; affectNeighborsAfterRemoval is conditional and would
+        // silently skip the drops. Vanilla CampfireBlockEntity uses the same
+        // pattern (override without calling super).
+        this.dropItem();
+    }
+
     public void dropItem() {
         if (!gunItem.isEmpty() && level != null) {
             Direction direction = getBlockState().getValue(FACING);
