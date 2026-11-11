@@ -1,4 +1,5 @@
 package com.tacz.guns.item;
+import com.tacz.guns.api.util.ItemStackNbtCompat;
 import com.tacz.guns.api.util.NbtCompat;
 
 import com.tacz.guns.init.ModBlocks;
@@ -70,7 +71,7 @@ public class AmmoStorageBlockItem extends BlockItem {
             if (!NbtCompat.contains(entryTag, STACK_TAG, Tag.TAG_COMPOUND)) {
                 continue;
             }
-            ItemStack entryStack = ItemStack.parseOptional(level.registryAccess(), entryTag.getCompoundOrEmpty(STACK_TAG));
+            ItemStack entryStack = ItemStackNbtCompat.parseOptional(level.registryAccess(), entryTag.getCompoundOrEmpty(STACK_TAG));
             long count = entryTag.getLongOr(COUNT_TAG, 0L);
             if (entryStack.isEmpty() || count <= 0) {
                 continue;

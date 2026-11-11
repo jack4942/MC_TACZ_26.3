@@ -1,4 +1,5 @@
 package com.tacz.guns.inventory;
+import com.tacz.guns.api.util.ItemStackNbtCompat;
 import com.tacz.guns.api.util.NbtCompat;
 
 import net.minecraft.nbt.CompoundTag;
@@ -240,7 +241,7 @@ public class AmmoStorageInventory implements IItemHandler {
             if (entry != null) {
                 CompoundTag tag = new CompoundTag();
                 tag.putByte("Slot", (byte) slot);
-                tag.put("Stack", entry.sample.saveOptional(registries));
+                tag.put("Stack", ItemStackNbtCompat.saveOptional(registries, entry.sample));
                 tag.putLong("Count", entry.count);
                 result.add(tag);
             }
@@ -260,7 +261,7 @@ public class AmmoStorageInventory implements IItemHandler {
                 continue;
             }
             try {
-                ItemStack sample = ItemStack.parseOptional(registries, tag.getCompoundOrEmpty("Stack"));
+                ItemStack sample = ItemStackNbtCompat.parseOptional(registries, tag.getCompoundOrEmpty("Stack"));
                 long count = tag.getLongOr("Count", 0L);
                 if (sample.isEmpty() || count <= 0 || !validator.test(sample)) {
                     continue;

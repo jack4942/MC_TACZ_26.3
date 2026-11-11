@@ -1,5 +1,7 @@
 package com.tacz.guns.block;
 
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.util.ProblemReporter;
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.item.IAmmoBox;
 import com.tacz.guns.block.entity.AmmoStorageBlockEntity;
@@ -154,7 +156,11 @@ public class AmmoStorageBlock extends BaseEntityBlock {
         if (blockEntity instanceof AmmoStorageBlockEntity storage) {
             CompoundTag tag = storage.saveWithoutMetadata(builder.getLevel().registryAccess());
             if (!tag.isEmpty()) {
-                BlockItem.setBlockEntityData(stack, ModBlocks.AMMO_STORAGE_BE.get(), tag);
+                // M26b: 26.3 setBlockEntityData takes TagValueOutput, not CompoundTag.
+                TagValueOutput output = TagValueOutput.createWithContext(
+                        ProblemReporter.DISCARDING, builder.getLevel().registryAccess());
+                output.store(tag);
+                BlockItem.setBlockEntityData(stack, ModBlocks.AMMO_STORAGE_BE.get(), output);
             }
         }
         return Collections.singletonList(stack);

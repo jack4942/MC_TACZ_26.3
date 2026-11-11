@@ -1,4 +1,5 @@
 package com.tacz.guns.api.item.nbt;
+import com.tacz.guns.api.util.ItemStackNbtCompat;
 import com.tacz.guns.api.util.NbtCompat;
 
 import com.tacz.guns.api.DefaultAssets;
@@ -342,7 +343,7 @@ public interface GunItemDataAccessor extends IGun {
         }
         gun.update(DataComponents.CUSTOM_DATA, CustomData.EMPTY, data -> data.update(tag -> {
             String key = GUN_ATTACHMENT_BASE + iAttachment.getType(attachment).name();
-            tag.put(key, attachment.saveOptional(provider));
+            tag.put(key, ItemStackNbtCompat.saveOptional(provider, attachment));
         }));
     }
 
@@ -353,7 +354,7 @@ public interface GunItemDataAccessor extends IGun {
         }
         gun.update(DataComponents.CUSTOM_DATA, CustomData.EMPTY, data -> data.update(tag -> {
             String key = GUN_ATTACHMENT_BASE + type.name();
-            tag.put(key, ItemStack.EMPTY.saveOptional(provider));
+            tag.put(key, ItemStackNbtCompat.saveOptional(provider, ItemStack.EMPTY));
         }));
     }
 

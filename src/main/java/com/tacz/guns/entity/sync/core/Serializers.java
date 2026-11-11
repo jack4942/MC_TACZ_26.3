@@ -1,5 +1,6 @@
 package com.tacz.guns.entity.sync.core;
 
+import com.tacz.guns.api.util.ItemStackNbtCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.*;
@@ -299,12 +300,12 @@ public class Serializers {
 
         @Override
         public Tag write(HolderLookup.Provider provider, ItemStack value) {
-            return value.save(provider, new CompoundTag());
+            return ItemStackNbtCompat.saveOptional(provider, value);
         }
 
         @Override
         public ItemStack read(HolderLookup.Provider provider, Tag tag) {
-            return ItemStack.parseOptional(provider, (CompoundTag) tag);
+            return ItemStackNbtCompat.parseOptional(provider, (CompoundTag) tag);
         }
     };
 
