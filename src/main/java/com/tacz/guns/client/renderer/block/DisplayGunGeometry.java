@@ -1,6 +1,5 @@
 package com.tacz.guns.client.renderer.block;
 
-import com.github.mcmodderanchor.simplebedrockmodel.v2.client.mesh.capture.GeometryCollector;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.tacz.guns.api.TimelessAPI;
@@ -54,30 +53,6 @@ public class DisplayGunGeometry {
         return attached.isEmpty() ? gun.getBuiltinAttachment(stack, type) : attached;
     }
 
-    public static boolean capture(ExternalGunAppearance.Snapshot snapshot, ItemDisplayContext context,
-                                  GeometryCollector collector) {
-        return capture(snapshot, context, false, collector);
-    }
-
-    /** compensateItemRenderer is true for an immediate BEWLR capture after ItemRenderer's -0.5 translation. */
-    public static boolean capture(ExternalGunAppearance.Snapshot snapshot, ItemDisplayContext context,
-                                  boolean compensateItemRenderer, GeometryCollector collector) {
-        ItemStack stack = snapshot.stack();
-        IGun gun = IGun.getIGunOrNull(stack);
-        if (gun == null) return false;
-        EnumMap<AttachmentType, ClientAttachmentIndex> attachments = resolveAttachments(gun, stack);
-        if (attachments == null) return false;
-        ExternalGunModel external = snapshot.model();
-        DisplayGunModelInstance instance = external.displayInstance();
-        instance.configureGun(gun, stack, attachments);
-
-        PoseStack pose = new PoseStack();
-        if (!applyTransform(snapshot, context, compensateItemRenderer, pose)) return false;
-        renderModel(external, instance, pose, snapshot.texture(), collector);
-        renderAttachments(instance, pose, snapshot.useLod(), gun, stack, attachments, collector);
-        return true;
-    }
-
     /** 静态几何与动态特效必须使用同一份外观、显示原点和缩放。 */
     public static boolean applyTransform(ExternalGunAppearance.Snapshot snapshot, ItemDisplayContext context,
                                          boolean compensateItemRenderer, PoseStack pose) {
@@ -101,14 +76,6 @@ public class DisplayGunGeometry {
             default -> { return false; }
         }
         return true;
-    }
-
-    public static void renderAttachments(DisplayGunModelInstance instance, PoseStack pose, boolean useLod,
-                                          IGun gun, ItemStack gunStack,
-                                          EnumMap<AttachmentType, ClientAttachmentIndex> attachments,
-                                          GeometryCollector collector) {
-        forEachAttachmentModel(instance, pose, useLod, gun, gunStack, attachments,
-                (model, texture, stack, modelPose) -> renderModel(model, model.displayInstance(), modelPose, texture, collector));
     }
 
     /** 共用本体与特效的挂点判定、转接口偏移以及变体/LOD 选择。 */
@@ -173,13 +140,5 @@ public class DisplayGunGeometry {
             // AttachmentRender 的偏移处在旧模型坐标；SBM 副本的 X/Y 轴与之反向。
             pose.translate(-offset.x() / 16.0F, offset.y() / 16.0F, offset.z() / 16.0F);
         }
-    }
-
-    public static void renderModel(ExternalGunModel external, DisplayGunModelInstance instance, PoseStack pose,
-                                    Identifier texture, GeometryCollector collector) {
-        var buffer = collector.buffer(RenderTypes.entityCutout(texture),
-                DisplayGunRenderType.emissive(texture), VertexFormat.Mode.QUADS);
-        external.model().renderBoneTree(instance, pose, buffer, 0, OverlayTexture.NO_OVERLAY,
-                1, 1, 1, 1, true, true);
     }
 }
