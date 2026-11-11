@@ -12,13 +12,6 @@ import net.minecraft.world.level.block.state.BlockState;
  * 单方块的枪械工作台
  */
 public class GunSmithTableBlockA extends AbstractGunSmithTableBlock {
-    public static final MapCodec<GunSmithTableBlockA> CODEC = simpleCodec((properties) -> new GunSmithTableBlockA());
-
-    @Override
-    protected MapCodec<GunSmithTableBlockA> codec() {
-        return CODEC;
-    }
-
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         Direction direction = context.getHorizontalDirection().getOpposite();

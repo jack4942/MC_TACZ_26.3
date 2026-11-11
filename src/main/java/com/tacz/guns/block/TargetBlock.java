@@ -1,5 +1,6 @@
 package com.tacz.guns.block;
 
+import net.minecraft.world.level.ScheduledTickAccess;
 import com.mojang.authlib.GameProfile;
 import com.tacz.guns.advancement.TargetHitTrigger;
 import com.mojang.authlib.properties.PropertyMap;
@@ -47,7 +48,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Optional;
 
 public class TargetBlock extends BaseEntityBlock {
-    public static final MapCodec<TargetBlock> CODEC = simpleCodec((properties) -> new TargetBlock());
     public static final IntegerProperty OUTPUT_POWER = BlockStateProperties.POWER;
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
@@ -61,11 +61,6 @@ public class TargetBlock extends BaseEntityBlock {
     public TargetBlock() {
         super(Properties.of().sound(SoundType.WOOD).strength(2.0F, 3.0F).noOcclusion());
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(HALF, DoubleBlockHalf.LOWER).setValue(STAND, true).setValue(OUTPUT_POWER, 0));
-    }
-
-    @Override
-    protected MapCodec<TargetBlock> codec() {
-        return CODEC;
     }
 
     public static int getRedstoneStrength(BlockHitResult hit, boolean isUpperBlock) {
@@ -156,25 +151,27 @@ public class TargetBlock extends BaseEntityBlock {
     }
 
     @Override
-    public BlockState updateShape(BlockState state, Direction facing, BlockState facingState, LevelAccessor level, BlockPos currentPos, BlockPos facingPos) {
+    // M24: 26.3 updateShape is (state, LevelReader, ScheduledTickAccess, pos,
+    // directionToNeighbour, neighbourPos, neighbourState, RandomSource).
+    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction directionToNeighbour, BlockPos neighbourPos, BlockState neighbourState, RandomSource random) {
         DoubleBlockHalf half = state.getValue(HALF);
         boolean stand = state.getValue(STAND);
 
-        if (facing.getAxis() == Direction.Axis.Y) {
-            if (half.equals(DoubleBlockHalf.LOWER) && facing == Direction.UP || half.equals(DoubleBlockHalf.UPPER) && facing == Direction.DOWN) {
+        if (directionToNeighbour.getAxis() == Direction.Axis.Y) {
+            if (half.equals(DoubleBlockHalf.LOWER) && directionToNeighbour == Direction.UP || half.equals(DoubleBlockHalf.UPPER) && directionToNeighbour == Direction.DOWN) {
                 // 拆一半另外一半跟着没
-                if (!facingState.is(this)) {
+                if (!neighbourState.is(this)) {
                     return Blocks.AIR.defaultBlockState();
                 }
                 // 同步击倒状态
-                if (facingState.getValue(STAND) != stand) {
-                    return state.setValue(STAND, facingState.getValue(STAND)).setValue(OUTPUT_POWER, facingState.getValue(OUTPUT_POWER));
+                if (neighbourState.getValue(STAND) != stand) {
+                    return state.setValue(STAND, neighbourState.getValue(STAND)).setValue(OUTPUT_POWER, neighbourState.getValue(OUTPUT_POWER));
                 }
             }
         }
 
         // 底下方块没了也拆掉
-        if (half == DoubleBlockHalf.LOWER && facing == Direction.DOWN && !state.canSurvive(level, currentPos)) {
+        if (half == DoubleBlockHalf.LOWER && directionToNeighbour == Direction.DOWN && !state.canSurvive(level, pos)) {
             return Blocks.AIR.defaultBlockState();
         } else {
             return state;
@@ -213,7 +210,7 @@ public class TargetBlock extends BaseEntityBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData, Player player) {
         BlockPos blockPos = state.getValue(HALF) == DoubleBlockHalf.LOWER ? pos : pos.below();
         BlockEntity blockentity = level.getBlockEntity(blockPos);
         if (blockentity instanceof TargetBlockEntity e) {
@@ -221,7 +218,7 @@ public class TargetBlock extends BaseEntityBlock {
             stack.set(DataComponents.CUSTOM_NAME, e.getCustomName());
             return stack;
         }
-        return super.getCloneItemStack(state, target, level, pos, player);
+        return super.getCloneItemStack(level, pos, state, includeData);
     }
 
     @Override

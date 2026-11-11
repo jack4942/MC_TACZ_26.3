@@ -89,7 +89,7 @@ public abstract class AbstractGunSmithTableBlock extends BaseEntityBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData, Player player) {
         BlockPos blockPos = getRootPos(pos, state);
         BlockEntity blockentity = level.getBlockEntity(blockPos);
         if (blockentity instanceof GunSmithTableBlockEntity e) {
@@ -98,7 +98,7 @@ public abstract class AbstractGunSmithTableBlock extends BaseEntityBlock {
             }
             return new ItemStack(this);
         }
-        return super.getCloneItemStack(state, target, level, pos, player);
+        return super.getCloneItemStack(level, pos, state, includeData);
     }
 
     public abstract boolean isRoot(BlockState blockState);

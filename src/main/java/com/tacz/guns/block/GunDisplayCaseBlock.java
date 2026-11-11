@@ -1,5 +1,8 @@
 package com.tacz.guns.block;
 
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.block.entity.GunDisplayCaseBlockEntity;
 import com.tacz.guns.config.util.GunPegboardItemConfigRead;
@@ -38,9 +41,6 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class GunDisplayCaseBlock extends BaseEntityBlock {
-    public static final com.mojang.serialization.MapCodec<GunDisplayCaseBlock> CODEC = simpleCodec(GunDisplayCaseBlock::new);
-    @Override
-    protected com.mojang.serialization.MapCodec<? extends BaseEntityBlock> codec() { return CODEC; }
 
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty LOCKED = BooleanProperty.create("locked");
@@ -133,9 +133,11 @@ public class GunDisplayCaseBlock extends BaseEntityBlock {
     }
 
     @Override
-    public BlockState updateShape(BlockState state, Direction direction, BlockState facingState, LevelAccessor level, BlockPos currentPos, BlockPos facingPos) {
-        BooleanProperty property = propertyForDirection(state.getValue(FACING), direction);
-        if (property != null && state.getValue(property) && !connectsTo(state, facingState)) {
+    // M24: 26.3 updateShape is (state, LevelReader, ScheduledTickAccess, pos,
+    // directionToNeighbour, neighbourPos, neighbourState, RandomSource).
+    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction directionToNeighbour, BlockPos neighbourPos, BlockState neighbourState, RandomSource random) {
+        BooleanProperty property = propertyForDirection(state.getValue(FACING), directionToNeighbour);
+        if (property != null && state.getValue(property) && !connectsTo(state, neighbourState)) {
             return state.setValue(property, false);
         }
         return state;

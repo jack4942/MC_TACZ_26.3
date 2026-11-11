@@ -41,11 +41,6 @@ import java.util.Collections;
 import java.util.List;
 
 public class AmmoStorageBlock extends BaseEntityBlock {
-    public static final com.mojang.serialization.MapCodec<AmmoStorageBlock> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.mapCodec(instance -> instance.group(
-            com.mojang.serialization.Codec.INT.fieldOf("capacityStacks").forGetter((AmmoStorageBlock block) -> block.capacityStacks),
-            propertiesCodec()).apply(instance, AmmoStorageBlock::new));
-    @Override
-    protected com.mojang.serialization.MapCodec<? extends BaseEntityBlock> codec() { return CODEC; }
 
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final int IRON_CAPACITY_STACKS = 216;

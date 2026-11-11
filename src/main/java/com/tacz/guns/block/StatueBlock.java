@@ -1,5 +1,8 @@
 package com.tacz.guns.block;
 
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import com.mojang.serialization.MapCodec;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.block.entity.StatueBlockEntity;
@@ -29,7 +32,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 public class StatueBlock extends BaseEntityBlock {
-    public static final MapCodec<StatueBlock> CODEC = simpleCodec((properties) -> new StatueBlock());
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
@@ -39,11 +41,6 @@ public class StatueBlock extends BaseEntityBlock {
                 .setValue(HALF, DoubleBlockHalf.LOWER)
                 .setValue(FACING, Direction.NORTH)
         );
-    }
-
-    @Override
-    protected MapCodec<StatueBlock> codec() {
-        return CODEC;
     }
 
     @Nullable
@@ -113,13 +110,15 @@ public class StatueBlock extends BaseEntityBlock {
     }
 
     @Override
-    public BlockState updateShape(BlockState state, Direction facing, BlockState facingState, LevelAccessor level, BlockPos currentPos, BlockPos facingPos) {
+    // M24: 26.3 updateShape is (state, LevelReader, ScheduledTickAccess, pos,
+    // directionToNeighbour, neighbourPos, neighbourState, RandomSource).
+    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction directionToNeighbour, BlockPos neighbourPos, BlockState neighbourState, RandomSource random) {
         DoubleBlockHalf half = state.getValue(HALF);
 
-        if (facing.getAxis() == Direction.Axis.Y) {
-            if (half.equals(DoubleBlockHalf.LOWER) && facing == Direction.UP || half.equals(DoubleBlockHalf.UPPER) && facing == Direction.DOWN) {
+        if (directionToNeighbour.getAxis() == Direction.Axis.Y) {
+            if (half.equals(DoubleBlockHalf.LOWER) && directionToNeighbour == Direction.UP || half.equals(DoubleBlockHalf.UPPER) && directionToNeighbour == Direction.DOWN) {
                 // 拆一半另外一半跟着没
-                if (!facingState.is(this)) {
+                if (!neighbourState.is(this)) {
                     return Blocks.AIR.defaultBlockState();
                 }
             }

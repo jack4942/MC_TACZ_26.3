@@ -1,5 +1,8 @@
 package com.tacz.guns.block;
 
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.LevelReader;
 import com.tacz.guns.block.entity.GunPegboardBlockEntity;
 import com.tacz.guns.item.GunPegboardItem;
 import com.tacz.guns.config.util.GunPegboardItemConfigRead;
@@ -42,11 +45,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public class GunPegboardBlock extends BaseEntityBlock {
-    public static final com.mojang.serialization.MapCodec<GunPegboardBlock> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.mapCodec(instance -> instance.group(
-            com.mojang.serialization.Codec.BOOL.fieldOf("glowing").forGetter((GunPegboardBlock block) -> block.glowing),
-            propertiesCodec()).apply(instance, GunPegboardBlock::new));
-    @Override
-    protected com.mojang.serialization.MapCodec<? extends BaseEntityBlock> codec() { return CODEC; }
 
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty DYED = BooleanProperty.create("dyed");
@@ -136,7 +134,9 @@ public class GunPegboardBlock extends BaseEntityBlock {
     }
 
     @Override
-    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    // M24: 26.3 updateShape is (state, LevelReader, ScheduledTickAccess, pos,
+    // directionToNeighbour, neighbourPos, neighbourState, RandomSource).
+    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction directionToNeighbour, BlockPos neighbourPos, BlockState neighbourState, RandomSource random) {
         return state.setValue(SHAPE, getConnectedShape(state, level, pos));
     }
 
@@ -263,7 +263,7 @@ public class GunPegboardBlock extends BaseEntityBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, net.minecraft.world.level.LevelReader level, BlockPos pos, Player player) {
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData, Player player) {
         ItemStack stack = new ItemStack(asItem());
         if (level.getBlockEntity(pos) instanceof GunPegboardBlockEntity pegboard && pegboard.getColor() >= 0) {
             GunPegboardItem.setColor(stack, pegboard.getColor());
