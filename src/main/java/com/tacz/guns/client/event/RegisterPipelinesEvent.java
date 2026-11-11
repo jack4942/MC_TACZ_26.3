@@ -3,6 +3,7 @@ package com.tacz.guns.client.event;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.client.model.functional.BeamRenderer;
 import com.tacz.guns.client.model.functional.RangefinderImpactPredictionRender;
+import com.tacz.guns.client.renderer.scope.ScopeRenderTypes;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -25,5 +26,7 @@ public final class RegisterPipelinesEvent {
     public static void onRegisterRenderPipelines(RegisterRenderPipelinesEvent event) {
         event.registerPipeline(BeamRenderer.LASER_BEAM_PIPELINE);
         event.registerPipeline(RangefinderImpactPredictionRender.BOX_PIPELINE);
+        // 组合镜的模板管线族（写模板 / 遮罩 / 划分 / 镜身），共 3*MAX_LAYERS + 1 条
+        ScopeRenderTypes.registerPipelines(event::registerPipeline);
     }
 }

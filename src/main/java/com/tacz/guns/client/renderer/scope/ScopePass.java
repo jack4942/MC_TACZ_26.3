@@ -12,6 +12,10 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
+import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.Consumer;
@@ -34,7 +38,44 @@ import java.util.function.Consumer;
 public final class ScopePass {
     private static FeatureRenderDispatcher dispatcher;
 
+    /**
+     * 采集期记录、绘制期回放的段队列。
+     *
+     * <p>模型渲染发生在「收集阶段」（此时还没有真正的 pass 可写），而段的顺序必须等
+     * 收集结束、主目标可写时才生效，所以这里只记录「矩阵快照 + 渲染类型 + 几何回调」，
+     * 由外层钩子在手部渲染结束后按记录顺序 {@link #replay()}。
+     */
+    private record Segment(String label, PoseStack.Pose pose, RenderType renderType,
+                           SubmitNodeCollector.CustomGeometryRenderer geometry) {
+    }
+
+    private static final List<Segment> QUEUE = new ArrayList<>();
+
     private ScopePass() {
+    }
+
+    /** 记录一段几何（不立即绘制）。 */
+    public static void record(String label, PoseStack poseStack, RenderType renderType,
+                              SubmitNodeCollector.CustomGeometryRenderer geometry) {
+        QUEUE.add(new Segment(label, poseStack.last().copy(), renderType, geometry));
+    }
+
+    public static boolean hasQueuedSegments() {
+        return !QUEUE.isEmpty();
+    }
+
+    /** 按记录顺序，一段一个 pass 地绘制。可安全在记录为空时调用。 */
+    public static void replay() {
+        for (Segment segment : QUEUE) {
+            renderGeometry(segment.label, BedrockRenderContext.newStack(segment.pose),
+                    segment.renderType, segment.geometry);
+        }
+        QUEUE.clear();
+    }
+
+    /** 丢弃未回放的记录（换世界 / 开镜中断时调用）。 */
+    public static void discardQueue() {
+        QUEUE.clear();
     }
 
     private static FeatureRenderDispatcher dispatcher() {
