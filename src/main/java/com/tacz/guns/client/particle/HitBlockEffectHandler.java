@@ -35,7 +35,7 @@ public final class HitBlockEffectHandler {
         HitSurfaceParticleSpawner.spawn(level, worldHitPos, direction, blockPos, ammoId, gunId, gunDisplayId, incendiary);
         playHitBlockStepSound(level, state, worldHitPos.x, worldHitPos.y, worldHitPos.z);
         if (BulletHoleParticle.isBulletHoleEnabled(ammoId, gunId, gunDisplayId)) {
-            level.addParticle(new BulletHoleOption(direction, blockPos, ammoId, gunId, gunDisplayId, incendiary), true, hitPos.x, hitPos.y, hitPos.z, 0, 0, 0);
+            level.addAlwaysVisibleParticle(new BulletHoleOption(direction, blockPos, ammoId, gunId, gunDisplayId, incendiary), true, hitPos.x, hitPos.y, hitPos.z, 0, 0, 0);
         }
     }
 

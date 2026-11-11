@@ -46,7 +46,7 @@ public final class SableCompat {
     }
 
     public static Vec3 worldNormal(Level level, BlockPos blockPos, Direction direction) {
-        return Vec3.atLowerCornerOf(direction.getNormal());
+        return Vec3.atLowerCornerOf(direction.getUnitVec3i());
     }
 
     public static BulletHoleAttachment attachBulletHole(Level level, BlockPos pos, Vec3 position) {

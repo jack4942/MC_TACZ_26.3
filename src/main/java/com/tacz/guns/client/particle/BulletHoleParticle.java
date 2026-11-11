@@ -1,6 +1,6 @@
 package com.tacz.guns.client.particle;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.compat.sable.SableCompat;
@@ -10,16 +10,16 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
-import net.minecraft.client.particle.TextureSheetParticle;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -34,7 +34,7 @@ import org.joml.Vector3f;
 /**
  * Author: Forked from MrCrayfish, continued by Timeless devs
  */
-public class BulletHoleParticle extends TextureSheetParticle {
+public class BulletHoleParticle extends SingleQuadParticle {
     private final Direction direction;
     private final BlockPos pos;
     private final SableCompat.BulletHoleAttachment subLevelAttachment;
@@ -44,14 +44,16 @@ public class BulletHoleParticle extends TextureSheetParticle {
     private boolean validAttachment = true;
 
     public BulletHoleParticle(ClientLevel world, double x, double y, double z, Direction direction, BlockPos pos, String ammoId, String gunId, String gunDisplayId, boolean incendiary) {
-        super(world, x, y, z);
-        this.setSprite(this.getSprite(pos));
+        // 26.3 的 SingleQuadParticle 要求构造时就给出贴图精灵（旧的 setSprite(pos) 后置赋值不再成立）
+        super(world, x, y, z, resolveSprite(pos));
         this.direction = direction;
         this.pos = pos;
         this.subLevelAttachment = SableCompat.attachBulletHole(world, pos, new Vec3(x, y, z));
         if (this.subLevelAttachment != null) {
             Vec3 worldPosition = this.subLevelAttachment.worldPosition();
-            this.setPos(worldPosition.x, worldPosition.y, worldPosition.z);
+            this.x = worldPosition.x;
+            this.y = worldPosition.y;
+            this.z = worldPosition.z;
             this.xo = this.x;
             this.yo = this.y;
             this.zo = this.z;
@@ -116,14 +118,18 @@ public class BulletHoleParticle extends TextureSheetParticle {
         this.textureDensity = (sprite.getU1() - sprite.getU0()) / 16.0F;
     }
 
-    private TextureAtlasSprite getSprite(BlockPos pos) {
+    /**
+     * 26.3 的方块模型不再有 {@code BlockModelShaper#getTexture}：改为从
+     * {@code BlockStateModelSet#getParticleMaterial(state)} 取「粒子材质」的精灵。
+     */
+    private static TextureAtlasSprite resolveSprite(BlockPos pos) {
         Minecraft minecraft = Minecraft.getInstance();
         Level world = minecraft.level;
         if (world != null) {
             BlockState state = world.getBlockState(pos);
-            return Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getTexture(state, world, pos);
+            return minecraft.getModelManager().getBlockStateModelSet().getParticleMaterial(state).sprite();
         }
-        return Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(MissingTextureAtlasSprite.getLocation());
+        return minecraft.getAtlasManager().getAtlasOrThrow(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS).getSprite(MissingTextureAtlasSprite.getLocation());
     }
 
     @Override
@@ -160,71 +166,55 @@ public class BulletHoleParticle extends TextureSheetParticle {
         if (this.subLevelAttachment != null) {
             Vec3 position = this.subLevelAttachment.worldPosition();
             // Keep the particle's culling bounds near the moving ship as well as its rendered quad.
-            this.setPos(position.x, position.y, position.z);
+            this.x = position.x;
+            this.y = position.y;
+            this.z = position.z;
         }
     }
 
     @Override
-    public void render(VertexConsumer buffer, Camera renderInfo, float partialTicks) {
+    public void extract(QuadParticleRenderState particleState, Camera camera, float partialTicks) {
         if (!this.validAttachment || this.subLevelAttachment != null && this.subLevelAttachment.isRemoved()) {
             return;
         }
-        Vec3 view = renderInfo.position();
+        Vec3 view = camera.position();
         SableCompat.BulletHolePose attachmentPose = this.subLevelAttachment == null
                 ? null : this.subLevelAttachment.renderPose(this.direction, partialTicks);
         Vec3 position = attachmentPose == null
                 ? new Vec3(Mth.lerp(partialTicks, this.xo, this.x), Mth.lerp(partialTicks, this.yo, this.y),
                 Mth.lerp(partialTicks, this.zo, this.z)) : attachmentPose.position();
-        float particleX = (float) (position.x - view.x());
-        float particleY = (float) (position.y - view.y());
-        float particleZ = (float) (position.z - view.z());
-        Quaternionf quaternion = attachmentPose == null ? this.direction.getRotation() : attachmentPose.rotation();
-        Vector3f[] points = new Vector3f[]{
-                // Y 值稍微大一点点，防止 z-fight
-                new Vector3f(-1.0F, 0.01F, -1.0F),
-                new Vector3f(-1.0F, 0.01F, 1.0F),
-                new Vector3f(1.0F, 0.01F, 1.0F),
-                new Vector3f(1.0F, 0.01F, -1.0F)
-        };
+        // 沿方块面法线抬一点点，防止 z-fight（旧实现靠顶点里的 0.01 偏移）
+        Vec3 normalOffset = Vec3.atLowerCornerOf(this.direction.getUnitVec3i()).scale(0.01);
+        position = position.add(normalOffset);
+
+        // 基础四边形在象限平面 XY（法线 +Z），先转成 XZ（法线 +Y）再套方块朝向
+        Quaternionf rotation = new Quaternionf(attachmentPose == null ? this.direction.getRotation() : attachmentPose.rotation())
+                .mul(new Quaternionf().rotateX((float) (-Math.PI / 2)));
+
         float scale = this.getQuadSize(partialTicks);
-
-        for (int i = 0; i < 4; ++i) {
-            Vector3f vector3f = points[i];
-            vector3f.rotate(quaternion);
-            vector3f.mul(scale);
-            vector3f.add(particleX, particleY, particleZ);
-        }
-
-        // UV 坐标
-        float u0 = this.getU0();
-        float u1 = this.getU1();
-        float v0 = this.getV0();
-        float v1 = this.getV1();
-
         // 0 - 30 tick 内，从 15 亮度到 0 亮度
         int light = Math.max(15 - this.age / 2, 0);
-        int lightColor = LightTexture.pack(light, light);
+        int lightColor = LightCoordsUtil.pack(light, light);
 
-        // 颜色，逐渐渐变到 0 0 0，也就是黑色
         float colorPercent = light / 15.0f;
-        float red = this.rCol * colorPercent;
-        float green = this.gCol * colorPercent;
-        float blue = this.bCol * colorPercent;
+        int red = Mth.clamp((int) (this.rCol * colorPercent * 255.0F), 0, 255);
+        int green = Mth.clamp((int) (this.gCol * colorPercent * 255.0F), 0, 255);
+        int blue = Mth.clamp((int) (this.bCol * colorPercent * 255.0F), 0, 255);
 
-        // 透明度，逐渐变成 0，也就是透明
         double threshold = RenderConfig.BULLET_HOLE_PARTICLE_FADE_THRESHOLD.get() * this.lifetime;
         float fade = 1.0f - (float) (Math.max(this.age - threshold, 0) / (this.lifetime - threshold));
-        float alphaFade = this.alpha * fade;
+        int alpha = Mth.clamp((int) (this.alpha * fade * 255.0F), 0, 255);
 
-        buffer.addVertex(points[0].x(), points[0].y(), points[0].z()).setUv(u1, v1).setColor(red, green, blue, alphaFade).setLight(lightColor);
-        buffer.addVertex(points[1].x(), points[1].y(), points[1].z()).setUv(u1, v0).setColor(red, green, blue, alphaFade).setLight(lightColor);
-        buffer.addVertex(points[2].x(), points[2].y(), points[2].z()).setUv(u0, v0).setColor(red, green, blue, alphaFade).setLight(lightColor);
-        buffer.addVertex(points[3].x(), points[3].y(), points[3].z()).setUv(u0, v1).setColor(red, green, blue, alphaFade).setLight(lightColor);
+        particleState.add(this.getLayer(),
+                (float) (position.x - view.x()), (float) (position.y - view.y()), (float) (position.z - view.z()),
+                rotation.x(), rotation.y(), rotation.z(), rotation.w(),
+                scale, this.getU0(), this.getU1(), this.getV0(), this.getV1(),
+                ARGB.color(alpha, red, green, blue), lightColor);
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.TERRAIN_SHEET;
+    protected SingleQuadParticle.Layer getLayer() {
+        return SingleQuadParticle.Layer.bySprite(this.sprite);
     }
 
     private boolean shouldRemove() {
@@ -257,7 +247,8 @@ public class BulletHoleParticle extends TextureSheetParticle {
         }
 
         @Override
-        public BulletHoleParticle createParticle(@NotNull BulletHoleOption option, @NotNull ClientLevel world, double x, double y, double z, double pXSpeed, double pYSpeed, double pZSpeed) {
+        public BulletHoleParticle createParticle(@NotNull BulletHoleOption option, @NotNull ClientLevel world, double x, double y, double z,
+                                                 double pXSpeed, double pYSpeed, double pZSpeed, net.minecraft.util.RandomSource random) {
             BulletHoleParticle particle = new BulletHoleParticle(world, x, y, z, option.getDirection(), option.getPos(), option.getAmmoId(), option.getGunId(), option.getGunDisplayId(), option.isIncendiary());
             return particle;
         }
