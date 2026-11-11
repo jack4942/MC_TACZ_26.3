@@ -1,4 +1,7 @@
 package com.tacz.guns.block.entity;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.mojang.serialization.MapCodec;
 import com.tacz.guns.api.util.NbtCompat;
 
 import com.tacz.guns.block.GunPegboardBlock;
@@ -242,8 +245,13 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    @SuppressWarnings("deprecation")  // ValueInput.read(MapCodec) is the official
+                                       // raw-tag path (cf. ValueInputExtension.keySet())
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        // M27: keep the raw CompoundTag so ByteArrayTag / scalar / mirror logic
+        // of old saves is untouched (runtime-probed ValueIO round trip).
+        CompoundTag tag = input.read(MapCodec.assumeMapUnsafe(CompoundTag.CODEC)).orElseGet(CompoundTag::new);
         color = NbtCompat.contains(tag, COLOR_TAG, Tag.TAG_INT) ? tag.getIntOr(COLOR_TAG, 0) & 0xFFFFFF : -1;
         inheritedColor = color >= 0 && tag.getBooleanOr(INHERITED_COLOR_TAG, false);
         ItemStack[] previousItems = items.clone();
@@ -252,14 +260,10 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
             items[i] = ItemStack.EMPTY;
             rotations[i] = 0;
         }
-        if (NbtCompat.contains(tag, ITEMS_TAG, Tag.TAG_LIST)) {
-            ListTag list = NbtCompat.getList(tag, ITEMS_TAG, Tag.TAG_COMPOUND);
-            for (int i = 0; i < list.size(); i++) {
-                CompoundTag entry = list.getCompoundOrEmpty(i);
-                int slot = entry.getByteOr(SLOT_TAG, (byte) 0) & 255;
-                if (isValidSlot(slot) && NbtCompat.contains(entry, ITEM_TAG, Tag.TAG_COMPOUND)) {
-                    items[slot] = ItemStack.parseOptional(registries, entry.getCompoundOrEmpty(ITEM_TAG));
-                }
+        for (ValueInput entry : input.childrenListOrEmpty(ITEMS_TAG)) {
+            int slot = entry.getByteOr(SLOT_TAG, (byte) 0) & 255;
+            if (isValidSlot(slot)) {
+                entry.read(ITEM_TAG, ItemStack.OPTIONAL_CODEC).ifPresent(stack -> items[slot] = stack);
             }
         }
         if (NbtCompat.contains(tag, ROTATIONS_TAG, Tag.TAG_BYTE_ARRAY)) {
@@ -291,28 +295,29 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.putString(SLOT_SHAPE_TAG, getBlockState().getValue(GunPegboardBlock.SHAPE).getSerializedName());
-        if (color >= 0) tag.putInt(COLOR_TAG, color);
-        if (inheritedColor) tag.putBoolean(INHERITED_COLOR_TAG, true);
-        ListTag list = new ListTag();
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.putString(SLOT_SHAPE_TAG, getBlockState().getValue(GunPegboardBlock.SHAPE).getSerializedName());
+        if (color >= 0) output.putInt(COLOR_TAG, color);
+        if (inheritedColor) output.putBoolean(INHERITED_COLOR_TAG, true);
+        ValueOutput.ValueOutputList list = output.childrenList(ITEMS_TAG);
         for (int i = 0; i < items.length; i++) {
             if (!items[i].isEmpty()) {
-                CompoundTag entry = new CompoundTag();
+                ValueOutput entry = list.addChild();
                 entry.putByte(SLOT_TAG, (byte) i);
-                entry.put(ITEM_TAG, items[i].saveOptional(registries));
-                list.add(entry);
+                entry.store(ITEM_TAG, ItemStack.OPTIONAL_CODEC, items[i]);
             }
         }
-        tag.put(ITEMS_TAG, list);
-        tag.putByteArray(ROTATIONS_TAG, rotations);
+        // M27: ByteArrayTag has no ValueOutput accessor; store() keeps it intact.
+        CompoundTag aux = new CompoundTag();
+        aux.putByteArray(ROTATIONS_TAG, rotations);
+        output.store(aux);
     }
 
     @Override
     public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
-        CompoundTag tag = super.getUpdateTag(registries);
-        saveAdditional(tag, registries);
+        // M27: saveWithoutMetadata builds a TagValueOutput and calls saveAdditional(ValueOutput).
+        CompoundTag tag = saveWithoutMetadata(registries);
         // 网络更新不能按结构镜像解释，客户端可能尚未收到对应的方块状态。
         tag.remove(SLOT_SHAPE_TAG);
         return tag;

@@ -1,4 +1,7 @@
 package com.tacz.guns.block.entity;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import com.mojang.serialization.MapCodec;
 import com.tacz.guns.api.util.NbtCompat;
 
 import com.tacz.guns.block.GunDisplayCaseBlock;
@@ -165,22 +168,24 @@ public class GunDisplayCaseBlockEntity extends BlockEntity implements GunDisplay
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    @SuppressWarnings("deprecation")  // ValueInput.read(MapCodec) is the official
+                                       // raw-tag path (cf. ValueInputExtension.keySet())
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        // M27: ValueIO has no byte-array accessor. Read the raw CompoundTag via the
+        // official map codec (same call ValueInputExtension.keySet() uses) so the
+        // ByteArrayTag / scalar layout of old saves is preserved.
+        CompoundTag tag = input.read(MapCodec.assumeMapUnsafe(CompoundTag.CODEC)).orElseGet(CompoundTag::new);
         ItemStack[] previousItems = items.clone();
         byte[] previousRotations = rotations.clone();
         for (int i = 0; i < items.length; i++) {
             items[i] = ItemStack.EMPTY;
             rotations[i] = 0;
         }
-        if (NbtCompat.contains(tag, ITEMS_TAG, Tag.TAG_LIST)) {
-            ListTag list = NbtCompat.getList(tag, ITEMS_TAG, Tag.TAG_COMPOUND);
-            for (int i = 0; i < list.size(); i++) {
-                CompoundTag entry = list.getCompoundOrEmpty(i);
-                int slot = entry.getByteOr(SLOT_TAG, (byte) 0) & 255;
-                if (isValidSlot(slot) && NbtCompat.contains(entry, ITEM_TAG, Tag.TAG_COMPOUND)) {
-                    items[slot] = ItemStack.parseOptional(registries, entry.getCompoundOrEmpty(ITEM_TAG));
-                }
+        for (ValueInput entry : input.childrenListOrEmpty(ITEMS_TAG)) {
+            int slot = entry.getByteOr(SLOT_TAG, (byte) 0) & 255;
+            if (isValidSlot(slot)) {
+                entry.read(ITEM_TAG, ItemStack.OPTIONAL_CODEC).ifPresent(stack -> items[slot] = stack);
             }
         }
         if (NbtCompat.contains(tag, ROTATIONS_TAG, Tag.TAG_BYTE_ARRAY)) {
@@ -196,26 +201,28 @@ public class GunDisplayCaseBlockEntity extends BlockEntity implements GunDisplay
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        ListTag list = new ListTag();
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        ValueOutput.ValueOutputList list = output.childrenList(ITEMS_TAG);
         for (int i = 0; i < items.length; i++) {
             if (!items[i].isEmpty()) {
-                CompoundTag entry = new CompoundTag();
+                ValueOutput entry = list.addChild();
                 entry.putByte(SLOT_TAG, (byte) i);
-                entry.put(ITEM_TAG, items[i].saveOptional(registries));
-                list.add(entry);
+                entry.store(ITEM_TAG, ItemStack.OPTIONAL_CODEC, items[i]);
             }
         }
-        tag.put(ITEMS_TAG, list);
-        tag.putByteArray(ROTATIONS_TAG, rotations);
+        // M27: ValueOutput has no putByteArray; store() of a one-entry CompoundTag
+        // keeps the ByteArrayTag byte-for-byte (runtime-probed round trip).
+        CompoundTag aux = new CompoundTag();
+        aux.putByteArray(ROTATIONS_TAG, rotations);
+        output.store(aux);
     }
 
     @Override
     public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
-        CompoundTag tag = super.getUpdateTag(registries);
-        saveAdditional(tag, registries);
-        return tag;
+        // M27: 26.3 getUpdateTag() returns an empty tag by default; saveWithoutMetadata
+        // builds a TagValueOutput and calls our saveAdditional(ValueOutput).
+        return saveWithoutMetadata(registries);
     }
 
     @Override
