@@ -1,18 +1,18 @@
 package com.tacz.guns.client.model.functional;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
 import com.mojang.math.Axis;
 import com.tacz.guns.client.model.IFunctionalRenderer;
 import com.tacz.guns.client.model.bedrock.BedrockModel;
 import com.tacz.guns.client.model.papi.PapiManager;
 import com.tacz.guns.client.resource.pojo.display.gun.RangefinderManager;
 import com.tacz.guns.client.resource.pojo.display.gun.TextShow;
-import com.tacz.guns.util.RenderHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.apache.commons.lang3.StringUtils;
@@ -31,13 +31,8 @@ public class TextShowRender implements IFunctionalRenderer {
     }
 
     @Override
-    public void render(PoseStack poseStack, VertexConsumer vertexBuffer, ItemDisplayContext transformType, int light, int overlay) {
-        render(poseStack, vertexBuffer, transformType, light, overlay, RenderHelper.getBufferSource(transformType));
-    }
-
-    @Override
-    public void render(PoseStack poseStack, VertexConsumer vertexBuffer, ItemDisplayContext transformType, int light, int overlay, MultiBufferSource bufferSource) {
-        if (!transformType.firstPerson()) {
+    public void submit(PoseStack poseStack, BedrockRenderContext context) {
+        if (!context.transformType().firstPerson()) {
             return;
         }
         String text;
@@ -55,12 +50,12 @@ public class TextShowRender implements IFunctionalRenderer {
         Matrix4f pose = new Matrix4f(poseStack.last().pose());
 
         // 和枪械模型共用顶点缓冲的都需要代理到渲染结束后渲染
-        bedrockModel.delegateRender((poseStack1, vertexBuffer1, transformType1, light1, overlay1) -> {
+        bedrockModel.delegateRender((poseStack1, delegateContext) -> {
             Font font = Minecraft.getInstance().font;
             boolean shadow = textShow.isShadow();
             int color = textShow.getColorInt();
             float scale = textShow.getScale();
-            int packLight = LightTexture.pack(textShow.getTextLight(), textShow.getTextLight());
+            int packLight = LightCoordsUtil.pack(textShow.getTextLight(), textShow.getTextLight());
             int width = font.width(text);
             int xOffset;
             switch (textShow.getAlign()) {
@@ -73,8 +68,10 @@ public class TextShowRender implements IFunctionalRenderer {
             poseStack2.last().normal().mul(normal);
             poseStack2.last().pose().mul(pose);
             poseStack2.scale(2 / 300f * scale, -2 / 300f * scale, -2 / 300f);
-            font.drawInBatch(text, -xOffset, -font.lineHeight / 2f, color, shadow, poseStack2.last().pose(), bufferSource, Font.DisplayMode.NORMAL, 0, packLight);
-            RenderHelper.endBatch(bufferSource);
+            // 26.3 文本也是提交式的：submitText 取代 Font#drawInBatch
+            FormattedCharSequence sequence = Component.literal(text).getVisualOrderText();
+            delegateContext.collector().submitText(poseStack2, -xOffset, -font.lineHeight / 2f, sequence,
+                    shadow, Font.DisplayMode.NORMAL, packLight, color, 0, 0);
         });
     }
 }

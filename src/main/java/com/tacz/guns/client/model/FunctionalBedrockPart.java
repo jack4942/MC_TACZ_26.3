@@ -5,7 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
 import com.tacz.guns.client.model.bedrock.UnshadedVertexConsumer;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -50,7 +50,7 @@ public class FunctionalBedrockPart extends BedrockPart {
         VertexConsumer cubeConsumer = consumer;
         if (illuminated) {
             // 最大亮度
-            cubePackedLight = LightTexture.pack(15, 15);
+            cubePackedLight = LightCoordsUtil.FULL_BRIGHT;
             cubeConsumer = UnshadedVertexConsumer.wrap(consumer);
         }
         BedrockRenderContext partContext = context.withLight(cubePackedLight);
