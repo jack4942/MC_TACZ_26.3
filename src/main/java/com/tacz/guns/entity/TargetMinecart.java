@@ -22,7 +22,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.vehicle.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ResolvableProfile;
@@ -38,13 +38,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 
-import static net.minecraft.world.entity.vehicle.AbstractMinecart.Type.RIDEABLE;
 
 public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
     public static EntityType<TargetMinecart> TYPE = EntityType.Builder.<TargetMinecart>of(TargetMinecart::new, MobCategory.MISC)
             .sized(0.75F, 2.4F)
             .clientTrackingRange(8)
-            .build("target_minecart");
+            .build(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE,
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath(com.tacz.guns.GunMod.MOD_ID, "target_minecart")));
 
     private @Nullable ResolvableProfile gameProfile = null;
 
@@ -79,7 +79,7 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
             // 当声音大于 1 时，距离为 = 16 * volume
             float volume = OtherConfig.TARGET_SOUND_DISTANCE.get() / 16.0f;
             volume = Math.max(volume, 0);
-            level().playSound(null, this, ModSounds.TARGET_HIT.get(), SoundSource.BLOCKS, volume, this.level().random.nextFloat() * 0.1F + 0.9F);
+            level().playSound(null, this, ModSounds.TARGET_HIT.get(), SoundSource.BLOCKS, volume, this.getRandom().nextFloat() * 0.1F + 0.9F);
 
             if (entity instanceof EntityKineticBullet projectile) {
                 boolean isHeadshot = false;
@@ -90,14 +90,16 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
         }
     }
 
+    /**
+     * 26.3 把「是否免疫伤害」收进了 {@code Entity#isInvulnerableToBase}（final），
+     * 扩展点改成服务端受伤入口 {@code hurtServer}。这里保留旧的「免疫爆炸」语义。
+     */
     @Override
-    public boolean isInvulnerableTo(DamageSource source) {
-        return source.is(DamageTypeTags.IS_EXPLOSION) || super.isInvulnerableTo(source);
-    }
-
-    @Override
-    public boolean canBeRidden() {
-        return false;
+    public boolean hurtServer(net.minecraft.server.level.ServerLevel level, DamageSource source, float damage) {
+        if (source.is(DamageTypeTags.IS_EXPLOSION)) {
+            return false;
+        }
+        return super.hurtServer(level, source, damage);
     }
 
     @Override
@@ -111,19 +113,19 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
     }
 
     @Override
-    public void destroy(DamageSource source) {
+    protected void destroy(net.minecraft.server.level.ServerLevel level, DamageSource source) {
         this.remove(Entity.RemovalReason.KILLED);
-        if (this.level().getGameRules().get(GameRules.ENTITY_DROPS)) {
+        if (level.getGameRules().get(GameRules.ENTITY_DROPS)) {
             ItemStack itemStack = new ItemStack(ModItems.TARGET_MINECART.get());
             if (this.hasCustomName()) {
                 itemStack.set(DataComponents.CUSTOM_NAME, this.getCustomName());
             }
-            this.spawnAtLocation(itemStack);
+            this.spawnAtLocation(level, itemStack);
         }
     }
 
-    // FIXME: @Override
-    public Item getDropItem() {
+    @Override
+    protected Item getDropItem() {
         return ModItems.TARGET_MINECART.get();
     }
 
@@ -139,8 +141,9 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
     @Nullable
     public ResolvableProfile getGameProfile() {
         if (this.gameProfile == null && this.getCustomName() != null) {
-            this.gameProfile = new ResolvableProfile(Optional.of(this.getCustomName().getString()), Optional.empty(), new PropertyMap());
-            this.gameProfile.resolve().thenAcceptAsync((profile) -> this.gameProfile = profile);
+            // 26.3 移除了 ResolvableProfile#resolve()，且 ResolvableProfile 变成 sealed 抽象类；
+            // 名称到属性的补全交给 PlayerSkinRenderCache（头颅皮肤在 TargetRenderer 里查）
+            this.gameProfile = ResolvableProfile.createUnresolved(this.getCustomName().getString());
         }
         return gameProfile;
     }
@@ -151,14 +154,4 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity {
         return ModBlocks.TARGET.get().defaultBlockState();
     }
 
-    @NotNull
-    @Override
-    public Type getMinecartType() {
-        return RIDEABLE;
-    }
-
-    @Override
-    public float getMaxCartSpeedOnRail() {
-        return 0.2F;
-    }
 }
