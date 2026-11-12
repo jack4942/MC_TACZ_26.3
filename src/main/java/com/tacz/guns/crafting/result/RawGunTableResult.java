@@ -58,13 +58,13 @@ public class RawGunTableResult {
 
     public static void applyComponents(ItemStack stack, DataComponentPatch patch) {
         if (stack.isEmpty() || patch.isEmpty()) return;
-        var customData = patch.get(DataComponents.CUSTOM_DATA);
+        var customData = patch.get(net.minecraft.core.component.DataComponentMap.EMPTY, DataComponents.CUSTOM_DATA);
         stack.applyComponents(patch.forget(type -> type == DataComponents.CUSTOM_DATA));
         if (customData != null) {
             if (customData.isEmpty()) {
                 stack.remove(DataComponents.CUSTOM_DATA);
             } else {
-                CompoundTag extra = customData.get().copyTag();
+                CompoundTag extra = customData.copyTag();
                 stack.update(DataComponents.CUSTOM_DATA, CustomData.EMPTY, data -> data.update(tag -> {
                     for (String key : extra.keySet()) tag.put(key, extra.get(key).copy());
                 }));

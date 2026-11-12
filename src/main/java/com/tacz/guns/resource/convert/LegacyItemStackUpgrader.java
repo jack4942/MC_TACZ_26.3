@@ -37,7 +37,7 @@ public final class LegacyItemStackUpgrader {
             if (!value.isJsonObject() && !(value.isJsonPrimitive() && value.getAsJsonPrimitive().isString())) {
                 throw new IllegalArgumentException("NBT must be an object or an SNBT string");
             }
-            return TagParser.parseTag(value.isJsonObject() ? value.toString() : value.getAsString());
+            return TagParser.parseCompoundFully(value.isJsonObject() ? value.toString() : value.getAsString());
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
             throw new IllegalArgumentException("Invalid item NBT: " + e.getMessage(), e);
         }

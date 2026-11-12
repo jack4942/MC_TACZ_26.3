@@ -79,9 +79,13 @@ public class GunSmithTableCategory implements IRecipeCategory<RecipeHolder<GunSm
     }
 
     @Override
-    @SuppressWarnings("removal")
-    public IDrawable getBackground() {
-        return bgDraw;
+    public int getWidth() {
+        return bgDraw.getWidth();
+    }
+
+    @Override
+    public int getHeight() {
+        return bgDraw.getHeight();
     }
 
     @Override

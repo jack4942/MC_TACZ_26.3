@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Prediction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -85,7 +86,7 @@ public class ClientMessageAmmoStorageInteract implements net.minecraft.network.p
                 player.getPersistentData().putLong(LAST_PICKUP_TAG, gameTime);
                 int count = extracted.getCount();
                 if (!player.getInventory().add(extracted)) {
-                    player.drop(extracted, false);
+                    player.drop(extracted, false, Prediction.PREDICTED);
                 }
                 int accumulatedCount = getAccumulatedCount(player, ammoId, count, gameTime);
                 player.sendOverlayMessage(Component.translatable("message.tacz.ammo_storage.picked", AmmoStorageHelper.createAmmoStack(ammoId, 1).getHoverName(), accumulatedCount));

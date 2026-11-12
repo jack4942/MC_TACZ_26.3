@@ -263,7 +263,7 @@ public final class UniversalPackConverter {
                 wrapper.add("functions", functions);
                 convertLoot(wrapper, null, "$", plan);
                 converted = wrapper.get("functions");
-                ConversionValidation.validate(LootItemFunctions.ROOT_CODEC, items.ops(), converted, plan, "$");
+                ConversionValidation.validate(LootItemFunctions.DIRECT_CODEC, items.ops(), converted, plan, "$");
             }
             if (converted.isJsonObject()) convertConditions(converted.getAsJsonObject(), "$", plan);
             rejectUnconvertedForge(converted, "$");

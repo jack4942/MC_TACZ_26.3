@@ -24,7 +24,7 @@ import com.tacz.guns.resource.pojo.AttachmentIndexPOJO;
 import com.tacz.guns.resource.pojo.data.attachment.AttachmentData;
 import com.tacz.guns.util.ColorHex;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
-import net.minecraft.client.resources.language.I18n;
+import net.minecraft.locale.Language;
 import net.minecraft.resources.Identifier;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
@@ -162,7 +162,7 @@ public class ClientAttachmentIndex {
         };
         index.hasAmmoCounter = display.getTextShows().values().stream()
                 .anyMatch(textShow -> textShow.getTextKey() != null
-                        && I18n.language.getOrDefault(textShow.getTextKey()).contains("%ammo_count%"));
+                        && Language.getInstance().getOrDefault(textShow.getTextKey()).contains("%ammo_count%"));
         index.laserConfig = display.getLaserConfig();
         return display;
     }

@@ -249,7 +249,7 @@ public interface GunItemDataAccessor extends IGun {
         if (!NbtCompat.contains(stack, "components", Tag.TAG_COMPOUND)) return null;
         CompoundTag components = stack.getCompoundOrEmpty("components");
         if (!components.contains(DataComponents.CUSTOM_DATA.toString())) return null;
-        return components.getCompound(DataComponents.CUSTOM_DATA.toString()).copy();
+        return components.getCompoundOrEmpty(DataComponents.CUSTOM_DATA.toString()).copy();
     }
 
     @Override

@@ -1,7 +1,7 @@
 package com.tacz.guns.client.model.papi;
 
 import com.google.common.collect.Maps;
-import net.minecraft.client.resources.language.I18n;
+import net.minecraft.locale.Language;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -26,7 +26,7 @@ public final class PapiManager {
     }
 
     public static String getTextShow(String textKey, ItemStack stack) {
-        String text = I18n.language.getOrDefault(textKey);
+        String text = Language.getInstance().getOrDefault(textKey);
         for (var entry : PAPI.entrySet()) {
             String placeholder = entry.getKey();
             if (!text.contains(placeholder)) {

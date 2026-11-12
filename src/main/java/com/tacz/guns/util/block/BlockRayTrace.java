@@ -41,7 +41,7 @@ public final class BlockRayTrace {
             return getBlockHitResult(level, rayTraceContext, blockPos, blockState);
         }, (rayTraceContext) -> {
             Vec3 vec3 = rayTraceContext.getFrom().subtract(rayTraceContext.getTo());
-            return BlockHitResult.miss(rayTraceContext.getTo(), Direction.getNearest(vec3.x, vec3.y, vec3.z), BlockPos.containing(rayTraceContext.getTo()));
+            return BlockHitResult.miss(rayTraceContext.getTo(), Direction.getNearest(net.minecraft.util.Mth.floor(vec3.x), net.minecraft.util.Mth.floor(vec3.y), net.minecraft.util.Mth.floor(vec3.z), Direction.UP), BlockPos.containing(rayTraceContext.getTo()));
         });
     }
 

@@ -252,7 +252,7 @@ public class GunDisplayCaseBlock extends BaseEntityBlock {
 
     @Override
     public PushReaction getPistonPushReaction(BlockState state) {
-        return PushReaction.DESTROY;
+        return PushReaction.POPPED;
     }
 
     private BlockState updateConnections(LevelAccessor level, BlockPos pos, BlockState state, @Nullable Set<BlockPos> forceConnectedPositions) {
