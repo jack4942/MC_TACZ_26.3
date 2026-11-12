@@ -9,6 +9,7 @@ import com.tacz.guns.util.GetJarResources;
 import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackMetadataResources;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.PackType;
@@ -17,8 +18,10 @@ import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.repository.RepositorySource;
 import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.util.InclusiveRange;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.jarcontents.JarContents;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforgespi.language.IModInfo;
 import net.neoforged.neoforgespi.locating.IModFile;
@@ -42,6 +45,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -88,22 +92,28 @@ public enum GunPackLoader implements RepositorySource {
         List<GunPack> gunPacks = scanExtensions(resourcePacksPath);
         GunMod.LOGGER.info(MARKER, "Found {} possible gunpack(s) and added them to resource set.", gunPacks.size());
         PackLocationInfo info = new PackLocationInfo("tacz_resources", Component.literal("TACZ Resources"), PackSource.BUILT_IN, Optional.empty());
-        PackMetadataSection meta = new PackMetadataSection(Component.translatable("tacz.resources.modresources"), SharedConstants.getCurrentVersion().getPackVersion(packType), Optional.empty());
+        // 26.3: PackMetadataSection is (description, InclusiveRange<PackFormat>);
+        // WorldVersion#getPackVersion -> packVersion(PackType), getName -> name().
+        PackMetadataSection meta = new PackMetadataSection(
+                Component.translatable("tacz.resources.modresources"),
+                new InclusiveRange<>(SharedConstants.getCurrentVersion().packVersion(packType)));
         PackSelectionConfig config = new PackSelectionConfig(true, Pack.Position.BOTTOM, false);
         return Pack.readMetaAndCreate(info, createResourcesSupplier(meta, gunPacks), packType, config);
     }
 
+    // 26.3: Pack.ResourcesSupplier splits metadata reading from resource opening and
+    // returns a Stream<PackResources> instead of one primary/full pack instance.
     static Pack.ResourcesSupplier createResourcesSupplier(PackMetadataSection meta, List<GunPack> gunPacks) {
         List<GunPack> packs = List.copyOf(gunPacks);
         return new Pack.ResourcesSupplier() {
             @Override
-            public PackResources openPrimary(PackLocationInfo info) {
+            public PackMetadataResources openMetadata(PackLocationInfo info) {
                 // Pack.readPackMetadata closes this instance before the pack is used.
                 return createResources(info, meta, List.of());
             }
 
             @Override
-            public PackResources openFull(PackLocationInfo info, Pack.Metadata metadata) {
+            public Stream<PackResources> openResources(PackLocationInfo info, Pack.Metadata metadata) {
                 List<PackResources> resources = new ArrayList<>();
                 try {
                     for (GunPack gunPack : packs) {
@@ -114,7 +124,7 @@ public enum GunPackLoader implements RepositorySource {
                             GunMod.LOGGER.error(MARKER, "Failed to open gun pack {}: {}", gunPack.path, e.getMessage());
                         }
                     }
-                    return createResources(info, meta, resources);
+                    return Stream.of(createResources(info, meta, resources));
                 } catch (RuntimeException | Error e) {
                     for (PackResources resource : resources) {
                         try {
@@ -134,9 +144,9 @@ public enum GunPackLoader implements RepositorySource {
             @Override
             public IoSupplier<InputStream> getRootResource(String... paths) {
                 if (paths.length == 1 && paths[0].equals("pack.png")) {
-                    Path logoPath = getModIcon("tacz");
-                    if (logoPath != null) {
-                        return IoSupplier.create(logoPath);
+                    IoSupplier<InputStream> logo = getModIcon("tacz");
+                    if (logo != null) {
+                        return logo;
                     }
                 }
                 return null;
@@ -144,15 +154,16 @@ public enum GunPackLoader implements RepositorySource {
         };
     }
 
-    public static @Nullable Path getModIcon(String modId) {
+    /** 26.3: IModFile#findResource is gone; resources are read through JarContents. */
+    public static @Nullable IoSupplier<InputStream> getModIcon(String modId) {
         Optional<? extends ModContainer> m = ModList.get().getModContainerById(modId);
         if (m.isPresent()) {
             IModInfo mod = m.get().getModInfo();
             IModFile file = mod.getOwningFile().getFile();
             if (file != null) {
-                Path logoPath = file.findResource("icon.png");
-                if (Files.exists(logoPath)) {
-                    return logoPath;
+                JarContents contents = file.getContents();
+                if (contents.containsFile("icon.png")) {
+                    return () -> contents.openFile("icon.png");
                 }
             }
         }
@@ -281,7 +292,7 @@ public enum GunPackLoader implements RepositorySource {
 
     private static GunPack createGunPack(Path path, PackMeta info) throws IOException {
         if (info.getName() == null || info.getName().isBlank()) throw new IOException("Missing gun pack namespace");
-        List<String> overlays = GunPackOverlayResolver.resolve(info, SharedConstants.getCurrentVersion().getName());
+        List<String> overlays = GunPackOverlayResolver.resolve(info, SharedConstants.getCurrentVersion().name());
         GunPackOverlayResolver.validate(path, overlays);
         return new GunPack(path, info.getName(), overlays);
     }

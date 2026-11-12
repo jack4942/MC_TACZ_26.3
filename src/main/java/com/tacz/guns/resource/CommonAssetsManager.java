@@ -3,6 +3,9 @@ package com.tacz.guns.resource;
 import com.google.common.collect.ImmutableMap;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.TypeAdapter;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonWriter;
 import com.tacz.guns.api.vmlib.LuaGunLogicConstant;
 import com.tacz.guns.api.vmlib.LuaLibrary;
 import com.tacz.guns.crafting.GunSmithTableIngredient;
@@ -40,7 +43,7 @@ import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -49,14 +52,30 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.Nullable;
 import org.luaj.vm2.LuaTable;
 
+import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 @EventBusSubscriber
 public class CommonAssetsManager implements ICommonResourceProvider {
     private static CommonAssetsManager INSTANCE;
+
+    /** 26.3: Identifier.Serializer was removed; a plain string adapter is equivalent. */
+    private static final TypeAdapter<Identifier> IDENTIFIER_ADAPTER = new TypeAdapter<>() {
+        @Override
+        public void write(JsonWriter out, Identifier value) throws IOException {
+            out.value(value.toString());
+        }
+
+        @Override
+        public Identifier read(JsonReader in) throws IOException {
+            return Identifier.parse(in.nextString());
+        }
+    };
+
     public static final Gson GSON = new GsonBuilder()
-            .registerTypeAdapter(Identifier.class, new Identifier.Serializer())
+            .registerTypeAdapter(Identifier.class, IDENTIFIER_ADAPTER)
             .registerTypeAdapter(Pair.class, new PairSerializer())
             .registerTypeAdapter(GunSmithTableIngredient.class, new GunSmithTableIngredientSerializer())
             .registerTypeAdapter(GunSmithTableResult.class, new GunSmithTableResultSerializer())
@@ -123,13 +142,14 @@ public class CommonAssetsManager implements ICommonResourceProvider {
         blockIndex = register(new CommonDataManager<>(DataType.BLOCK_INDEX, CommonBlockIndex.class, GSON, "index/blocks", "BlockIndexLoader"));
 
         listeners.forEach(register);
-        register.accept((barrier, resourceManager, preparationProfiler, reloadProfiler, backgroundExecutor, gameExecutor) -> {
+        // 26.3: reload(SharedState, taskExecutor, PreparationBarrier, reloadExecutor)
+        register.accept((currentReload, taskExecutor, barrier, reloadExecutor) -> {
             return barrier
                     .wait(Void.TYPE)
                     .thenRunAsync(() -> {
                         AllowAttachmentTagMatcher.resetCache();
                         networkSyncMessages = ServerMessageSyncGunPack.createMessages(getNetworkCache());
-                    }, gameExecutor);
+                    }, reloadExecutor);
         });
     }
 
@@ -296,9 +316,12 @@ public class CommonAssetsManager implements ICommonResourceProvider {
     }
 
     @SubscribeEvent
-    public static void onReload(AddReloadListenerEvent event) {
+    public static void onReload(AddServerReloadListenersEvent event) {
         var commonAssetsManager = new CommonAssetsManager();
-        commonAssetsManager.reloadAndRegister(event::addListener);
+        // 26.3: addListener now requires a unique Identifier key for dependency sorting.
+        AtomicInteger listenerIndex = new AtomicInteger();
+        commonAssetsManager.reloadAndRegister(listener -> event.addListener(
+                Identifier.fromNamespaceAndPath("tacz", "common_assets_" + listenerIndex.getAndIncrement()), listener));
         INSTANCE = commonAssetsManager;
         INSTANCE.recipeManager = event.getServerResources().getRecipeManager();
     }
@@ -311,13 +334,12 @@ public class CommonAssetsManager implements ICommonResourceProvider {
      * @param event
      */
     @SubscribeEvent
-    public static void onReload(TagsUpdatedEvent event) {
-        if (event.getUpdateCause() == TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD){
-            if (getInstance() !=null && getInstance().recipeManager != null) {
-                List<GunSmithTableRecipe> recipes = getInstance().recipeManager.getAllRecipesFor(ModRecipe.GUN_SMITH_TABLE_CRAFTING.get()).stream().map(RecipeHolder::value).toList();
-                for (GunSmithTableRecipe recipe : recipes) {
-                    recipe.init(event.getRegistryAccess());
-                }
+    public static void onReload(TagsUpdatedEvent.ServerDataLoad event) {
+        // 26.3: UpdateCause enum + getRegistryAccess() -> sealed subclasses + getRegistries().
+        if (getInstance() !=null && getInstance().recipeManager != null) {
+            List<GunSmithTableRecipe> recipes = getInstance().recipeManager.getAllRecipesFor(ModRecipe.GUN_SMITH_TABLE_CRAFTING.get()).stream().map(RecipeHolder::value).toList();
+            for (GunSmithTableRecipe recipe : recipes) {
+                recipe.init(event.getRegistries());
             }
         }
     }
