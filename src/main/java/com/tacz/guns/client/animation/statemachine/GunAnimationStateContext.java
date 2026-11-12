@@ -70,7 +70,7 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
     }
 
     private <T> Optional<T> processCameraEntity(Function<Entity, T> processor) {
-        Entity entity = Minecraft.getInstance().cameraEntity;
+        Entity entity = Minecraft.getInstance().getCameraEntity();
         if (entity != null) {
             return Optional.ofNullable(processor.apply(entity));
         }
@@ -341,7 +341,7 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
      */
     public void anchorWalkDist() {
         processCameraEntity(entity -> {
-            walkDistAnchor = entity.walkDist + (entity.walkDist - entity.walkDistO) * partialTicks;
+            walkDistAnchor = entity instanceof LivingEntity living ? living.walkAnimation.position(partialTicks) : 0f;
             return null;
         });
     }
@@ -352,7 +352,7 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
      */
     public float getWalkDist() {
         return processCameraEntity(entity -> {
-            float currentWalkDist = entity.walkDist + (entity.walkDist - entity.walkDistO) * partialTicks;
+            float currentWalkDist = entity instanceof LivingEntity living ? living.walkAnimation.position(partialTicks) : 0f;
             return currentWalkDist - walkDistAnchor;
         }).orElse(0f);
     }

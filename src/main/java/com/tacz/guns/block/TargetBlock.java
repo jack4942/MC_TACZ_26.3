@@ -1,9 +1,7 @@
 package com.tacz.guns.block;
 
 import net.minecraft.world.level.ScheduledTickAccess;
-import com.mojang.authlib.GameProfile;
 import com.tacz.guns.advancement.TargetHitTrigger;
-import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.serialization.MapCodec;
 import com.tacz.guns.block.entity.TargetBlockEntity;
 import com.tacz.guns.entity.EntityKineticBullet;
@@ -201,7 +199,7 @@ public class TargetBlock extends BaseEntityBlock {
             if (stack.has(DataComponents.CUSTOM_NAME)) {
                 BlockEntity blockentity = world.getBlockEntity(pos);
                 if (blockentity instanceof TargetBlockEntity e) {
-                    e.setOwner(new ResolvableProfile(Optional.of(stack.getHoverName().getString()), Optional.empty(), new PropertyMap()));
+                    e.setOwner(ResolvableProfile.createUnresolved(stack.getHoverName().getString()));
                     e.setCustomName(stack.getHoverName());
                     e.refresh();
                 }
@@ -252,11 +250,11 @@ public class TargetBlock extends BaseEntityBlock {
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.ENTITYBLOCK_ANIMATED;
+        return RenderShape.MODEL;
     }
 
     @Override
     public PushReaction getPistonPushReaction(BlockState state) {
-        return PushReaction.DESTROY;
+        return PushReaction.POPPED;
     }
 }

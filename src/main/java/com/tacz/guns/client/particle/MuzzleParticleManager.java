@@ -26,7 +26,7 @@ import com.tacz.guns.util.time.GunTime;
 import it.unimi.dsi.fastutil.Pair;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -206,15 +206,15 @@ public final class MuzzleParticleManager {
                 || TimelessAPI.getGunDisplay(gunItem).orElse(null) != lightDisplay) {
             return environmentLight;
         }
-        int environmentBlockLight = LightTexture.block(environmentLight);
-        int environmentSkyLight = LightTexture.sky(environmentLight);
+        int environmentBlockLight = LightCoordsUtil.block(environmentLight);
+        int environmentSkyLight = LightCoordsUtil.sky(environmentLight);
         if (environmentBlockLight >= 12) {
             return environmentLight;
         }
         // 暗处最多提高十级，火光提亮上限为十二级；保留更亮的环境光。
         int flashLightLimit = Math.min(12, environmentBlockLight + 10);
         int blockLight = Math.max(environmentBlockLight, Math.min(flashLightLevel, flashLightLimit));
-        return LightTexture.pack(blockLight, environmentSkyLight);
+        return LightCoordsUtil.pack(blockLight, environmentSkyLight);
     }
 
     public static void resetMuzzleLight() {
@@ -319,7 +319,7 @@ public final class MuzzleParticleManager {
             // 投递到世界空间的粒子（枪烟等）尺寸按手部 FOV 的观感缩放，与枪体/枪焰保持一致
             emitter.setWorldParticleScale(getWorldParticleScale());
             emitter.setEmitterTransform(new Matrix4f(basePoseInv).mul(muzzleView),
-                    FirstPersonRenderMath.worldParticlePose(RenderSystem.getModelViewMatrix(), muzzleView,
+                    FirstPersonRenderMath.worldParticlePose(RenderSystem.getModelViewMatrixCopy(), muzzleView,
                             camera.rotation(), getHandToWorldTanRatio()));
         }
 

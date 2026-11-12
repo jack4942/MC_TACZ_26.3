@@ -12,13 +12,12 @@ import org.jetbrains.annotations.Nullable;
 
 public class GunModSubtype {
     public static ISubtypeInterpreter<ItemStack> getAmmoSubtype() {
-        return new ISubtypeInterpreter<>() {
+        return new ISubtypeInterpreter<ItemStack>() {
             @Override
             public @Nullable Object getSubtypeData(ItemStack stack, UidContext uidContext) {
                 return getLegacyStringSubtypeInfo(stack, uidContext);
             }
 
-            @Override
             public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext uidContext) {
                 if (stack.getItem() instanceof IAmmo iAmmo) {
                     return iAmmo.getAmmoId(stack).toString();
@@ -29,13 +28,12 @@ public class GunModSubtype {
     }
 
     public static ISubtypeInterpreter<ItemStack> getGunSubtype() {
-        return new ISubtypeInterpreter<>() {
+        return new ISubtypeInterpreter<ItemStack>() {
             @Override
             public @Nullable Object getSubtypeData(ItemStack stack, UidContext uidContext) {
                 return getLegacyStringSubtypeInfo(stack, uidContext);
             }
 
-            @Override
             public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext uidContext) {
                 if (stack.getItem() instanceof IGun iGun) {
                     return iGun.getGunId(stack).toString();
@@ -46,13 +44,12 @@ public class GunModSubtype {
     }
 
     public static ISubtypeInterpreter<ItemStack> getAttachmentSubtype() {
-        return new ISubtypeInterpreter<>() {
+        return new ISubtypeInterpreter<ItemStack>() {
             @Override
             public @Nullable Object getSubtypeData(ItemStack stack, UidContext uidContext) {
                 return getLegacyStringSubtypeInfo(stack, uidContext);
             }
 
-            @Override
             public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext uidContext) {
                 if (stack.getItem() instanceof IAttachment iAttachment) {
                     return iAttachment.getAttachmentId(stack).toString();
@@ -63,13 +60,12 @@ public class GunModSubtype {
     }
 
     public static ISubtypeInterpreter<ItemStack> getTableSubType() {
-        return new ISubtypeInterpreter<>() {
+        return new ISubtypeInterpreter<ItemStack>() {
             @Override
             public @Nullable Object getSubtypeData(ItemStack stack, UidContext uidContext) {
                 return getLegacyStringSubtypeInfo(stack, uidContext);
             }
 
-            @Override
             public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext uidContext) {
                 if (stack.getItem() instanceof IBlock iBlock) {
                     return iBlock.getBlockId(stack).toString();
@@ -80,13 +76,12 @@ public class GunModSubtype {
     }
 
     public static ISubtypeInterpreter<ItemStack> getAmmoBoxSubtype() {
-        return new ISubtypeInterpreter<>() {
+        return new ISubtypeInterpreter<ItemStack>() {
             @Override
             public @Nullable Object getSubtypeData(ItemStack stack, UidContext uidContext) {
                 return getLegacyStringSubtypeInfo(stack, uidContext);
             }
 
-            @Override
             public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext uidContext) {
                 if (stack.getItem() instanceof IAmmoBox iAmmoBox) {
                     if (iAmmoBox.isAllTypeCreative(stack)) {

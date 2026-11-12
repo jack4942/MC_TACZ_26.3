@@ -294,7 +294,7 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             double levelRenderFov = CameraSetupEvent.WORLD_FOV_DYNAMICS.get();
             // PoseStack 包含相机逆旋转；先合并 shader 的 ModelView，再按视图轴补偿 FOV。
             muzzleRenderOffset.set(FirstPersonRenderMath.muzzleOffset(
-                    RenderSystem.getModelViewMatrix(), poseStack.last().pose(), itemRenderFov, levelRenderFov));
+                    RenderSystem.getModelViewMatrixCopy(), poseStack.last().pose(), itemRenderFov, levelRenderFov));
             poseStack.popPose();
         }
     }

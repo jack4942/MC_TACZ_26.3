@@ -120,7 +120,7 @@ public class GunRefitScreen extends Screen {
     }
 
     @Override
-    protected void renderBlurredBackground(float partialTick) { }
+    protected void extractBlurredBackground(GuiGraphicsExtractor graphics) { }
 
     @Override
     public void extractBackground(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
@@ -143,14 +143,14 @@ public class GunRefitScreen extends Screen {
 
     private void renderAttachmentTooltip(GuiGraphicsExtractor graphics, ItemStack stack, int mouseX, int mouseY) {
         if (!isBuiltinOemAttachment(stack)) {
-            graphics.renderTooltip(font, stack, mouseX, mouseY);
+            graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
             return;
         }
         List<Component> tooltip = getTooltipFromItem(getMinecraft(), stack);
         if (!tooltip.isEmpty()) {
             tooltip.set(0, tooltip.get(0).copy().append(Component.translatable("gui.tacz.refit.builtin_suffix")));
         }
-        graphics.renderTooltip(font, tooltip, stack.getTooltipImage(), stack, mouseX, mouseY);
+        graphics.setTooltipForNextFrame(font, tooltip, stack.getTooltipImage(), stack, mouseX, mouseY);
     }
 
     @Override

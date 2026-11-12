@@ -461,7 +461,7 @@ public class FirstPersonRenderGunEvent {
         // 在主线使用的视图空间计算三轴约束，再转回当前绘制空间写入位置矩阵。
         Vector3f difference = new Vector3f(originTranslation).sub(animatedTranslation);
         Vector3f translationCorrection = FirstPersonConstraintMath.translationCorrection(
-                RenderSystem.getModelViewMatrix(), poseStack.last().pose(), difference, translationICA, weight);
+                RenderSystem.getModelViewMatrixCopy(), poseStack.last().pose(), difference, translationICA, weight);
         // 计算约束旋转需要的反向旋转。因需要插值，获取的是欧拉角
         Vector3f inverseRotation = new Vector3f(rotation);
         inverseRotation.mul(rotationICA.x() - 1, rotationICA.y() - 1, rotationICA.z() - 1);

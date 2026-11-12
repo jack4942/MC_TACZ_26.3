@@ -117,7 +117,7 @@ public class RenderCrosshairEvent {
         if (!options.getCameraType().isFirstPerson() && !shoulderSurfingForceShow) {
             return;
         }
-        if (options.hideGui) {
+        if (Minecraft.getInstance().gui.hud.isHidden()) {
             return;
         }
         MultiPlayerGameMode gameMode = Minecraft.getInstance().gameMode;

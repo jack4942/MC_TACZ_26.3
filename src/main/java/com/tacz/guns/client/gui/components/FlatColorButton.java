@@ -54,7 +54,7 @@ public class FlatColorButton extends Button {
             graphics.fillGradient(this.getX() + this.width - 1, this.getY() + 1, this.getX() + this.width, this.getY() + this.height - 1, 0xff_F3EFE0, 0xff_F3EFE0);
             graphics.fillGradient(this.getX(), this.getY() + this.height - 1, this.getX() + this.width, this.getY() + this.height, 0xff_F3EFE0, 0xff_F3EFE0);
         }
-        this.renderScrollingString(graphics, font, 2, 0xF3EFE0);
+        this.extractScrollingStringOverContents(graphics.textRenderer(), this.getMessage(), 2);
         this.renderToolTip(graphics, minecraft.gui.screen(), mouseX, mouseY);
     }
 

@@ -36,7 +36,7 @@ public class HeatBarOverlay implements GuiLayer {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        int guiTicks = mc.gui.getGuiTicks();
+        int guiTicks = mc.gui.hud.getGuiTicks();
         LocalPlayer player = mc.player;
         if (!(player instanceof IClientPlayerGunOperator) || player.isSpectator()) {
             return;
