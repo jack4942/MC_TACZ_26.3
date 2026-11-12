@@ -5,9 +5,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
-import org.joml.Matrix4f;
+import net.minecraft.util.ARGB;
 
 public class ClientAmmoStorageTooltip implements ClientTooltipComponent {
     private static final int ENTRY_HEIGHT = 28;
@@ -18,7 +17,7 @@ public class ClientAmmoStorageTooltip implements ClientTooltipComponent {
     }
 
     @Override
-    public int getHeight() {
+    public int getHeight(Font font) {
         int height = tooltip.getEntries().size() * ENTRY_HEIGHT;
         return tooltip.getHidden() > 0 ? height + 10 : height;
     }
@@ -37,23 +36,23 @@ public class ClientAmmoStorageTooltip implements ClientTooltipComponent {
     }
 
     @Override
-    public void renderText(Font font, int x, int y, Matrix4f matrix, MultiBufferSource.BufferSource bufferSource) {
+    public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
         int yOffset = y;
         for (AmmoStorageTooltip.Entry entry : tooltip.getEntries()) {
-            font.drawInBatch(entry.getAmmoName(), x + 20, yOffset + 4, 0xffaa00, false, matrix, bufferSource, Font.DisplayMode.NORMAL, 0, 0xF000F0);
-            font.drawInBatch(getCount(entry), x + 20, yOffset + 15, 0x666666, false, matrix, bufferSource, Font.DisplayMode.NORMAL, 0, 0xF000F0);
+            graphics.text(font, entry.getAmmoName(), x + 20, yOffset + 4, ARGB.opaque(0xffaa00), false);
+            graphics.text(font, getCount(entry), x + 20, yOffset + 15, ARGB.opaque(0x666666), false);
             yOffset += ENTRY_HEIGHT;
         }
         if (tooltip.getHidden() > 0) {
-            font.drawInBatch(getHidden(), x, yOffset, 0x9e9e9e, false, matrix, bufferSource, Font.DisplayMode.NORMAL, 0, 0xF000F0);
+            graphics.text(font, getHidden(), x, yOffset, ARGB.opaque(0x9e9e9e), false);
         }
     }
 
     @Override
-    public void renderImage(Font font, int x, int y, GuiGraphicsExtractor guiGraphics) {
+    public void extractImage(Font font, int x, int y, int w, int h, GuiGraphicsExtractor graphics) {
         int yOffset = y;
         for (AmmoStorageTooltip.Entry entry : tooltip.getEntries()) {
-            guiGraphics.item(entry.ammo(), x, yOffset + 5);
+            graphics.item(entry.ammo(), x, yOffset + 5);
             yOffset += ENTRY_HEIGHT;
         }
     }

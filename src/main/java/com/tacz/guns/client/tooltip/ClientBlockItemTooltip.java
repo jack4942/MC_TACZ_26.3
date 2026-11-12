@@ -9,13 +9,12 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
 
 import java.util.Arrays;
 import java.util.List;
@@ -40,7 +39,7 @@ public class ClientBlockItemTooltip implements ClientTooltipComponent {
 
 
     @Override
-    public int getHeight() {
+    public int getHeight(Font font) {
         return components.size() * 10 + (packInfo != null ? 16 : 0);
     }
 
@@ -55,20 +54,16 @@ public class ClientBlockItemTooltip implements ClientTooltipComponent {
     }
 
     @Override
-    public void renderText(Font font, int pX, int pY, Matrix4f matrix4f, MultiBufferSource.BufferSource bufferSource) {
-        int yOffset = pY;
+    public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
+        int yOffset = y;
         for (Component component : this.components) {
-            font.drawInBatch(component, pX, yOffset, 0xffaa00, false, matrix4f, bufferSource, Font.DisplayMode.NORMAL, 0, 0xF000F0);
+            graphics.text(font, component, x, yOffset, ARGB.opaque(0xffaa00), false);
             yOffset += 10;
         }
         // 枪包名
         if (packInfo != null) {
-            font.drawInBatch(this.packInfo, pX, yOffset + 6, 0xffffff, false, matrix4f, bufferSource, Font.DisplayMode.NORMAL, 0, 0xF000F0);
+            graphics.text(font, this.packInfo, x, yOffset + 6, ARGB.opaque(0xffffff), false);
         }
-    }
-
-    @Override
-    public void renderImage(Font font, int mouseX, int mouseY, GuiGraphicsExtractor gui) {
     }
 
     private void addText() {
