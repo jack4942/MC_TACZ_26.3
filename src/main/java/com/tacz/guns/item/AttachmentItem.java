@@ -83,9 +83,9 @@ public class AttachmentItem extends Item implements AttachmentItemDataAccessor {
         return Optional.of(new AttachmentItemTooltip(this.getAttachmentId(stack), this.getType(stack), stack));
     }
 
-    @Override
+    // 26.3: Item#verifyComponentsAfterLoad was removed (no vanilla/NeoForge replacement hook).
+    // Retained as a plain method for later re-attachment; currently NOT invoked by the engine.
     public void verifyComponentsAfterLoad(ItemStack stack) {
-        super.verifyComponentsAfterLoad(stack);
         stack.update(DataComponents.CUSTOM_DATA, CustomData.EMPTY, data -> data.update(this::verifyTagAfterLoad));
     }
 

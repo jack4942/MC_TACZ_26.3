@@ -18,6 +18,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.NotNull;
@@ -34,7 +35,8 @@ public class AmmoItem extends Item implements AmmoItemDataAccessor {
         super(new Properties());
     }
 
-    @Override
+    // 26.3: Item#verifyComponentsAfterLoad was removed (no vanilla/NeoForge replacement hook).
+    // Retained as a plain method for later re-attachment; currently NOT invoked by the engine.
     public void verifyComponentsAfterLoad(@NotNull ItemStack stack) {
         TimelessAPI.getCommonAmmoIndex(this.getAmmoId(stack)).map(CommonAmmoIndex::getStackSize).ifPresent(maxStackSize ->
             stack.set(DataComponents.MAX_STACK_SIZE, maxStackSize)
@@ -66,20 +68,21 @@ public class AmmoItem extends Item implements AmmoItemDataAccessor {
         return stacks;
     }
 
+    @Override
     @OnlyIn(Dist.CLIENT)
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> components, TooltipFlag isAdvanced) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag isAdvanced) {
         Identifier ammoId = this.getAmmoId(stack);
         TimelessAPI.getClientAmmoIndex(ammoId).ifPresent(index -> {
             String tooltipKey = index.getTooltipKey();
             if (tooltipKey != null) {
-                components.add(Component.translatable(tooltipKey).withStyle(ChatFormatting.GRAY));
+                builder.accept(Component.translatable(tooltipKey).withStyle(ChatFormatting.GRAY));
             }
         });
 
         PackInfo packInfoObject = ClientAssetsManager.INSTANCE.getPackInfo(ammoId);
         if (packInfoObject != null) {
             MutableComponent component = Component.translatable(packInfoObject.getName()).withStyle(ChatFormatting.BLUE).withStyle(ChatFormatting.ITALIC);
-            components.add(component);
+            builder.accept(component);
         }
     }
 }
