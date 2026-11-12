@@ -12,7 +12,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import com.tacz.guns.client.renderer.item.ItemAnimationRendererRegistry;
 
 @EventBusSubscriber(value = Dist.CLIENT, modid = GunMod.MOD_ID)
 public class TickAnimationEvent {
@@ -54,8 +54,9 @@ public class TickAnimationEvent {
             return;
         }
         ItemStack mainHandItem = player.getMainHandItem();
-        // 渲染相关内容整理到物品的IClientItemExtensions了，这个接口有待进一步抽象
-        if (IClientItemExtensions.of(mainHandItem.getItem()).getCustomRenderer() instanceof AnimateGeoItemRenderer<?, ?> renderer) {
+        // 26.3: getCustomRenderer 已移除，动画状态机入口由 ItemAnimationRendererRegistry 按 Item 提供
+        AnimateGeoItemRenderer<?, ?> renderer = ItemAnimationRendererRegistry.get(mainHandItem);
+        if (renderer != null) {
             // 如果物品不一样了，先尝试初始化状态机
             if (renderer.needReInit(mainHandItem)) {
                 renderer.tryInit(mainHandItem, player, event.getPartialTick().getGameTimeDeltaPartialTick(false));

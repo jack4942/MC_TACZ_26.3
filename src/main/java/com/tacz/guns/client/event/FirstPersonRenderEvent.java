@@ -11,7 +11,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import com.tacz.guns.client.renderer.item.ItemAnimationRendererRegistry;
 
 //@EventBusSubscriber(value = Dist.CLIENT, modid = GunMod.MOD_ID)
 public class FirstPersonRenderEvent {
@@ -41,8 +41,9 @@ public class FirstPersonRenderEvent {
             transformType = ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
         }
 
-        // 渲染相关内容整理到物品的IClientItemExtensions了，这个接口有待进一步抽象
-        if (IClientItemExtensions.of(stack.getItem()).getCustomRenderer() instanceof AnimateGeoItemRenderer<?, ?> renderer) {
+        // 26.3: getCustomRenderer 已移除，动画状态机入口由 ItemAnimationRendererRegistry 按 Item 提供
+        AnimateGeoItemRenderer<?, ?> renderer = ItemAnimationRendererRegistry.get(stack);
+        if (renderer != null) {
             // 如果旧的状态机已经不再使用且未正常退出，使其静默退出
             AnimationStateMachine<?> machine = renderer.getStateMachine(stack);
             if (machine != lastStateMachine) {

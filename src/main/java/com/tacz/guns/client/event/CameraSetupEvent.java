@@ -44,7 +44,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ComputeFovModifierEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import com.tacz.guns.client.renderer.item.ItemAnimationRendererRegistry;
 import org.apache.commons.math3.analysis.polynomials.PolynomialSplineFunction;
 
 import java.util.Optional;
@@ -73,7 +73,8 @@ public class CameraSetupEvent {
         }
         ItemStack stack = KeepingItemRenderer.getRenderer().getCurrentItem();
         // 尝试调用物品的自定义相机动画
-        if (IClientItemExtensions.of(stack.getItem()).getCustomRenderer() instanceof AnimateGeoItemRenderer<?, ?> renderer) {
+        AnimateGeoItemRenderer<?, ?> renderer = ItemAnimationRendererRegistry.get(stack);
+        if (renderer != null) {
             renderer.applyLevelCameraAnimation(event, stack, player);
         }
 
@@ -90,7 +91,8 @@ public class CameraSetupEvent {
         }
         ItemStack stack = KeepingItemRenderer.getRenderer().getCurrentItem();
         // 尝试调用物品的自定义相机动画
-        if (IClientItemExtensions.of(stack.getItem()).getCustomRenderer() instanceof AnimateGeoItemRenderer<?, ?> renderer) {
+        AnimateGeoItemRenderer<?, ?> renderer = ItemAnimationRendererRegistry.get(stack);
+        if (renderer != null) {
             renderer.applyItemInHandCameraAnimation(event, stack, player);
         }
     }
