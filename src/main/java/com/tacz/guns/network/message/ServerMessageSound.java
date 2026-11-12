@@ -7,7 +7,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
-import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
@@ -15,7 +14,7 @@ public class ServerMessageSound implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<ServerMessageSound> TYPE = new CustomPacketPayload.Type<>(
         Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "server_sound")
     );
-    public static final StreamCodec<RegistryFriendlyByteBuf, ServerMessageSound> STREAM_CODEC = NeoForgeStreamCodecs.composite(
+    public static final StreamCodec<RegistryFriendlyByteBuf, ServerMessageSound> STREAM_CODEC = StreamCodec.composite(
         ByteBufCodecs.INT, ServerMessageSound::getEntityId,
         Identifier.STREAM_CODEC, ServerMessageSound::getGunId,
         Identifier.STREAM_CODEC, ServerMessageSound::getGunDisplayId,

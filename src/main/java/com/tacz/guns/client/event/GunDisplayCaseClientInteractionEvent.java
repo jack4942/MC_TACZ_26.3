@@ -14,6 +14,7 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.input.MouseButtonEvent;
 
 @net.neoforged.fml.common.EventBusSubscriber(value = Dist.CLIENT)
 public class GunDisplayCaseClientInteractionEvent {
@@ -21,7 +22,7 @@ public class GunDisplayCaseClientInteractionEvent {
     public static void onUseKey(InputEvent.Key event) {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        if (player == null || player.isSpectator() || event.getAction() != InputConstants.PRESS || !minecraft.options.keyUse.matches(event.getKey(), event.getScanCode())) {
+        if (player == null || player.isSpectator() || event.getAction() != InputConstants.PRESS || !minecraft.options.keyUse.matches(event.getKeyEvent())) {
             return;
         }
         if (!player.getMainHandItem().isEmpty() || player.isShiftKeyDown()) {
@@ -34,7 +35,8 @@ public class GunDisplayCaseClientInteractionEvent {
     public static void onUseMouse(InputEvent.MouseButton.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        if (player == null || player.isSpectator() || event.getAction() != InputConstants.PRESS || !minecraft.options.keyUse.matchesMouse(event.getButton())) {
+        if (player == null || player.isSpectator() || event.getAction() != InputConstants.PRESS || !minecraft.options.keyUse.matchesMouse(
+                new MouseButtonEvent(0.0, 0.0, event.getMouseButtonInfo()))) {
             return;
         }
         if (!player.getMainHandItem().isEmpty() || player.isShiftKeyDown()) {

@@ -1,10 +1,11 @@
 package com.tacz.guns.client.gui.compat;
 
+import com.mojang.blaze3d.Blaze3D;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.init.CompatRegistry;
-import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.TextAlignment;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.MultiLineLabel;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
@@ -15,6 +16,8 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
+
+import java.net.URI;
 
 public class ClothConfigScreen extends Screen {
     public static final String CLOTH_CONFIG_URL = "https://www.curseforge.com/minecraft/mc-mods/cloth-config";
@@ -50,7 +53,7 @@ public class ClothConfigScreen extends Screen {
     @Override
     public void extractRenderState(@NotNull GuiGraphicsExtractor gui, int pMouseX, int pMouseY, float pPartialTick) {
         this.extractBackground(gui, pMouseX, pMouseY, pPartialTick);
-        this.message.renderCentered(gui, this.width / 2, 80);
+        this.message.visitLines(TextAlignment.CENTER, this.width / 2, 80, 9, gui.textRenderer());
         super.extractRenderState(gui, pMouseX, pMouseY, pPartialTick);
     }
 
@@ -58,10 +61,10 @@ public class ClothConfigScreen extends Screen {
         if (StringUtils.isNotBlank(url) && minecraft != null) {
             minecraft.gui.setScreen(new ConfirmLinkScreen(yes -> {
                 if (yes) {
-                    Util.getPlatform().openUri(url);
+                    Blaze3D.openUri(URI.create(url));
                 }
                 minecraft.gui.setScreen(this);
-            }, url, true));
+            }, URI.create(url), true));
         }
     }
 }

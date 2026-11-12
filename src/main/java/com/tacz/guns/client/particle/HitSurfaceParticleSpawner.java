@@ -10,6 +10,7 @@ import com.tacz.guns.util.ColorHex;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.commands.arguments.ParticleArgument;
 import net.minecraft.core.BlockPos;
@@ -21,6 +22,7 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
@@ -187,13 +189,13 @@ public final class HitSurfaceParticleSpawner {
         }
         if (DUST.equals(particleId)) {
             float[] color = colorOrDefault(particle.getColor(), 1.0f, 0.35f, 0.1f);
-            return new DustParticleOptions(new Vector3f(color[0], color[1], color[2]), positiveScale(particle));
+            return new DustParticleOptions(toRgb(new Vector3f(color[0], color[1], color[2])), positiveScale(particle));
         }
         if (DUST_COLOR_TRANSITION.equals(particleId)) {
             float[] color = colorOrDefault(particle.getColor(), 1.0f, 0.35f, 0.1f);
             Vector3f fromColor = new Vector3f(color[0], color[1], color[2]);
             Vector3f toColor = new Vector3f(color[0] * 0.25f, color[1] * 0.25f, color[2] * 0.25f);
-            return new DustColorTransitionOptions(fromColor, toColor, positiveScale(particle));
+            return new DustColorTransitionOptions(toRgb(fromColor), toRgb(toColor), positiveScale(particle));
         }
         if (ITEM.equals(particleId)) {
             return null;
@@ -219,6 +221,14 @@ public final class HitSurfaceParticleSpawner {
         return scale == null ? 1.0f : Math.max(scale, 0.0f);
     }
 
+    /** 26.3 particle options take a packed 24-bit RGB int instead of a Vector3f. */
+    private static int toRgb(Vector3f color) {
+        return ARGB.color(0,
+                ARGB.as8BitChannel(color.x()),
+                ARGB.as8BitChannel(color.y()),
+                ARGB.as8BitChannel(color.z()));
+    }
+
     private static float[] colorOrDefault(@Nullable String color, float red, float green, float blue) {
         if (StringUtils.isBlank(color)) {
             return new float[]{red, green, blue};
@@ -231,7 +241,9 @@ public final class HitSurfaceParticleSpawner {
         String color = particle.getColor();
         if (StringUtils.isNotBlank(color)) {
             float[] rgb = ColorHex.colorTextToRbgFloatArray(color);
-            result.setColor(rgb[0], rgb[1], rgb[2]);
+            if (result instanceof SingleQuadParticle quad) {
+                quad.setColor(rgb[0], rgb[1], rgb[2]);
+            }
         }
         Float scale = particle.getScale();
         if (scale != null && scale > 0 && !usesScaleInParticleOptions(particle)) {

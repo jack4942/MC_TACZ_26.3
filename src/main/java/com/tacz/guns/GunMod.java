@@ -13,7 +13,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.loading.FMLLoader;
+import net.neoforged.fml.loading.FMLEnvironment;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -35,7 +35,7 @@ public class GunMod {
         container.registerConfig(ModConfig.Type.SYNCED, ServerConfig.spec);
         container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.init());
 
-        Dist side = FMLLoader.getDist();
+        Dist side = FMLEnvironment.getDist();
         GunPackLoader.INSTANCE.packType = side.isClient() ? PackType.CLIENT_RESOURCES : PackType.SERVER_DATA;
 
         CapabilityRegistry.ATTACHMENT_TYPES.register(bus);

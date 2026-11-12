@@ -46,7 +46,7 @@ public final class GunInputHandler {
 
     @SubscribeEvent
     public static void onKeyPress(InputEvent.Key event) {
-        InputConstants.Key key = InputConstants.getKey(event.getKey(), event.getScanCode());
+        InputConstants.Key key = InputConstants.getKey(event.getKeyEvent());
         if (event.getAction() == InputConstants.RELEASE) {
             onRelease(key);
         }
@@ -96,7 +96,7 @@ public final class GunInputHandler {
 
     private static boolean closeRefitScreen(InputConstants.Key key) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.getOverlay() != null || !mc.isWindowActive()
+        if (mc.gui.overlay() != null || !mc.isWindowActive()
                 || !(mc.gui.screen() instanceof GunRefitScreen refitScreen)) {
             return false;
         }
