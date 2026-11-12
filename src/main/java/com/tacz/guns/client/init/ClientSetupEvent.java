@@ -20,34 +20,26 @@ import com.tacz.guns.compat.ar.ARCompat;
 import com.tacz.guns.compat.controllable.ControllableCompat;
 import com.tacz.guns.compat.playeranimator.PlayerAnimatorCompat;
 import com.tacz.guns.compat.shouldersurfing.ShoulderSurfingCompat;
-import com.tacz.guns.init.ModBlocks;
-import com.tacz.guns.init.ModItems;
 import com.tacz.guns.inventory.tooltip.*;
-import com.tacz.guns.item.AmmoBoxItem;
-import com.tacz.guns.util.RenderHelper;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.ItemBlockRenderTypes;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import static net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR;
 
 @EventBusSubscriber(value = Dist.CLIENT, modid = GunMod.MOD_ID)
 public class ClientSetupEvent {
-    @SubscribeEvent
-    public static void onRegisterShaders(RegisterShadersEvent event) {
-    }
-
     @SubscribeEvent
     public static void onClientSetup(RegisterKeyMappingsEvent event) {
         // 注册键位
@@ -77,19 +69,19 @@ public class ClientSetupEvent {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(RenderHelper::initializeItemEntityStencil);
+        // 26.3: RenderHelper#initializeItemEntityStencil 已随即时 GL 状态移除；模板测试
+        //       改由 ScopePass 自建 RenderPass 的 DepthStencilState 声明，无需全局初始化。
 
         // 注册自己的的硬编码第三人称动画
         event.enqueueWork(ThirdPersonManager::registerDefault);
 
-        // 注册颜色
-        event.enqueueWork(() -> Minecraft.getInstance().getItemColors().register(AmmoBoxItem::getColor, ModItems.AMMO_BOX.get()));
-
-        // 注册变种
-        // noinspection deprecation
-        event.enqueueWork(() -> ItemProperties.register(ModItems.AMMO_BOX.get(), AmmoBoxItem.PROPERTY_NAME, AmmoBoxItem::getStatue));
-
-        event.enqueueWork(() -> ItemBlockRenderTypes.setRenderLayer(ModBlocks.GUN_DISPLAY_CASE.get(), RenderType.cutout()));
+        // 26.3: ItemColors / ItemProperties / ItemBlockRenderTypes 整类移除，三个注册
+        //       不再是运行时 API，而是数据驱动声明：
+        //         - 弹药箱染色      AmmoBoxItem#getColor      -> ItemTintSource codec
+        //         - 弹药箱开合/等级 AmmoBoxItem#getStatue     -> RangeSelectItemModelProperty
+        //         - 展示柜 cutout 层 ModBlocks.GUN_DISPLAY_CASE -> 方块模型 JSON render_type
+        //       方法本体保留，待 M42 数据驱动地基（items/*.json）接入，届时与 R8 的
+        //       SpecialModelRenderer 共用同一套物品模型声明。详见 out/client-init-map-26.3.md。
 
         // 初始化自己的枪包下载器
 //        event.enqueueWork(ClientGunPackDownloadManager::init);
@@ -113,13 +105,19 @@ public class ClientSetupEvent {
     }
 
     @SubscribeEvent
-    public static void onClientResourceReload(RegisterClientReloadListenersEvent event) {
+    public static void onClientResourceReload(AddClientReloadListenersEvent event) {
         PlayerAnimatorCompat.init();
-        event.registerReloadListener((barrier, resourceManager, preparationProfiler, reloadProfiler, backgroundExecutor, gameExecutor) ->
-                barrier.wait(Void.TYPE).thenRunAsync(SoundPlayManager::clearSoundResourceCache, gameExecutor));
-        ClientAssetsManager.INSTANCE.reloadAndRegister(event::registerReloadListener);
+        // 26.3: registerReloadListener -> addListener(Identifier, listener)；
+        //       每个 listener 需要唯一 key 用于依赖排序，按注册顺序生成。
+        AtomicInteger listenerIndex = new AtomicInteger();
+        Consumer<PreparableReloadListener> register = listener -> event.addListener(
+                Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "client_assets_" + listenerIndex.getAndIncrement()), listener);
+        event.addListener(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "sound_cache_clear"),
+                (sharedState, backgroundExecutor, barrier, gameExecutor) ->
+                        barrier.wait(Void.TYPE).thenRunAsync(SoundPlayManager::clearSoundResourceCache, gameExecutor));
+        ClientAssetsManager.INSTANCE.reloadAndRegister(register);
         if (PlayerAnimatorCompat.isInstalled()) {
-            PlayerAnimatorCompat.registerReloadListener(event::registerReloadListener);
+            PlayerAnimatorCompat.registerReloadListener(register);
         }
     }
 }

@@ -2,6 +2,9 @@ package com.tacz.guns.client.resource;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.TypeAdapter;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonWriter;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.client.animation.gltf.AnimationStructure;
 import com.tacz.guns.api.vmlib.LuaAnimationConstant;
@@ -43,6 +46,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import org.luaj.vm2.LuaTable;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -56,7 +60,21 @@ import java.util.function.Consumer;
 @OnlyIn(Dist.CLIENT)
 public enum ClientAssetsManager {
     INSTANCE;
-    public static final Gson GSON = new GsonBuilder().registerTypeAdapter(Identifier.class, new Identifier.Serializer())
+
+    /** 26.3: Identifier.Serializer was removed; a plain string adapter is equivalent. */
+    private static final TypeAdapter<Identifier> IDENTIFIER_ADAPTER = new TypeAdapter<>() {
+        @Override
+        public void write(JsonWriter out, Identifier value) throws IOException {
+            out.value(value.toString());
+        }
+
+        @Override
+        public Identifier read(JsonReader in) throws IOException {
+            return Identifier.parse(in.nextString());
+        }
+    };
+
+    public static final Gson GSON = new GsonBuilder().registerTypeAdapter(Identifier.class, IDENTIFIER_ADAPTER)
             .registerTypeAdapter(CubesItem.class, new CubesItem.Deserializer())
             .registerTypeAdapter(Vector3f.class, new Vector3fSerializer())
             .registerTypeAdapter(CommonTransformObject.class, new CommonTransformObject.Serializer())
@@ -113,7 +131,7 @@ public enum ClientAssetsManager {
             gltfAnimation = register(new GltfManager());
             scriptManager = register(new ScriptManager(new FileToIdConverter("scripts", ".lua"), libList));
             packInfo = register(new PackInfoManager());
-            register((barrier, resourceManager, preparationProfiler, reloadProfiler, backgroundExecutor, gameExecutor) ->
+            register((sharedState, backgroundExecutor, barrier, gameExecutor) ->
                     barrier.wait(Void.TYPE).thenRunAsync(ClientIndexManager::reload, gameExecutor));
         }
         listeners.forEach(register);
