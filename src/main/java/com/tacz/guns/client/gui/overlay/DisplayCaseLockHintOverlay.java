@@ -1,6 +1,7 @@
 package com.tacz.guns.client.gui.overlay;
 
-import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.util.ARGB;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -31,7 +32,7 @@ public class DisplayCaseLockHintOverlay implements GuiLayer {
         }
         Minecraft minecraft = Minecraft.getInstance();
         Font font = minecraft.font;
-        graphics.text(font, message, (int) ((width - font.width(message)) / 2.0F), (int) (height / 2.0F + Y_OFFSET), ChatFormatting.YELLOW.getColor(), false);
+        graphics.text(font, message, (int) ((width - font.width(message)) / 2.0F), (int) (height / 2.0F + Y_OFFSET), ARGB.opaque(TextColor.YELLOW.getValue()), false);
     }
 
     @SubscribeEvent

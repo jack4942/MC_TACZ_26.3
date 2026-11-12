@@ -12,7 +12,8 @@ import com.tacz.guns.client.input.InteractKey;
 import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.config.util.GunPegboardItemConfigRead;
 import com.tacz.guns.config.util.InteractKeyConfigRead;
-import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.util.ARGB;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -117,9 +118,9 @@ public class InteractKeyTextOverlay implements GuiLayer {
 
     private static void renderText(GuiGraphicsExtractor graphics, int width, int height, Font font, String keyName, Component subtitle) {
         Component title = Component.translatable("gui.tacz.interact_key.text.desc", StringUtils.capitalize(keyName));
-        graphics.text(font, title, (int) ((width - font.width(title)) / 2.0f), (int) (height / 2.0f - 25), ChatFormatting.YELLOW.getColor(), false);
+        graphics.text(font, title, (int) ((width - font.width(title)) / 2.0f), (int) (height / 2.0f - 25), ARGB.opaque(TextColor.YELLOW.getValue()), false);
         if (subtitle != null) {
-            graphics.text(font, subtitle, (int) ((width - font.width(subtitle)) / 2.0f), (int) (height / 2.0f - 14), ChatFormatting.GRAY.getColor(), false);
+            graphics.text(font, subtitle, (int) ((width - font.width(subtitle)) / 2.0f), (int) (height / 2.0f - 14), ARGB.opaque(TextColor.GRAY.getValue()), false);
         }
     }
 }

@@ -5,7 +5,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.client.gui.GunRefitScreen;
-import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.util.ARGB;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -49,7 +50,7 @@ public class GunAttachmentSlot extends Button implements IStackTooltip {
             if (this.selected && !attachmentItem.isEmpty()) {
                 yOffset = this.getY() + 30;
             }
-            graphics.centeredText(font, Component.translatable(nameKey), this.getX() + this.getWidth() / 2, yOffset, ChatFormatting.WHITE.getColor());
+            graphics.centeredText(font, Component.translatable(nameKey), this.getX() + this.getWidth() / 2, yOffset, ARGB.opaque(TextColor.WHITE.getValue()));
         }
         ItemStack gunItem = inventory.getItem(gunItemIndex);
         IGun iGun = IGun.getIGunOrNull(gunItem);

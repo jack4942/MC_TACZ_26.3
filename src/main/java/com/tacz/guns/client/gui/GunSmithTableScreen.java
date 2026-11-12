@@ -39,6 +39,8 @@ import com.tacz.guns.util.time.GunTime;
 import it.unimi.dsi.fastutil.Pair;
 import it.unimi.dsi.fastutil.ints.Int2IntArrayMap;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -657,7 +659,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             poseStack.pushMatrix();
             poseStack.scale(0.75f, 0.75f);
             Component nameText = Component.translatable(packInfo.getName());
-            gui.text(font, nameText, (int) ((leftPos + 6) / 0.75f), (int) ((topPos + 122) / 0.75f), ChatFormatting.DARK_GRAY.getColor(), false);
+            gui.text(font, nameText, (int) ((leftPos + 6) / 0.75f), (int) ((topPos + 122) / 0.75f), ARGB.opaque(TextColor.DARK_GRAY.getValue()), false);
             poseStack.popMatrix();
 
             poseStack.pushMatrix();
@@ -667,7 +669,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             int offsetY = (topPos + 123) * 2;
             int nameWidth = font.width(nameText);
             Component ver = Component.literal("v" + packInfo.getVersion()).withStyle(ChatFormatting.UNDERLINE);
-            gui.text(font, ver, (int) (offsetX + nameWidth * 0.75f / 0.5f + 5), offsetY, ChatFormatting.DARK_GRAY.getColor(), false);
+            gui.text(font, ver, (int) (offsetX + nameWidth * 0.75f / 0.5f + 5), offsetY, ARGB.opaque(TextColor.DARK_GRAY.getValue()), false);
             offsetY += 14;
 
             String descKey = packInfo.getDescription();
@@ -675,7 +677,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 Component desc = Component.translatable(descKey);
                 List<FormattedCharSequence> split = font.split(desc, 245);
                 for (FormattedCharSequence charSequence : split) {
-                    gui.text(font, charSequence, offsetX, offsetY, ChatFormatting.DARK_GRAY.getColor(), false);
+                    gui.text(font, charSequence, offsetX, offsetY, ARGB.opaque(TextColor.DARK_GRAY.getValue()), false);
                     offsetY += font.lineHeight;
                 }
                 offsetY += 3;
@@ -683,20 +685,20 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
             gui.text(font, Component.translatable("gui.tacz.gun_smith_table.license")
                             .append(Component.literal(packInfo.getLicense()).withStyle(ChatFormatting.DARK_GRAY)),
-                    offsetX, offsetY, ChatFormatting.DARK_GRAY.getColor(), false);
+                    offsetX, offsetY, ARGB.opaque(TextColor.DARK_GRAY.getValue()), false);
             offsetY += 12;
 
             List<String> authors = packInfo.getAuthors();
             if (!authors.isEmpty()) {
                 gui.text(font, Component.translatable("gui.tacz.gun_smith_table.authors")
                                 .append(Component.literal(StringUtils.join(authors, ", ")).withStyle(ChatFormatting.DARK_GRAY)),
-                        offsetX, offsetY, ChatFormatting.DARK_GRAY.getColor(), false);
+                        offsetX, offsetY, ARGB.opaque(TextColor.DARK_GRAY.getValue()), false);
                 offsetY += 12;
             }
 
             gui.text(font, Component.translatable("gui.tacz.gun_smith_table.date")
                             .append(Component.literal(packInfo.getDate()).withStyle(ChatFormatting.DARK_GRAY)),
-                    offsetX, offsetY, ChatFormatting.DARK_GRAY.getColor(), false);
+                    offsetX, offsetY, ARGB.opaque(TextColor.DARK_GRAY.getValue()), false);
 
             poseStack.popMatrix();
         } else {
