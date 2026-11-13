@@ -1,5 +1,6 @@
 package com.tacz.guns.client.event;
 
+import com.tacz.guns.GunMod;
 import com.tacz.guns.api.client.animation.statemachine.AnimationStateMachine;
 import com.tacz.guns.api.client.other.KeepingItemRenderer;
 import com.tacz.guns.api.item.IGun;
@@ -9,14 +10,27 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import com.tacz.guns.client.renderer.item.ItemAnimationRendererRegistry;
 
-//@EventBusSubscriber(value = Dist.CLIENT, modid = GunMod.MOD_ID)
+/**
+ * 第一人称枪械渲染入口。
+ *
+ * <p>M40 之后这段代码一直被注释掉（`getCustomRenderer` 被 26.3 删除后没有替代入口），
+ * M56 把渲染器改成提交式、M57 把它接回 {@link RenderHandEvent}：
+ * 26.3 的事件已提供 {@code getSubmitNodeCollector()}，正好是
+ * {@code AnimateGeoItemRenderer#renderFirstPerson} 需要的参数。
+ *
+ * <p>注意：本类只接管**主手物品是枪**的情形；其他物品原样交回原版渲染。
+ */
+@EventBusSubscriber(value = Dist.CLIENT, modid = GunMod.MOD_ID)
 public class FirstPersonRenderEvent {
     private static AnimationStateMachine<?> lastStateMachine = null;
 
-//    @SubscribeEvent
+    @SubscribeEvent
     public static void onRenderHand(RenderHandEvent event) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
