@@ -151,13 +151,13 @@ dependencies {
     compileOnly(libs.modrinth.carry.on)
     compileOnly(libs.modrinth.sodium)
 
-    // ---- M7: ONE remaining compile-time bridge - NOT FOR RELEASE ----------
-    // simplebedrockmodel is NOT an optional compat integration. Verified in
-    // M7: 16 core files import its Bedrock model / mesh / particle API
-    // directly (client/model, client/renderer, client/particle, util/time).
-    // Dropping this jar does not "disable a compatibility layer", it removes
-    // the renderer's foundation. Keep it explicitly named until that layer
-    // is inlined or forked for 26.3. Toggle: coreRender.legacyBridge.
+    // ---- M7 -> M58: SBM bridge CLOSED (coreRender.legacyBridge=false) ------
+    // M58 inlined the remaining SimpleBedrockModel classes (164 upstream
+    // sources, LGPL-3.0 provenance headers) and stripped / degraded the
+    // 1.21.1-only render + compat paths. compileJava with the bridge disabled
+    // is verified BUILD SUCCESSFUL / 0 errors, so this jar is needed neither
+    // at compile time nor at runtime. The block stays inactive here only for
+    // M6/M7 baseline diffing; NEVER re-enable for a release.
     if (project.findProperty("coreRender.legacyBridge")?.toString() == "true") {
         compileOnly(libs.bridge.simplebedrockmodel)
     }
