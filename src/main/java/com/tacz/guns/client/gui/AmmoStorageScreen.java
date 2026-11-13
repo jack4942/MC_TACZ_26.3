@@ -2,7 +2,7 @@ package com.tacz.guns.client.gui;
 
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.minecraft.client.renderer.RenderPipelines;
-import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.input.MouseButtonEvent;
 import com.tacz.guns.inventory.AmmoStorageEntry;
 import com.tacz.guns.inventory.AmmoStorageMenu;
 import com.tacz.guns.network.NetworkHandler;
@@ -20,6 +20,7 @@ import java.util.List;
 
 public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> {
     private static final Identifier CONTAINER_LOCATION = Identifier.parse("textures/gui/container/generic_54.png");
+    private static final Identifier SLOT_HIGHLIGHT_BACK_SPRITE = Identifier.withDefaultNamespace("container/slot_highlight_back");
     private static final int CONTAINER_ROWS = AmmoStorageMenu.STORAGE_ROWS;
     private int virtualClickButton = -1;
 
@@ -29,8 +30,8 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
     }
 
     @Override
-    protected void renderBg(GuiGraphicsExtractor graphics, float partialTick, int mouseX, int mouseY) {
-        RenderSystem.setShaderColor(1, 1, 1, 1);
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(graphics, mouseX, mouseY, partialTick);
         int storageHeight = CONTAINER_ROWS * 18 + 17 + AmmoStorageMenu.STATUS_HEIGHT;
         graphics.blit(RenderPipelines.GUI_TEXTURED, CONTAINER_LOCATION, leftPos, topPos, 0, 0, imageWidth, 17, 256, 256);
         graphics.blit(RenderPipelines.GUI_TEXTURED, CONTAINER_LOCATION, leftPos, topPos + 17, 0.0F, 7.0F, imageWidth, AmmoStorageMenu.STATUS_HEIGHT, imageWidth, 1, 256, 256);
@@ -49,15 +50,8 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
         if (hovered >= 0) {
             int x = leftPos + AmmoStorageMenu.INVENTORY_X + hovered % AmmoStorageMenu.STORAGE_COLUMNS * 18;
             int y = topPos + AmmoStorageMenu.STORAGE_Y + hovered / AmmoStorageMenu.STORAGE_COLUMNS * 18;
-            renderSlotHighlight(graphics, x, y, 0);
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_HIGHLIGHT_BACK_SPRITE, x - 4, y - 4, 24, 24);
         }
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        renderTooltip(graphics, mouseX, mouseY);
     }
 
     @Override
@@ -76,15 +70,16 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
             tooltip.add(Component.translatable("gui.tacz.ammo_storage.count", entry.count()).withStyle(ChatFormatting.GRAY));
             tooltip.add(Component.translatable("gui.tacz.ammo_storage.remaining", entry.remainingCapacity())
                     .withStyle(entry.remainingCapacity() == 0 ? ChatFormatting.RED : ChatFormatting.GRAY));
-            graphics.renderTooltip(font, tooltip, entry.sample().getTooltipImage(), entry.sample(), mouseX, mouseY);
+            graphics.setTooltipForNextFrame(font, tooltip, entry.sample().getTooltipImage(), entry.sample(), mouseX, mouseY);
             return;
         }
         super.extractTooltip(graphics, mouseX, mouseY);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        int cell = getVirtualCell(mouseX, mouseY);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        int cell = getVirtualCell(event.x(), event.y());
+        int button = event.button();
         if (cell >= 0 && (button == 0 || button == 1)) {
             int entryId = cell < menu.getEntries().size() ? menu.getEntries().get(cell).id() : -1;
             AmmoStorageMenu.Action action = Minecraft.getInstance().hasShiftDown() ? AmmoStorageMenu.Action.QUICK_MOVE
@@ -93,21 +88,21 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
             virtualClickButton = button;
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        return virtualClickButton >= 0 || super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        return virtualClickButton >= 0 || super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == virtualClickButton) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.button() == virtualClickButton) {
             virtualClickButton = -1;
             return true;
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     private int getVirtualCell(double mouseX, double mouseY) {

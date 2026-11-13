@@ -2,7 +2,7 @@ package com.tacz.guns.client.gui.overlay;
 
 import org.joml.Matrix3x2fStack;
 import net.minecraft.client.renderer.RenderPipelines;
-import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.util.ARGB;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
@@ -24,7 +24,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.neoforged.neoforge.client.gui.GuiLayer;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
@@ -147,24 +146,21 @@ public class GunHudOverlay implements GuiLayer {
         poseStack.popMatrix();
 
         // 图标渲染
-        RenderSystem.enableDepthTest();
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
 
         // 获取图标
         Identifier hudTexture = display.getHUDTexture();
         @Nullable Identifier hudEmptyTexture = display.getHudEmptyTexture();
 
+        int hudColor = -1;
         if (ammoCount <= 0 || overheatLocked) {
             if (hudEmptyTexture == null) {
-                RenderSystem.setShaderColor(1, 0.3f, 0.3f, 1);
+                hudColor = ARGB.colorFromFloat(1F, 1F, 0.3F, 0.3F);
             } else {
                 hudTexture = hudEmptyTexture;
             }
         }
         // 渲染枪械图标
-        graphics.blit(RenderPipelines.GUI_TEXTURED, hudTexture, width - 117, height - 44, 0, 0, 39, 13, 39, 13);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, hudTexture, width - 117, height - 44, 0, 0, 39, 13, 39, 13, hudColor);
 
         // 渲染开火模式图标
         FireMode fireMode = IGun.getMainHandFireMode(player);
@@ -173,7 +169,6 @@ public class GunHudOverlay implements GuiLayer {
             case BURST -> BURST;
             default -> SEMI;
         };
-        RenderSystem.setShaderColor(1, 1, 1, 1);
         graphics.blit(RenderPipelines.GUI_TEXTURED, fireModeTexture, (int) (width - 68.5 + mc.font.width(currentAmmoCountText) * 1.5), height - 38, 0, 0, 10, 10, 10, 10);
     }
 
