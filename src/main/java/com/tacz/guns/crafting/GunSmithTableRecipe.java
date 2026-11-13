@@ -9,7 +9,10 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.PlacementInfo;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeBookCategories;
+import net.minecraft.world.item.crafting.RecipeBookCategory;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
@@ -47,27 +50,45 @@ public class GunSmithTableRecipe implements Recipe<SmithingRecipeInput> {
 
     @Override
     @Deprecated
-    public ItemStack assemble(SmithingRecipeInput smithingRecipeInput, HolderLookup.Provider provider) {
+    public ItemStack assemble(SmithingRecipeInput smithingRecipeInput) {
         return ItemStack.EMPTY;
     }
 
     @Override
-    public boolean canCraftInDimensions(int pWidth, int pHeight) {
+    public boolean showNotification() {
         return true;
     }
 
     @Override
+    public String group() {
+        return "";
+    }
+
+    @Override
+    public PlacementInfo placementInfo() {
+        // M49: 26.3 用 PlacementInfo 表达配方布局；工作台配方不在原版合成格中摆放。
+        return PlacementInfo.NOT_PLACEABLE;
+    }
+
+    @Override
+    public RecipeBookCategory recipeBookCategory() {
+        return RecipeBookCategories.SMITHING;
+    }
+
+    /**
+     * 26.3 已把 getResultItem 移出 Recipe 接口，此处仅保留给 GunSmithTableMenu / JEI 使用。
+     */
     public ItemStack getResultItem(HolderLookup.Provider provider) {
         return this.result.getResult().copy();
     }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<? extends Recipe<SmithingRecipeInput>> getSerializer() {
         return ModRecipe.GUN_SMITH_TABLE_RECIPE_SERIALIZER.get();
     }
 
     @Override
-    public RecipeType<?> getType() {
+    public RecipeType<? extends Recipe<SmithingRecipeInput>> getType() {
         return ModRecipe.GUN_SMITH_TABLE_CRAFTING.get();
     }
 
