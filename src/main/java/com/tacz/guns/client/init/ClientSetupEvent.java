@@ -12,6 +12,7 @@ import com.tacz.guns.client.input.*;
 import com.tacz.guns.client.renderer.item.AmmoItemRenderer;
 import com.tacz.guns.client.renderer.item.AttachmentItemRenderer;
 import com.tacz.guns.client.renderer.item.GunSmithTableItemRenderer;
+import com.tacz.guns.client.renderer.item.TaczBedrockItemModel;
 import com.tacz.guns.client.renderer.scope.ScopeLensRenderer;
 import com.tacz.guns.client.resource.ClientAssetsManager;
 import com.tacz.guns.client.sound.SoundPlayManager;
@@ -31,6 +32,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterItemModelsEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -40,6 +42,19 @@ import static net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR;
 
 @EventBusSubscriber(value = Dist.CLIENT, modid = GunMod.MOD_ID)
 public class ClientSetupEvent {
+    /**
+     * M59：注册 26.3 数据驱动物品模型 type。{@code ItemModelResolver} 靠
+     * {@code DataComponents.ITEM_MODEL}（默认＝物品注册 id）查
+     * {@code assets/tacz/items/<id>.json}，所以每个 TaCZ 物品都必须有对应的 items JSON，
+     * 否则 {@code ModelManager#getItemModel} 会退化成紫黑 missing model。
+     * 该事件是 mod bus 事件，与 {@link FMLClientSetupEvent} 同属本类已有的订阅总线。
+     */
+    @SubscribeEvent
+    public static void onRegisterItemModels(RegisterItemModelsEvent event) {
+        event.register(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, TaczBedrockItemModel.TYPE_NAME),
+                TaczBedrockItemModel.Unbaked.MAP_CODEC);
+    }
+
     @SubscribeEvent
     public static void onClientSetup(RegisterKeyMappingsEvent event) {
         // 注册键位

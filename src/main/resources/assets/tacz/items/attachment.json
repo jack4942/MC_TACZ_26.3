@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "tacz:bedrock",
+    "renderer": "attachment"
+  }
+}
