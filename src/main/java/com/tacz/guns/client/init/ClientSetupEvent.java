@@ -99,9 +99,9 @@ public class ClientSetupEvent {
 		event.enqueueWork(ARCompat::init);
 
         Minecraft minecraft = Minecraft.getInstance();
-        AmmoItemRenderer.INSTANCE = new AmmoItemRenderer(minecraft.getBlockEntityRenderDispatcher(), minecraft.getEntityModels());
-        AttachmentItemRenderer.INSTANCE = new AttachmentItemRenderer(minecraft.getBlockEntityRenderDispatcher(), minecraft.getEntityModels());
-        GunSmithTableItemRenderer.INSTANCE = new GunSmithTableItemRenderer(minecraft.getBlockEntityRenderDispatcher(), minecraft.getEntityModels());
+        AmmoItemRenderer.INSTANCE = new AmmoItemRenderer();
+        AttachmentItemRenderer.INSTANCE = new AttachmentItemRenderer();
+        GunSmithTableItemRenderer.INSTANCE = new GunSmithTableItemRenderer();
     }
 
     @SubscribeEvent

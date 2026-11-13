@@ -4,7 +4,6 @@ import com.tacz.guns.api.client.animation.statemachine.AnimationStateMachine;
 import com.tacz.guns.api.client.other.KeepingItemRenderer;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer;
-import com.tacz.guns.compat.iris.IrisCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
@@ -58,10 +57,7 @@ public class FirstPersonRenderEvent {
                 renderer.tryInit(stack, player, event.getPartialTick());
             }
 
-			// 防止内存泄漏
-			IrisCompat.endBatch(Minecraft.getInstance().renderBuffers().bufferSource());
-
-            renderer.renderFirstPerson(player, stack, transformType, event.getPoseStack(), event.getMultiBufferSource(),
+            renderer.renderFirstPerson(player, stack, transformType, event.getPoseStack(), event.getSubmitNodeCollector(),
                     event.getPackedLight(), event.getPartialTick());
             event.setCanceled(true);
         }

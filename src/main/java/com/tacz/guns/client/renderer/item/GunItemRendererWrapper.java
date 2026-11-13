@@ -1,11 +1,9 @@
 package com.tacz.guns.client.renderer.item;
 
-import com.github.mcmodderanchor.simplebedrockmodel.v1.client.handler.FirstPersonRenderHandler;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.common.resource.pojo.ParticleEffectData;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.firstperson.FirstPersonParticleSystem;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.animation.statemachine.LuaAnimationStateMachine;
@@ -18,7 +16,6 @@ import com.tacz.guns.client.animation.statemachine.GunAnimationStateContext;
 import com.tacz.guns.client.event.CameraSetupEvent;
 import com.tacz.guns.client.event.FirstPersonRenderGunEvent;
 import com.tacz.guns.client.model.BedrockGunModel;
-import com.tacz.guns.client.model.IFunctionalRenderer;
 import com.tacz.guns.client.model.SlotModel;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.model.functional.MuzzleFlashRender;
@@ -26,13 +23,14 @@ import com.tacz.guns.client.model.functional.ShellRender;
 import com.tacz.guns.client.particle.MuzzleParticleManager;
 import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.util.FirstPersonRenderMath;
+import com.tacz.guns.client.util.ItemSlotGeometry;
 import com.tacz.guns.client.util.ParticleRenderMath;
 import com.tacz.guns.util.RenderDistance;
 import com.tacz.guns.util.math.MathUtil;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
@@ -173,7 +171,7 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
     }
 
     @Override
-    public void renderFirstPerson(LocalPlayer player, ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, MultiBufferSource bufferSource,
+    public void renderFirstPerson(LocalPlayer player, ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, SubmitNodeCollector collector,
                                   int light, float partialTick) {
         if (!(stack.getItem() instanceof IGun)) {
             return;
@@ -221,26 +219,10 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             // 应用持枪姿态变换，如第一人称摄像机定位
             FirstPersonRenderGunEvent.applyFirstPersonGunTransform(player, stack, poseStack, gunModel, partialTick);
 
-            InteractionHand particleHand = ctx == ItemDisplayContext.FIRST_PERSON_LEFT_HAND
-                    ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-            gunModel.setParticleWindowRenderer(new IFunctionalRenderer() {
-                @Override
-                public void render(PoseStack poseStack1, VertexConsumer vertexBuffer1, ItemDisplayContext transformType1, int light1, int overlay1) {
-                }
-
-                @Override
-                public void render(PoseStack poseStack1, VertexConsumer vertexBuffer1, ItemDisplayContext transformType1, int light1, int overlay1, MultiBufferSource particleBuffer) {
-                    Matrix4f basePose = MuzzleParticleManager.getBasePose(particleHand);
-                    if (basePose == null) {
-                        return;
-                    }
-                    poseStack1.pushPose();
-                    poseStack1.last().pose().set(basePose);
-                    // 枪口照明只作用于模型；烟雾仍读取原始环境光，火光粒子自身保持全亮。
-                    FirstPersonRenderHandler.renderParticlesNow(particleHand, poseStack1, particleBuffer, light, partialTick);
-                    poseStack1.popPose();
-                }
-            });
+            // M56 / D1：SBM 1.21.1 的第一人称粒子渲染层（FirstPersonParticleSystem 与
+            // ParticleRenderer）方法签名全部引用已删除的 MultiBufferSource，26.3 下无法调用。
+            // 模板窗口粒子渲染器因此不再设置：第一人称枪口火光/烟雾粒子暂停显示，
+            // 第三人称世界粒子（WorldEmitterManager）不受影响。恢复需按 26.3 两阶段重写该层。
 
             // 开启第一人称弹壳和火焰渲染
             MuzzleFlashRender.isSelf = true;
@@ -252,13 +234,12 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             }
             InteractionHand hand = ctx == ItemDisplayContext.FIRST_PERSON_LEFT_HAND
                     ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-            MuzzleParticleManager.spawnAndBind(FirstPersonRenderHandler.getParticleSystem(), poseStack, gunModel, hand, pendingParticles);
             // 调用枪械模型渲染
             RenderType renderType = display.enablesTransparency()
                     ? RenderTypes.entityTranslucent(display.getModelTexture())
                     : RenderTypes.entityCutout(display.getModelTexture());
             int modelLight = MuzzleParticleManager.getFirstPersonModelLight(stack, light);
-            gunModel.render(poseStack, stack, ctx, renderType, modelLight, OverlayTexture.NO_OVERLAY, bufferSource);
+            gunModel.submit(poseStack, stack, ctx, renderType, modelLight, OverlayTexture.NO_OVERLAY, collector);
             // 缓存枪口位置，为第一人称曳光弹渲染作准备
             cacheMuzzlePosition(poseStack, gunModel);
             // 创建并绑定第一人称枪口 snowstorm 粒子（火光/烟雾）
@@ -277,8 +258,11 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
     /**
      * 第一人称粒子由本渲染器在枪体渲染的模板窗口内自行渲染（让粒子被镜内剔除），
      * SBM 因此跳过事件末尾的自动粒子渲染，避免双重绘制。
+     *
+     * <p>M56：不再实现 {@code IFPGeoItemRenderer}，本方法与
+     * {@link #updateParticleEmitterTransforms} 保留为普通方法，等第一人称粒子渲染层
+     * （SBM 的 {@code FirstPersonParticleSystem} / {@code ParticleRenderer}）移植到 26.3 两阶段后挂回。
      */
-    @Override
     public boolean renderParticlesInModelWindow() {
         return true;
     }
@@ -302,13 +286,12 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
     /**
      * SBM 第一人称粒子系统在渲染枪体前调用：捕获当前 pass 的基准矩阵，供粒子绑定变换使用。
      */
-    @Override
     public void updateParticleEmitterTransforms(FirstPersonParticleSystem system, PoseStack poseStack, InteractionHand hand) {
         MuzzleParticleManager.captureBasePose(hand, poseStack.last().pose());
     }
 
     @Override
-    public void renderByItem(@Nonnull ItemStack stack, @Nonnull ItemDisplayContext transformType, @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource pBuffer,
+    public void renderByItem(@Nonnull ItemStack stack, @Nonnull ItemDisplayContext transformType, @Nonnull PoseStack poseStack, @Nonnull SubmitNodeCollector collector,
                              int pPackedLight, int pPackedOverlay) {
         if (!(stack.getItem() instanceof IGun)) {
             return;
@@ -326,22 +309,12 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             }
             // GUI 特殊渲染
             if (transformType == GUI) {
-                renderSlotTexture(poseStack, pBuffer, pPackedLight, pPackedOverlay, gunIndex.getSlotTexture());
+                renderSlotTexture(poseStack, collector, pPackedLight, pPackedOverlay, gunIndex.getSlotTexture());
                 return;
             }
 
-            // vbo
+            // M56：SBM v2 静态网格（VBO）路径在 26.3 尚不可用（见交接文档），一律走普通模型提交。
             boolean outsideHighPolyDistance = !RenderDistance.inRenderHighPolyModelDistance(poseStack);
-            StaticGunRenderResult vbo = ExternalGunItemVboRenderer.tryRender(
-                    stack, transformType, outsideHighPolyDistance,
-                    poseStack, pBuffer, pPackedLight, pPackedOverlay
-            );
-
-            if (vbo.status() != StaticGunRenderResult.Status.UNSUPPORTED) {
-                return;
-            }
-
-            // 回退
             BedrockGunModel gunModel;
             Identifier gunTexture;
             Pair<BedrockGunModel, Identifier> lodModel = gunIndex.getLodModel();
@@ -354,7 +327,7 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
                 gunTexture = lodModel.getRight();
             }
             if (gunModel == null) {
-                renderSlotTexture(poseStack, pBuffer, pPackedLight, pPackedOverlay, gunIndex.getSlotTexture());
+                renderSlotTexture(poseStack, collector, pPackedLight, pPackedOverlay, gunIndex.getSlotTexture());
                 return;
             }
             GunItemTransforms.apply(transformType, gunIndex.getTransform().getScale(), gunModel, poseStack);
@@ -362,7 +335,7 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             float alpha = ItemPreviewRenderContext.alpha();
             RenderType renderType = ItemPreviewRenderContext.isPreview() ? RenderTypes.entityTranslucent(gunTexture) : RenderTypes.entityCutout(gunTexture);
             
-            gunModel.render(poseStack, stack, transformType, renderType, pPackedLight, pPackedOverlay, 1.0F, 1.0F, 1.0F, alpha, pBuffer);
+            gunModel.submit(poseStack, stack, transformType, renderType, pPackedLight, pPackedOverlay, 1.0F, 1.0F, 1.0F, alpha, collector);
 
             // 第三人称持枪渲染：捕获枪口世界坐标，触发第三人称枪口粒子
             if (transformType == THIRD_PERSON_RIGHT_HAND) {
@@ -370,7 +343,7 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             }
         }, () -> {
             // 没有这个 gunID，渲染个错误材质提醒别人
-            renderSlotTexture(poseStack, pBuffer, pPackedLight, pPackedOverlay, MissingTextureAtlasSprite.getLocation());
+            renderSlotTexture(poseStack, collector, pPackedLight, pPackedOverlay, MissingTextureAtlasSprite.getLocation());
         });
 
         poseStack.popPose();
@@ -400,11 +373,11 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
         onMuzzleRendered(currentEntity, muzzleWorld);
     }
 
-    private static void renderSlotTexture(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay, Identifier texture) {
+    private static void renderSlotTexture(PoseStack poseStack, SubmitNodeCollector collector, int packedLight, int packedOverlay, Identifier texture) {
         poseStack.translate(0.5, 1.5, 0.5);
         poseStack.rotate(Axis.ZN.rotationDegrees(180));
-        VertexConsumer buffer = bufferSource.getBuffer(RenderTypes.entityTranslucent(texture));
-        SLOT_GUN_MODEL.renderToBuffer(poseStack, buffer, packedLight, packedOverlay, net.minecraft.util.ARGB.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
+        ItemSlotGeometry.submitGuiSlot(collector, poseStack, RenderTypes.entityTranslucent(texture),
+                packedLight, packedOverlay, SLOT_GUN_MODEL, ItemPreviewRenderContext.alpha());
     }
 
 }

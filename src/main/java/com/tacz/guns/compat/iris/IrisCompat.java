@@ -1,7 +1,5 @@
 package com.tacz.guns.compat.iris;
 
-import net.minecraft.client.renderer.MultiBufferSource;
-
 /**
  * M7 compile-time stub.
  *
@@ -24,10 +22,6 @@ public final class IrisCompat {
     public static void initCompat() {
     }
 
-    public static MultiBufferSource getHandBufferSource() {
-        return null;
-    }
-
     public static boolean isPackInUseQuick() {
         return false;
     }
@@ -40,7 +34,5 @@ public final class IrisCompat {
         return false;
     }
 
-    public static boolean endBatch(MultiBufferSource bufferSource) {
-        return false;
-    }
+    // M56：getHandBufferSource() / endBatch(MultiBufferSource) 随 26.3 删除 MultiBufferSource 一并消失。
 }

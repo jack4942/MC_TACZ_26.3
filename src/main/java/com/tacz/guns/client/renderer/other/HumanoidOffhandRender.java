@@ -7,8 +7,8 @@ import com.tacz.guns.client.resource.pojo.display.gun.LayerGunShow;
 import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.util.math.MathUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -19,15 +19,15 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 public class HumanoidOffhandRender {
-    public static void renderGun(LivingEntity entity, PoseStack matrixStack, MultiBufferSource buffer, int packedLight) {
+    public static void renderGun(LivingEntity entity, PoseStack matrixStack, SubmitNodeCollector collector, int packedLight) {
         if (RenderConfig.DISABLE_THIRD_PERSON_OFFHAND_AND_HOTBAR_GUN_RENDER.get()) {
             return;
         }
-        renderOffhandGun(entity, matrixStack, buffer, packedLight);
-        renderHotbarGun(entity, matrixStack, buffer, packedLight);
+        renderOffhandGun(entity, matrixStack, collector, packedLight);
+        renderHotbarGun(entity, matrixStack, collector, packedLight);
     }
 
-    private static void renderOffhandGun(LivingEntity entity, PoseStack matrixStack, MultiBufferSource buffer, int packedLight) {
+    private static void renderOffhandGun(LivingEntity entity, PoseStack matrixStack, SubmitNodeCollector collector, int packedLight) {
         ItemStack itemStack = entity.getOffhandItem();
         if (itemStack.isEmpty()) {
             return;
@@ -38,11 +38,11 @@ public class HumanoidOffhandRender {
         }
         TimelessAPI.getGunDisplay(itemStack).ifPresent(index -> {
             LayerGunShow offhandShow = index.getOffhandShow();
-            renderGunItem(entity, matrixStack, buffer, packedLight, itemStack, offhandShow);
+            renderGunItem(entity, matrixStack, collector, packedLight, itemStack, offhandShow);
         });
     }
 
-    private static void renderHotbarGun(LivingEntity entity, PoseStack matrixStack, MultiBufferSource buffer, int packedLight) {
+    private static void renderHotbarGun(LivingEntity entity, PoseStack matrixStack, SubmitNodeCollector collector, int packedLight) {
         if (!(entity instanceof Player player)) {
             return;
         }
@@ -52,11 +52,11 @@ public class HumanoidOffhandRender {
                 continue;
             }
             ItemStack stack = inventory.getItem(i);
-            renderHotbarGun(entity, matrixStack, buffer, packedLight, stack, i);
+            renderHotbarGun(entity, matrixStack, collector, packedLight, stack, i);
         }
     }
 
-    private static void renderHotbarGun(LivingEntity entity, PoseStack matrixStack, MultiBufferSource buffer, int packedLight, ItemStack itemStack, int inventoryIndex) {
+    private static void renderHotbarGun(LivingEntity entity, PoseStack matrixStack, SubmitNodeCollector collector, int packedLight, ItemStack itemStack, int inventoryIndex) {
         if (itemStack.isEmpty()) {
             return;
         }
@@ -73,12 +73,11 @@ public class HumanoidOffhandRender {
                 return;
             }
             LayerGunShow gunShow = hotbarShow.get(inventoryIndex);
-            renderGunItem(entity, matrixStack, buffer, packedLight, itemStack, gunShow);
+            renderGunItem(entity, matrixStack, collector, packedLight, itemStack, gunShow);
         });
     }
 
-    private static void renderGunItem(LivingEntity entity, PoseStack matrixStack, MultiBufferSource buffer, int packedLight, ItemStack itemStack, LayerGunShow offhandShow) {
-        ItemRenderer renderer = Minecraft.getInstance().getItemRenderer();
+    private static void renderGunItem(LivingEntity entity, PoseStack matrixStack, SubmitNodeCollector collector, int packedLight, ItemStack itemStack, LayerGunShow offhandShow) {
         Vector3f pos = offhandShow.getPos();
         Vector3f rotate = offhandShow.getRotate();
         Vector3f scale = offhandShow.getScale();
@@ -88,7 +87,12 @@ public class HumanoidOffhandRender {
         Quaternionf rotation = new Quaternionf();
         MathUtil.toQuaternion((float) Math.toRadians(rotate.x), (float) Math.toRadians(rotate.y), (float) Math.toRadians(rotate.z), rotation);
         matrixStack.rotate(rotation);
-        renderer.renderStatic(itemStack, ItemDisplayContext.FIXED, packedLight, OverlayTexture.NO_OVERLAY, matrixStack, buffer, entity.level(), entity.getId());
+        // 26.3: ItemRenderer#renderStatic 与 Minecraft#getItemRenderer 均删除，
+        // 改为「解析成 ItemStackRenderState 再提交」的两阶段写法（与原版 ItemInHandLayer 同款）。
+        ItemStackRenderState itemState = new ItemStackRenderState();
+        Minecraft.getInstance().getItemModelResolver().updateForTopItem(itemState, itemStack,
+                ItemDisplayContext.FIXED, entity.level(), null, entity.getId());
+        itemState.submit(matrixStack, collector, packedLight, OverlayTexture.NO_OVERLAY, 0);
         matrixStack.popPose();
     }
 }

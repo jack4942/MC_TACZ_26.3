@@ -1,7 +1,6 @@
 package com.tacz.guns.client.renderer.item;
 
 import com.github.mcmodderanchor.simplebedrockmodel.v1.client.animation.IFPAnimationInstance;
-import com.github.mcmodderanchor.simplebedrockmodel.v1.client.renderer.IFPGeoItemRenderer;
 import com.maydaymemory.mae.basic.DummyPose;
 import com.maydaymemory.mae.basic.Pose;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -19,8 +18,7 @@ import com.tacz.guns.util.math.MathUtil;
 import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -45,16 +43,21 @@ import java.util.List;
  * @param <M> 基岩版模型
  * @param <CTX> 动画状态机上下文
  */
-public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX extends ItemAnimationStateContext>
-        extends BlockEntityWithoutLevelRenderer implements IFPGeoItemRenderer {
+/**
+ * 抽象的基岩版动画物品模型渲染器。
+ *
+ * <p>M56 起不再实现 SBM 1.21.1 的 {@code IFPGeoItemRenderer}：该接口的抽象方法
+ * {@code renderFirstPerson(..., MultiBufferSource, ...)} 引用了 26.3 已删除的
+ * {@code MultiBufferSource}，任何实现类都会被 javac 判为「未覆盖抽象方法」。
+ * 因此第一人称入口改为本类自己声明的 {@code renderFirstPerson(..., SubmitNodeCollector, ...)}，
+ * 由 TaCZ 自己的 {@code FirstPersonRenderEvent} 驱动；其余 SBM 钩子方法保留为普通方法，
+ * 待 SBM 的 26.3 分支就绪后再挂回接口。
+ */
+public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX extends ItemAnimationStateContext> {
     @Nullable
     protected LuaAnimationStateMachine<CTX> stateMachine;
     protected M model;
     public Identifier textureLocation;
-
-    public AnimateGeoItemRenderer() {
-        super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
-    }
 
     public void setModel(M model) {
         this.model = model;
@@ -213,8 +216,13 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
     /**
      * 渲染第一人称，暂时只用于玩家，入口参见 {@link com.tacz.guns.client.event.FirstPersonRenderEvent}
      */
-    @Override
-    public void renderFirstPerson(LocalPlayer player, ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, MultiBufferSource bufferSource,
+    /**
+     * 第一人称渲染入口。26.3 起 {@code MultiBufferSource} 已删除，改收
+     * {@link SubmitNodeCollector}；SBM 1.21.1 的 {@code IFPGeoItemRenderer} 因此无法被真正实现
+     * （其抽象方法签名引用已删除的类），故本方法不再是 {@code @Override}。
+     * 调用方为 TaCZ 自己的第一人称钩子，见 {@code FirstPersonRenderEvent}。
+     */
+    public void renderFirstPerson(LocalPlayer player, ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, SubmitNodeCollector collector,
                                   int light, float partialTick) {
         M model = getModel(stack);
         if (model != null) {
@@ -249,7 +257,7 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
                 stateMachine.update();
             }
 
-            model.render(poseStack, ctx, getRenderType(stack), light, OverlayTexture.NO_OVERLAY, bufferSource);
+            model.submit(poseStack, ctx, getRenderType(stack), light, OverlayTexture.NO_OVERLAY, collector);
 
             // 渲染结束后清除动画变换
             model.cleanAnimationTransform();
@@ -258,8 +266,7 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
     }
 
     @ParametersAreNonnullByDefault
-    @Override
-    public void renderByItem(ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, MultiBufferSource bufferSource,
+    public void renderByItem(ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, SubmitNodeCollector collector,
                              int light, int overlay) {
         if (ctx.firstPerson()) return;
         M model = getModel(stack);
@@ -269,9 +276,9 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
             poseStack.translate(0.5, 1.5f, 0.5);
             // 基岩版模型是上下颠倒的，需要翻转过来。
             poseStack.rotate(Axis.ZP.rotationDegrees(180f));
-            model.render(poseStack, ctx, RenderTypes.entityCutout(
+            model.submit(poseStack, ctx, RenderTypes.entityCutout(
                     getTextureLocation(stack)
-            ), light, overlay, bufferSource);
+            ), light, overlay, collector);
             poseStack.popPose();
         }
     }
@@ -319,13 +326,11 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
         poseStack.translate(0, -1.5f, 0);
     }
 
-    @Override
     public long getPutAwayDuration(ItemStack stack) {
         return this.getPutAwayTime(stack);
     }
 
     @Nullable
-    @Override
     public IFPAnimationInstance createAnimationInstance(ItemStack stack, Entity entity) {
         return new IFPAnimationInstance() {
             private boolean drawn = false;
@@ -390,7 +395,6 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
         };
     }
 
-    @Override
     public boolean isSameItem(ItemStack oldStack, ItemStack newStack) {
         if (oldStack.getItem() instanceof IAnimationItem item) {
             return item.isSame(oldStack, newStack);
@@ -398,7 +402,6 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
         return ItemStack.matches(oldStack, newStack);
     }
 
-    @Override
     public boolean blockOffhandRender() {
         return true;
     }

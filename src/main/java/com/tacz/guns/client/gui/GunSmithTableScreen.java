@@ -42,6 +42,9 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Util;
+import com.mojang.blaze3d.Blaze3D;
+
+import java.net.URI;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -49,7 +52,6 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.network.chat.Component;
@@ -463,12 +465,15 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 }
                 String url = packInfo.getUrl();
                 if (StringUtils.isNotBlank(url) && minecraft != null) {
+                    // 26.3: Util.OS#openUri(String) 与 ConfirmLinkScreen(String) 均已删除，
+                    // 改为 Blaze3D.openUri(URI) + ConfirmLinkScreen(BooleanConsumer, URI, boolean)。
+                    URI uri = URI.create(url);
                     minecraft.gui.setScreen(new ConfirmLinkScreen(yes -> {
                         if (yes) {
-                            Util.getPlatform().openUri(url);
+                            Blaze3D.openUri(uri);
                         }
                         minecraft.gui.setScreen(this);
-                    }, url, false));
+                    }, uri, false));
                 }
             }
         }));
@@ -618,7 +623,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         graphics.text(font, Component.translatable("gui.tacz.gun_smith_table.ingredient"), leftPos + 254, topPos + 50, 0x555555, false);
         drawModCenteredString(graphics, font, Component.translatable("gui.tacz.gun_smith_table.craft"), leftPos + 312, topPos + 167, this.selectedRecipe != null ? 0xFFFFFF : 0x888888);
         if (!this.filterEnabled && this.selectedRecipe != null) {
-            this.renderLeftModel(this.selectedRecipe.value());
+            this.renderLeftModel(graphics, this.selectedRecipe.value());
             this.renderPackInfo(graphics, this.selectedRecipe);
             graphics.text(font, Component.translatable("gui.tacz.gun_smith_table.count", this.selectedRecipe.value().getResult().getResult().getCount()), leftPos + 254, topPos + 140, 0x555555, false);
         }
@@ -626,7 +631,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             renderIngredient(graphics);
         }
         this.renderables.stream().filter(w -> w instanceof ResultButton)
-                .forEach(w -> ((ResultButton) w).renderTooltips(stack -> graphics.renderTooltip(font, stack, mouseX, mouseY)));
+                .forEach(w -> ((ResultButton) w).renderTooltips(stack -> graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY)));
         this.renderIngredientTooltip(graphics, mouseX, mouseY);
     }
 
@@ -724,7 +729,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 int itemIndex = ((int) (GunTime.nowMillis() / 1_000)) % items.length;
                 ItemStack item = items[itemIndex];
 
-                gui.renderFakeItem(item, offsetX, offsetY);
+                gui.fakeItem(item, offsetX, offsetY);
 
                 Matrix3x2fStack poseStack = gui.pose();
                 poseStack.pushMatrix();
@@ -795,53 +800,23 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         return tooltip;
     }
 
-    @SuppressWarnings("deprecation")
-    private void renderLeftModel(GunSmithTableRecipe recipe) {
-        float rotationPeriod = 8f;
+    /**
+     * 工作台左侧的「成品预览」。
+     *
+     * <p>旧实现是「{@code RenderSystem.enableScissor} + {@code getModelViewStack} 手工压矩阵 +
+     * {@code Lighting.setupForFlatItems} + {@code ItemRenderer#renderStatic}」，让枪械模型原地旋转。
+     * 26.3 把上述 API 全部删除：GUI 走两阶段渲染，{@code GuiGraphicsExtractor} 只提供
+     * {@code item(...)} / {@code fakeItem(...)}（内部解析成 {@code ItemStackRenderState} 并交给
+     * {@code GuiRenderState}），**没有**「提交任意 PoseStack 自定义几何」的入口。
+     *
+     * <p>因此本方法退化为 2D 物品图标（等价于 26.3 原版容器界面里的成品槽位）。
+     * 旋转 3D 预览要等数据驱动物品模型（items JSON + {@code SpecialModelRenderer}）与 GUI 自定义
+     * 几何通道就绪后再恢复，详见 out/d1-item-render-plan-26.3.md。
+     */
+    private void renderLeftModel(GuiGraphicsExtractor gui, GunSmithTableRecipe recipe) {
         int xPos = leftPos + 60;
         int yPos = topPos + 50;
-        int startX = leftPos + 3;
-        int startY = topPos + 16;
-        int width = 128;
-        int height = 99;
-        float rotPitch = 15;
-
-        Window window = Minecraft.getInstance().getWindow();
-        double windowGuiScale = window.getGuiScale();
-        int scissorX = (int) (startX * windowGuiScale);
-        int scissorY = (int) (window.getHeight() - ((startY + height) * windowGuiScale));
-        int scissorW = (int) (width * windowGuiScale);
-        int scissorH = (int) (height * windowGuiScale);
-        RenderSystem.enableScissor(scissorX, scissorY, scissorW, scissorH);
-
-        Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).setFilter(false, false);
-        RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_BLOCKS);
-        RenderSystem.enableBlend();
-        RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        Matrix4fStack posestack = RenderSystem.getModelViewStack();
-        posestack.pushMatrix();
-        posestack.translate(xPos, yPos, 200);
-        posestack.translate(8.0F, 8.0F, 0.0F);
-        posestack.scale(1.0F, -1.0F, 1.0F);
-        posestack.scale(scale, scale, scale);
-        float rot = (GunTime.nowMillis() % (int) (rotationPeriod * 1000)) * (360f / (rotationPeriod * 1000));
-        posestack.rotate(Axis.XP.rotationDegrees(rotPitch));
-        posestack.rotate(Axis.YP.rotationDegrees(rot));
-        RenderSystem.applyModelViewMatrix();
-        PoseStack tmpPose = new PoseStack();
-        MultiBufferSource bufferSource = Minecraft.getInstance().renderBuffers().bufferSource();
-        Lighting.setupForFlatItems();
-
-        Minecraft.getInstance().getItemRenderer().renderStatic(recipe.getOutput(), ItemDisplayContext.FIXED, 0xf000f0, OverlayTexture.NO_OVERLAY, tmpPose, bufferSource, null, 0);
-
-        RenderHelper.endBatch(bufferSource);
-        RenderSystem.enableDepthTest();
-        Lighting.setupFor3DItems();
-        posestack.popMatrix();
-        RenderSystem.applyModelViewMatrix();
-
-        RenderSystem.disableScissor();
+        gui.fakeItem(recipe.getOutput(), xPos, yPos);
     }
 
     @Override
@@ -849,7 +824,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     }
 
     @Override
-    protected void renderBg(@NotNull GuiGraphicsExtractor gui, float partialTick, int mouseX, int mouseY) {
+    public void extractBackground(@NotNull GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
         gui.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos, topPos, 0, 0, 134, 187, 256, 256);
         if (!this.emptyByHandFilterMessage.isEmpty()) {
             // Reuse the ingredient panel's frame as one panel without interior dividers.

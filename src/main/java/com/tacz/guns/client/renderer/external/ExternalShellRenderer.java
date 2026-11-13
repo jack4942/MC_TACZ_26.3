@@ -11,7 +11,7 @@ import com.tacz.guns.client.resource.pojo.display.gun.ShellEjection;
 import com.tacz.guns.compat.iris.IrisCompat;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.util.time.GunTime;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
@@ -35,7 +35,7 @@ public final class ExternalShellRenderer {
     }
 
     public void render(GunDisplayInstance display, GunData gunData, DisplayGunModelInstance instance,
-                       PoseStack modelPose, MultiBufferSource buffers, int packedLight, int packedOverlay) {
+                       PoseStack modelPose, SubmitNodeCollector collector, int packedLight, int packedOverlay) {
         if (IrisCompat.isRenderShadow()) return;
         ShellEjection ejection = display.getShellEjection();
         if (ejection == null) {
@@ -70,12 +70,12 @@ public final class ExternalShellRenderer {
                 shell.normal = new Matrix3f(modelPose.last().normal());
                 modelPose.popPose();
             }
-            renderShell(shell, now, ejection, model, texture, buffers, packedLight, packedOverlay);
+            renderShell(shell, now, ejection, model, texture, collector, packedLight, packedOverlay);
         }
     }
 
     private static void renderShell(Shell shell, long now, ShellEjection ejection, BedrockAmmoModel model,
-                                    Identifier texture, MultiBufferSource buffers,
+                                    Identifier texture, SubmitNodeCollector collector,
                                     int packedLight, int packedOverlay) {
         PoseStack pose = new PoseStack();
         pose.last().pose().set(shell.pose);
@@ -92,8 +92,8 @@ public final class ExternalShellRenderer {
         pose.rotate(Axis.YN.rotationDegrees((float) (time * angularVelocity.y())));
         pose.rotate(Axis.ZP.rotationDegrees((float) (time * angularVelocity.z())));
         pose.translate(0, -1.5, 0);
-        model.render(pose, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, RenderTypes.entityCutout(texture),
-                packedLight, packedOverlay, buffers);
+        model.submit(pose, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, RenderTypes.entityCutout(texture),
+                packedLight, packedOverlay, collector);
     }
 
     private static final class Shell {

@@ -10,7 +10,7 @@ import com.tacz.guns.client.renderer.block.DisplayGunGeometry;
 import com.tacz.guns.client.renderer.item.GunItemRendererWrapper;
 import com.tacz.guns.client.renderer.item.SbmGunTransforms;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
@@ -18,7 +18,7 @@ public final class ExternalGunEffects {
     private ExternalGunEffects() {}
 
     public static void renderThirdPerson(ExternalGunAppearance.Snapshot snapshot, PoseStack pose,
-                                         MultiBufferSource buffers, int packedLight, int packedOverlay) {
+                                         SubmitNodeCollector collector, int packedLight, int packedOverlay) {
         ItemStack stack = snapshot.stack();
         IGun gun = IGun.getIGunOrNull(stack);
         if (gun == null) return;
@@ -29,10 +29,10 @@ public final class ExternalGunEffects {
 
         pose.pushPose();
         DisplayGunGeometry.applyTransform(snapshot, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, true, pose);
-        renderLasers(snapshot.model(), stack, pose, buffers);
+        renderLasers(snapshot.model(), stack, pose, collector);
         DisplayGunGeometry.forEachAttachmentModel(instance, pose, snapshot.useLod(), gun, stack, attachments,
-                (model, texture, attached, modelPose) -> renderLasers(model, attached, modelPose, buffers));
-        renderShells(snapshot, gun, pose, buffers, packedLight, packedOverlay);
+                (model, texture, attached, modelPose) -> renderLasers(model, attached, modelPose, collector));
+        renderShells(snapshot, gun, pose, collector, packedLight, packedOverlay);
 
         int muzzle = instance.muzzleFlashPosition();
         if (muzzle >= 0) {
@@ -44,24 +44,24 @@ public final class ExternalGunEffects {
     }
 
     private static void renderShells(ExternalGunAppearance.Snapshot snapshot, IGun gun, PoseStack pose,
-                                     MultiBufferSource buffers, int packedLight, int packedOverlay) {
+                                     SubmitNodeCollector collector, int packedLight, int packedOverlay) {
         var player = Minecraft.getInstance().player;
         if (player == null || ThirdPersonMuzzleParticleManager.currentEntity != player) return;
         var display = snapshot.display();
         var gunIndex = TimelessAPI.getClientGunIndex(gun.getGunId(snapshot.stack())).orElse(null);
         if (gunIndex == null) return;
         display.getExternalShellRenderer().render(display, gunIndex.getGunData(), snapshot.model().displayInstance(),
-                pose, buffers, packedLight, packedOverlay);
+                pose, collector, packedLight, packedOverlay);
     }
 
     private static void renderLasers(ExternalGunModel model, ItemStack stack, PoseStack pose,
-                                     MultiBufferSource buffers) {
+                                     SubmitNodeCollector collector) {
         var instance = model.displayInstance();
         for (int laser : instance.laserBeamBones()) {
             pose.pushPose();
             SbmGunTransforms.applyBonePivot(pose, instance, laser);
             pose.scale(-1, -1, 1);
-            BeamRenderer.renderLaserBeamUnaccelerated(stack, pose, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, buffers);
+            BeamRenderer.renderLaserBeamUnaccelerated(stack, pose, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, collector);
             pose.popPose();
         }
     }

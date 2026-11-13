@@ -31,4 +31,17 @@ public class SlotModel {
     public void render(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay) {
         bone.compileTree(poseStack, buffer, packedLight, packedOverlay, 1.0F, 1.0F, 1.0F, 1.0F);
     }
+
+    /**
+     * 26.3 的 {@code MultiBufferSource#getBuffer} 与 {@code Model#renderToBuffer} 都已删除，
+     * 颜色不再由 {@code RenderSystem.setShaderColor} 或 buffer 状态决定，必须作为顶点颜色
+     * 参数传进来（旧 {@code ARGB.color(alpha, 255, 255, 255)} 逐位等价）。
+     */
+    public void render(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color) {
+        bone.compileTree(poseStack, buffer, packedLight, packedOverlay,
+                net.minecraft.util.ARGB.red(color) / 255.0F,
+                net.minecraft.util.ARGB.green(color) / 255.0F,
+                net.minecraft.util.ARGB.blue(color) / 255.0F,
+                net.minecraft.util.ARGB.alpha(color) / 255.0F);
+    }
 }

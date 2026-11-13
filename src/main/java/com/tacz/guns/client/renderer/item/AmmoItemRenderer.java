@@ -1,7 +1,6 @@
 package com.tacz.guns.client.renderer.item;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IAmmo;
@@ -9,12 +8,10 @@ import com.tacz.guns.client.model.BedrockAmmoModel;
 import com.tacz.guns.client.model.SlotModel;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.resource.pojo.TransformScale;
-import net.minecraft.client.model.geom.EntityModelSet;
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import com.tacz.guns.client.util.ItemSlotGeometry;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -27,12 +24,16 @@ import java.util.List;
 import static net.minecraft.world.item.ItemDisplayContext.GUI;
 
 
-public class AmmoItemRenderer extends BlockEntityWithoutLevelRenderer {
+public class AmmoItemRenderer {
     public static AmmoItemRenderer INSTANCE;
     private static final SlotModel SLOT_AMMO_MODEL = new SlotModel();
 
-    public AmmoItemRenderer(BlockEntityRenderDispatcher pBlockEntityRenderDispatcher, EntityModelSet pEntityModelSet) {
-        super(pBlockEntityRenderDispatcher, pEntityModelSet);
+    /**
+     * 26.3 删除了 {@code BlockEntityWithoutLevelRenderer}：物品模型改由数据驱动的
+     * {@code SpecialModelRenderer} 决定，不再有「BEWLR 单例 + ModelSet」的构造契约。
+     * TaCZ 的渲染器实例由 {@code ClientSetupEvent} 与 {@code ItemAnimationRendererRegistry} 自行持有。
+     */
+    public AmmoItemRenderer() {
     }
 
     private static void applyPositioningNodeTransform(List<BedrockPart> nodePath, PoseStack poseStack, Vector3f scale) {
@@ -58,8 +59,7 @@ public class AmmoItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.translate(0, -1.5, 0);
     }
 
-    @Override
-    public void renderByItem(@Nonnull ItemStack stack, @Nonnull ItemDisplayContext transformType, @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource pBuffer, int pPackedLight, int pPackedOverlay) {
+    public void renderByItem(@Nonnull ItemStack stack, @Nonnull ItemDisplayContext transformType, @Nonnull PoseStack poseStack, @Nonnull SubmitNodeCollector collector, int pPackedLight, int pPackedOverlay) {
         if (!(stack.getItem() instanceof IAmmo iAmmo)) {
             return;
         }
@@ -73,8 +73,8 @@ public class AmmoItemRenderer extends BlockEntityWithoutLevelRenderer {
             if (transformType == GUI || ammoModel == null || modelTexture == null) {
                 poseStack.translate(0.5, 1.5, 0.5);
                 poseStack.rotate(Axis.ZN.rotationDegrees(180));
-                VertexConsumer buffer = pBuffer.getBuffer(RenderTypes.entityTranslucent(ammoIndex.getSlotTextureLocation()));
-                SLOT_AMMO_MODEL.renderToBuffer(poseStack, buffer, pPackedLight, pPackedOverlay, net.minecraft.util.ARGB.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
+                ItemSlotGeometry.submitGuiSlot(collector, poseStack, RenderTypes.entityTranslucent(ammoIndex.getSlotTextureLocation()),
+                        pPackedLight, pPackedOverlay, SLOT_AMMO_MODEL, ItemPreviewRenderContext.alpha());
                 return;
             }
             // 剩下的渲染
@@ -89,13 +89,13 @@ public class AmmoItemRenderer extends BlockEntityWithoutLevelRenderer {
             // 渲染子弹盒模型
             float alpha = ItemPreviewRenderContext.alpha();
             RenderType renderType = ItemPreviewRenderContext.isPreview() ? RenderTypes.entityTranslucent(modelTexture) : RenderTypes.entityCutout(modelTexture);
-            ammoModel.render(poseStack, transformType, renderType, pPackedLight, pPackedOverlay, 1.0F, 1.0F, 1.0F, alpha, pBuffer);
+            ammoModel.submit(poseStack, transformType, renderType, pPackedLight, pPackedOverlay, 1.0F, 1.0F, 1.0F, alpha, collector);
         }, () -> {
             // 没有这个 ammoID，渲染个错误材质提醒别人
             poseStack.translate(0.5, 1.5, 0.5);
             poseStack.rotate(Axis.ZN.rotationDegrees(180));
-            VertexConsumer buffer = pBuffer.getBuffer(RenderTypes.entityTranslucent(MissingTextureAtlasSprite.getLocation()));
-            SLOT_AMMO_MODEL.renderToBuffer(poseStack, buffer, pPackedLight, pPackedOverlay, net.minecraft.util.ARGB.color((int)(255 * ItemPreviewRenderContext.alpha()), 255, 255, 255));
+            ItemSlotGeometry.submitGuiSlot(collector, poseStack, RenderTypes.entityTranslucent(MissingTextureAtlasSprite.getLocation()),
+                    pPackedLight, pPackedOverlay, SLOT_AMMO_MODEL, ItemPreviewRenderContext.alpha());
         });
         poseStack.popPose();
     }
