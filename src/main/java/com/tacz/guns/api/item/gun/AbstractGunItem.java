@@ -370,15 +370,6 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
     }
 
     /**
-     * 阻止玩家手臂挥动
-     */
-    @SuppressWarnings("removal")
-    @Override
-    public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
-        return true;
-    }
-
-    /**
      * 获取在 Tooltip 中渲染的图片
      */
     @Override
