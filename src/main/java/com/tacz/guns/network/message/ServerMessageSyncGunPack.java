@@ -65,9 +65,18 @@ public class ServerMessageSyncGunPack implements CustomPacketPayload {
     public static List<ServerMessageSyncGunPack> createMessages(Map<DataType, Map<Identifier, String>> cache) {
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer(256, GunPackSync.MAX_SYNC_SIZE));
         try {
-            buffer.writeMap(cache, FriendlyByteBuf::writeEnum, (dataBuffer, map) ->
-                    dataBuffer.writeMap(map, FriendlyByteBuf::writeIdentifier,
-                            (jsonBuffer, json) -> jsonBuffer.writeUtf(json, GunPackSync.MAX_SYNC_SIZE)));
+            // M50: 26.3 的 FriendlyByteBuf 已删除 writeMap/readMap（class 常量池无任何 Map 方法）。
+            // readCache 早已是手写的 varInt + 逐对格式，这里按同一线格式手写，保证逐字节一致。
+            buffer.writeVarInt(cache.size());
+            for (Map.Entry<DataType, Map<Identifier, String>> typeEntry : cache.entrySet()) {
+                buffer.writeEnum(typeEntry.getKey());
+                Map<Identifier, String> resources = typeEntry.getValue();
+                buffer.writeVarInt(resources.size());
+                for (Map.Entry<Identifier, String> resource : resources.entrySet()) {
+                    buffer.writeIdentifier(resource.getKey());
+                    buffer.writeUtf(resource.getValue(), GunPackSync.MAX_SYNC_SIZE);
+                }
+            }
             byte[] uncompressed = new byte[buffer.readableBytes()];
             buffer.readBytes(uncompressed);
             List<GunPackSync.Part> parts = GunPackSync.compressAndSplit(uncompressed);
