@@ -7,7 +7,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
+import com.tacz.guns.util.TaczItemHandler;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -19,7 +19,7 @@ import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 
 // 弹药库的特殊库存。不作为标准的容器提供，避免被按格意外操作，仍可被作为IItemHandler使用
-public class AmmoStorageInventory implements IItemHandler {
+public class AmmoStorageInventory implements TaczItemHandler {
     private final Entry[] entries;
     private final IntSupplier capacityStacks;
     private final Predicate<ItemStack> validator;
@@ -203,7 +203,6 @@ public class AmmoStorageInventory implements IItemHandler {
         return moved;
     }
 
-    @Override
     public int getSlotLimit(int slot) {
         if (slot < 0 || slot >= entries.length) {
             return 0;
@@ -213,7 +212,6 @@ public class AmmoStorageInventory implements IItemHandler {
                 : (int) Math.min(Integer.MAX_VALUE, (long) getCapacityStacks() * getStackSize(entry.sample));
     }
 
-    @Override
     public boolean isItemValid(int slot, @NotNull ItemStack stack) {
         return slot >= 0 && slot < entries.length && !stack.isEmpty() && validator.test(stack);
     }

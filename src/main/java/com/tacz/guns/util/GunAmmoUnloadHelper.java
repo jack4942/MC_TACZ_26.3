@@ -14,8 +14,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 /**
  * 枪械物品的基础卸弹结算，不改变拆卸弹匣配件时的既有退弹规则。
@@ -62,17 +60,17 @@ public final class GunAmmoUnloadHelper {
             return unloaded;
         }
 
-        IItemHandler inventory = shooter.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.ENTITY);
+        TaczItemHandler inventory = InventoryItemHandler.of(shooter);
         int remaining = inventory == null ? unloaded : returnToAmmoBoxes(inventory, ammoId, ammoIndex.getStackSize(), unloaded);
         while (remaining > 0) {
             int count = Math.min(remaining, ammoIndex.getStackSize());
             ItemStack ammoStack = AmmoItemBuilder.create().setId(ammoId).setCount(count).build();
             if (shooter instanceof Player player) {
-                ItemHandlerHelper.giveItemToPlayer(player, ammoStack);
+                ItemHandlerUtil.giveItemToPlayer(player, ammoStack);
             } else {
-                ItemStack overflow = inventory == null ? ammoStack : ItemHandlerHelper.insertItemStacked(inventory, ammoStack, false);
-                if (!overflow.isEmpty()) {
-                    shooter.spawnAtLocation(overflow);
+                ItemStack overflow = inventory == null ? ammoStack : ItemHandlerUtil.insertItemStacked(inventory, ammoStack);
+                if (!overflow.isEmpty() && shooter.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                    shooter.spawnAtLocation(serverLevel, overflow);
                 }
             }
             remaining -= count;
@@ -80,7 +78,7 @@ public final class GunAmmoUnloadHelper {
         return unloaded;
     }
 
-    private static int returnToAmmoBoxes(IItemHandler inventory, Identifier ammoId, int stackSize, int amount) {
+    private static int returnToAmmoBoxes(TaczItemHandler inventory, Identifier ammoId, int stackSize, int amount) {
         int remaining = amount;
         for (int slot = 0; slot < inventory.getSlots() && remaining > 0; slot++) {
             ItemStack boxStack = inventory.getStackInSlot(slot);

@@ -9,6 +9,7 @@ import com.tacz.guns.util.AmmoStorageHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -21,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.IItemHandler;
+import com.tacz.guns.util.TaczItemHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -87,15 +88,19 @@ public class AmmoStorageBlockEntity extends BlockEntity implements MenuProvider 
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        inventory.load(NbtCompat.getList(tag, "Entries", Tag.TAG_COMPOUND), registries);
+    protected void loadAdditional(net.minecraft.world.level.storage.ValueInput input) {
+        super.loadAdditional(input);
+        // 26.3: BlockEntity 序列化改为 ValueInput/ValueOutput。
+        ListTag entries = new ListTag();
+        input.listOrEmpty("Entries", CompoundTag.CODEC).forEach(entries::add);
+        inventory.load(entries, input.lookup());
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.put("Entries", inventory.save(registries));
+    protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput output) {
+        super.saveAdditional(output);
+        ListTag entries = level == null ? new ListTag() : inventory.save(level.registryAccess());
+        output.store("Entries", CompoundTag.CODEC.listOf(), entries.stream().map(tag -> (CompoundTag) tag).toList());
     }
 
     @Override
@@ -108,7 +113,7 @@ public class AmmoStorageBlockEntity extends BlockEntity implements MenuProvider 
         return new AmmoStorageMenu(id, inventory, this);
     }
 
-    public IItemHandler getItemHandler() {
+    public TaczItemHandler getItemHandler() {
         return inventory;
     }
 

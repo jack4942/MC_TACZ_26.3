@@ -123,7 +123,7 @@ public class GunSmithTableMenu extends AbstractContainerMenu {
         if (recipe == null) {
             return;
         }
-        Optional.ofNullable(player.getCapability(Capabilities.ItemHandler.ENTITY, null)).ifPresent(handler -> {
+        Optional.ofNullable(com.tacz.guns.util.InventoryItemHandler.of(player)).ifPresent(handler -> {
             // 是创造模式，就不扣材料
             if (!player.isCreative()) {
                 Int2IntArrayMap recordCount = new Int2IntArrayMap();
