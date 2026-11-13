@@ -6,6 +6,7 @@ import com.google.gson.reflect.TypeToken;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.ICommonResourceProvider;
+import com.tacz.guns.crafting.GunSmithTableRecipe;
 import com.tacz.guns.resource.filter.RecipeFilter;
 import com.tacz.guns.resource.index.*;
 import com.tacz.guns.resource.manager.AttachmentDataManager;
@@ -17,6 +18,7 @@ import com.tacz.guns.resource.pojo.data.attachment.SlotAdapterData;
 import com.tacz.guns.resource.pojo.data.attachment.VariantData;
 import com.tacz.guns.resource.pojo.data.block.BlockData;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
+import com.tacz.guns.resource.pojo.data.recipe.TableRecipe;
 import com.tacz.guns.util.AllowAttachmentTagMatcher;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
@@ -45,6 +47,8 @@ public enum CommonNetworkCache implements ICommonResourceProvider {
     public Map<Identifier, CommonBlockIndex> blockIndex = new HashMap<>();
     public Map<Identifier, Set<String>> attachmentTags = new HashMap<>();
     public Map<Identifier, Set<String>> allowAttachmentTags = new HashMap<>();
+    /** M53: 客户端收到的枪包配方（26.3 客户端已无原版配方枚举能力）。 */
+    public Map<Identifier, GunSmithTableRecipe> gunSmithTableRecipe = new HashMap<>();
 
     @Nullable
     @Override
@@ -173,6 +177,7 @@ public enum CommonNetworkCache implements ICommonResourceProvider {
         blockData.clear();
         attachmentTags.clear();
         allowAttachmentTags.clear();
+        gunSmithTableRecipe.clear();
         AllowAttachmentTagMatcher.resetCache();
     }
 
@@ -234,6 +239,13 @@ public enum CommonNetworkCache implements ICommonResourceProvider {
         }
     }
 
+    private java.util.Optional<GunSmithTableRecipe> parseTableRecipe(String json) {
+        return TableRecipe.CODEC.codec()
+                .parse(com.mojang.serialization.JsonOps.INSTANCE, CommonAssetsManager.GSON.fromJson(json, JsonElement.class))
+                .result()
+                .map(GunSmithTableRecipe::new);
+    }
+
     private void fromNetwork(DataType type, Map<Identifier, String> data) {
         if (type == DataType.ATTACHMENT_TAGS) {
             resolveAttachmentTags(data);
@@ -253,6 +265,7 @@ public enum CommonNetworkCache implements ICommonResourceProvider {
                     case SLOT_ADAPTER_INDEX -> slotAdapterIndex.put(entry.getKey(), CommonSlotAdapterIndex.getInstance(parse(entry.getValue(), SlotAdapterIndexPOJO.class)));
                     case BLOCK_INDEX -> blockIndex.put(entry.getKey(), parse(entry.getValue(), CommonBlockIndex.class));
                     case RECIPE_FILTER -> recipeFilter.put(entry.getKey(), parse(entry.getValue(), RecipeFilter.class));
+                    case RECIPES -> parseTableRecipe(entry.getValue()).ifPresent(recipe -> gunSmithTableRecipe.put(entry.getKey(), recipe));
                     case BLOCK_DATA -> blockData.put(entry.getKey(), parse(entry.getValue(), BlockData.class));
                 }
             } catch (IllegalArgumentException | JsonParseException exception) {

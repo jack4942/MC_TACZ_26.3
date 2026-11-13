@@ -43,7 +43,7 @@ public class GunSmithTableTransferHandler implements IRecipeTransferHandler<GunS
     @Override
     public IRecipeTransferError transferRecipe(GunSmithTableMenu container, RecipeHolder<GunSmithTableRecipe> recipe, IRecipeSlotsView recipeSlots,
                                                Player player, boolean maxTransfer, boolean doTransfer) {
-        if (!container.canSelectRecipe(recipe.id().identifier(), player.level().getRecipeManager())) {
+        if (!container.canSelectRecipe(recipe.id().identifier())) {
             return this.transferHelper.createUserErrorWithTooltip(Component.translatable("jei.tacz.gun_smith_table.recipe_unavailable"));
         }
         if (doTransfer) {

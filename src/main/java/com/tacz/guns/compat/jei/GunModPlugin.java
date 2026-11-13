@@ -11,6 +11,7 @@ import com.tacz.guns.compat.jei.entry.GunAmmoQueryEntry;
 import com.tacz.guns.compat.jei.transfer.GunSmithTableTransferHandler;
 import com.tacz.guns.crafting.AmmoStorageUpgradeRecipe;
 import com.tacz.guns.crafting.GunSmithTableRecipe;
+import com.tacz.guns.crafting.GunSmithTableRecipeIndex;
 import com.tacz.guns.init.ModItems;
 import com.tacz.guns.init.ModRecipe;
 import mezz.jei.api.IModPlugin;
@@ -21,11 +22,15 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.registration.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.ShapedRecipe;
@@ -63,13 +68,14 @@ public class GunModPlugin implements IModPlugin {
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
         if(Minecraft.getInstance().level==null) return;
-        RecipeManager recipeManager = Minecraft.getInstance().level.getRecipeManager();
-        List<RecipeHolder<GunSmithTableRecipe>> recipes = recipeManager.getAllRecipesFor(ModRecipe.GUN_SMITH_TABLE_CRAFTING.get());
+        // M53: 客户端已无原版配方枚举，改为统一索引（服务端 RecipeManager / 客户端枪包同步数据）。
+        List<RecipeHolder<GunSmithTableRecipe>> recipes = GunSmithTableRecipeIndex.getAll();
 
         long workbenchStart = System.nanoTime();
         for (var entry : recipeTypeMap.entrySet()) {
             TimelessAPI.getCommonBlockIndex(entry.getKey()).ifPresent(blockIndex -> {
-                List<RecipeHolder<GunSmithTableRecipe>> recipeList = blockIndex.getFilter().filter(recipes, RecipeHolder::id).stream().collect(Collectors.toList());
+                List<RecipeHolder<GunSmithTableRecipe>> recipeList = blockIndex.getFilter()
+                    .filter(recipes, holder -> holder.id().identifier()).stream().collect(Collectors.toList());
                 recipeList.removeIf(recipe -> {
                     return blockIndex.getData().getTabs().stream().noneMatch(tab -> Objects.equals(tab.id(), recipe.value().getResult().getGroup()));
                 });
@@ -77,10 +83,14 @@ public class GunModPlugin implements IModPlugin {
             });
         }
 
-        List<RecipeHolder<CraftingRecipe>> ammoStorageUpgradeRecipes = recipeManager.getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING).stream()
-                .filter(recipe -> recipe.value() instanceof AmmoStorageUpgradeRecipe)
-                .map(GunModPlugin::expandToShapedRecipe)
-                .toList();
+        // M53: 26.3 客户端拿不到原版合成配方，弹药库升级配方只有「金 / 钻石」两档，直接构造。
+        List<RecipeHolder<CraftingRecipe>> ammoStorageUpgradeRecipes = List.of(
+                expandToShapedRecipe(new RecipeHolder<>(
+                        ResourceKey.create(Registries.RECIPE, Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "ammo_storage_upgrade_gold")),
+                        new AmmoStorageUpgradeRecipe(CraftingBookCategory.MISC, false))),
+                expandToShapedRecipe(new RecipeHolder<>(
+                        ResourceKey.create(Registries.RECIPE, Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "ammo_storage_upgrade_diamond")),
+                        new AmmoStorageUpgradeRecipe(CraftingBookCategory.MISC, true))));
         registration.addRecipes(RecipeTypes.CRAFTING, ammoStorageUpgradeRecipes);
         long workbenchNanos = System.nanoTime() - workbenchStart;
 
@@ -130,8 +140,12 @@ public class GunModPlugin implements IModPlugin {
                                 ? java.util.Optional.<net.minecraft.world.item.crafting.Ingredient>empty()
                                 : java.util.Optional.of(ingredient))
                         .toList(), java.util.Optional.empty());
-        return new RecipeHolder<>(holder.id(), new ShapedRecipe("", CraftingBookCategory.MISC, pattern,
-                recipe.getResultItem(registryAccess)));
+        // 26.3: ShapedRecipe(Recipe.CommonInfo, CraftingRecipe.CraftingBookInfo, ShapedRecipePattern, ItemStackTemplate)
+        return new RecipeHolder<>(holder.id(), new ShapedRecipe(
+                new Recipe.CommonInfo(true),
+                new CraftingRecipe.CraftingBookInfo(CraftingBookCategory.MISC, ""),
+                pattern,
+                ItemStackTemplate.fromNonEmptyStack(recipe.getResultItem(registryAccess))));
     }
 
     @Override

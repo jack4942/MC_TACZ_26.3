@@ -5,6 +5,7 @@ import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.config.sync.SyncConfig;
 import com.tacz.guns.crafting.GunSmithTableIngredient;
 import com.tacz.guns.crafting.GunSmithTableRecipe;
+import com.tacz.guns.crafting.GunSmithTableRecipeIndex;
 import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.ServerMessageCraft;
 import com.tacz.guns.resource.filter.RecipeFilter;
@@ -57,11 +58,11 @@ public class GunSmithTableMenu extends AbstractContainerMenu {
         return blockId;
     }
 
-    public boolean canSelectRecipe(Identifier recipeId, RecipeManager recipeManager) {
+    public boolean canSelectRecipe(Identifier recipeId) {
         if (this.blockId == null || TimelessAPI.getCommonBlockIndex(this.blockId).isEmpty()) {
             return false;
         }
-        GunSmithTableRecipe recipe = this.getRecipe(recipeId, recipeManager);
+        GunSmithTableRecipe recipe = this.getRecipe(recipeId);
         if (recipe == null) {
             return false;
         }
@@ -94,14 +95,15 @@ public class GunSmithTableMenu extends AbstractContainerMenu {
     }
 
     @Nullable
-    private GunSmithTableRecipe getRecipe(Identifier recipeId, RecipeManager recipeManager) {
+    private GunSmithTableRecipe getRecipe(Identifier recipeId) {
         if (!DefaultAssets.DEFAULT_BLOCK_ID.equals(getBlockId()) || SyncConfig.ENABLE_TABLE_FILTER.get()) {
             if (filter != null && !filter.contains(recipeId)) {
                 return null;
             }
         }
-        RecipeHolder<?> holder = recipeManager.byKey(ResourceKey.create(Registries.RECIPE, recipeId)).orElse(null);
-        if (holder != null && holder.value() instanceof GunSmithTableRecipe gunSmithTableRecipe) {
+        // M53: 26.3 删除了 getAllRecipesFor/getRecipeManager，改走统一索引（服务端 RecipeManager / 客户端同步数据）。
+        GunSmithTableRecipe gunSmithTableRecipe = GunSmithTableRecipeIndex.getById(recipeId).map(RecipeHolder::value).orElse(null);
+        if (gunSmithTableRecipe != null) {
             boolean flag = TimelessAPI.getCommonBlockIndex(getBlockId()).map(blockIndex -> {
                 return blockIndex.getData().getTabs().stream().noneMatch(tab -> tab.id().equals(gunSmithTableRecipe.getTab()));
             }).orElse(true);
@@ -117,7 +119,7 @@ public class GunSmithTableMenu extends AbstractContainerMenu {
     }
 
     public void doCraft(Identifier recipeId, Player player) {
-        GunSmithTableRecipe recipe = getRecipe(recipeId, player.level().getRecipeManager());
+        GunSmithTableRecipe recipe = getRecipe(recipeId);
         if (recipe == null) {
             return;
         }

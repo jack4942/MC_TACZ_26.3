@@ -31,6 +31,7 @@ import com.tacz.guns.resource.pojo.data.gun.ExtraDamage;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.resource.pojo.data.gun.Ignite;
 import com.tacz.guns.resource.pojo.data.loot.LootTableInjection;
+import com.tacz.guns.resource.pojo.data.recipe.TableRecipe;
 import com.tacz.guns.resource.serialize.*;
 import com.tacz.guns.util.AllowAttachmentTagMatcher;
 import net.minecraft.resources.FileToIdConverter;
@@ -162,6 +163,29 @@ public class CommonAssetsManager implements ICommonResourceProvider {
         ImmutableMap.Builder<DataType, Map<Identifier, String>> builder = ImmutableMap.builder();
         for (INetworkCacheReloadListener listener : listeners) {
             builder.put(listener.getType(), listener.getNetworkCache());
+        }
+        // M53: 26.3 客户端不再同步原版配方，工作台配方改由本模组通道下发。
+        builder.put(DataType.RECIPES, collectGunSmithTableRecipeJson());
+        return builder.build();
+    }
+
+    /**
+     * M53 / D4：把服务端已加载的工作台配方序列化成 {@code TableRecipe} JSON，
+     * 交给既有的 {@code ServerMessageSyncGunPack} 通道同步到客户端。
+     */
+    private Map<Identifier, String> collectGunSmithTableRecipeJson() {
+        if (this.recipeManager == null) {
+            return Map.of();
+        }
+        ImmutableMap.Builder<Identifier, String> builder = ImmutableMap.builder();
+        for (RecipeHolder<?> holder : this.recipeManager.getRecipes()) {
+            if (holder.value() instanceof GunSmithTableRecipe recipe) {
+                TableRecipe table = new TableRecipe(recipe.getInputs(), recipe.getResult());
+                TableRecipe.CODEC.codec()
+                        .encodeStart(com.mojang.serialization.JsonOps.INSTANCE, table)
+                        .result()
+                        .ifPresent(json -> builder.put(holder.id().identifier(), GSON.toJson(json)));
+            }
         }
         return builder.build();
     }
@@ -337,7 +361,11 @@ public class CommonAssetsManager implements ICommonResourceProvider {
     public static void onReload(TagsUpdatedEvent.ServerDataLoad event) {
         // 26.3: UpdateCause enum + getRegistryAccess() -> sealed subclasses + getRegistries().
         if (getInstance() !=null && getInstance().recipeManager != null) {
-            List<GunSmithTableRecipe> recipes = getInstance().recipeManager.getAllRecipesFor(ModRecipe.GUN_SMITH_TABLE_CRAFTING.get()).stream().map(RecipeHolder::value).toList();
+            // M53: getAllRecipesFor 在 26.3 已删除，改为遍历 getRecipes() 按值类型过滤。
+            List<GunSmithTableRecipe> recipes = getInstance().recipeManager.getRecipes().stream()
+                    .filter(holder -> holder.value() instanceof GunSmithTableRecipe)
+                    .map(holder -> (GunSmithTableRecipe) holder.value())
+                    .toList();
             for (GunSmithTableRecipe recipe : recipes) {
                 recipe.init(event.getRegistries());
             }

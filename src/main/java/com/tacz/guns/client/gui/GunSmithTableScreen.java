@@ -28,7 +28,7 @@ import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.config.sync.SyncConfig;
 import com.tacz.guns.crafting.GunSmithTableIngredient;
 import com.tacz.guns.crafting.GunSmithTableRecipe;
-import com.tacz.guns.init.ModRecipe;
+import com.tacz.guns.crafting.GunSmithTableRecipeIndex;
 import com.tacz.guns.inventory.GunSmithTableMenu;
 import com.tacz.guns.network.message.ClientMessageCraft;
 import com.tacz.guns.resource.filter.RecipeFilter;
@@ -138,8 +138,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         Map<Identifier, RecipeSortKey> recipeSortKeys = new HashMap<>();
 
         if (Minecraft.getInstance().level != null) {
-            RecipeManager recipeManager = Minecraft.getInstance().level.getRecipeManager();
-            List<RecipeHolder<GunSmithTableRecipe>> recipeList = recipeManager.getAllRecipesFor(ModRecipe.GUN_SMITH_TABLE_CRAFTING.get());
+            List<RecipeHolder<GunSmithTableRecipe>> recipeList = GunSmithTableRecipeIndex.getAll();
             Set<String> namespaces = filterList != null ? filterList.namespaceList() : null;
             for (RecipeHolder<GunSmithTableRecipe> holder : recipeList) {
                 GunSmithTableRecipe recipe = holder.value();
@@ -297,8 +296,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
     private void applyRequestedRecipeSelection() {
         Identifier recipeId = this.menu.consumeRecipeSelection();
-        if (recipeId == null || this.minecraft.level == null
-                || !this.menu.canSelectRecipe(recipeId, this.minecraft.level.getRecipeManager())) {
+        if (recipeId == null || !this.menu.canSelectRecipe(recipeId)) {
             return;
         }
         RecipeHolder<GunSmithTableRecipe> recipe = this.getSelectedRecipe(recipeId);
@@ -328,17 +326,10 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         this.indexPage = indexPage;
     }
 
-    @SuppressWarnings("unchecked")
     @Nullable
     private RecipeHolder<GunSmithTableRecipe> getSelectedRecipe(Identifier recipeId) {
-        if (Minecraft.getInstance().level != null) {
-            RecipeManager recipeManager = Minecraft.getInstance().level.getRecipeManager();
-            RecipeHolder<?> holder = recipeManager.byKey(ResourceKey.create(Registries.RECIPE, recipeId)).orElse(null);
-            if (holder != null && holder.value() instanceof GunSmithTableRecipe) {
-                return (RecipeHolder<GunSmithTableRecipe>) holder;
-            }
-        }
-        return null;
+        // M53: 客户端没有原版配方管理器，改走统一索引。
+        return GunSmithTableRecipeIndex.getById(recipeId).orElse(null);
     }
 
     private void getPlayerIngredientCount(RecipeHolder<GunSmithTableRecipe> holder) {
