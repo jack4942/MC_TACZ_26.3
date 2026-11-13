@@ -1,8 +1,9 @@
 package com.tacz.guns.client.gui.toast;
 
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.Toast;
-import net.minecraft.client.gui.components.toasts.ToastComponent;
+import net.minecraft.client.gui.components.toasts.ToastManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
@@ -17,15 +18,26 @@ public class GunLevelUpToast implements Toast {
     private final Component subTitle;
     private final ItemStack icon;
 
+    private Toast.Visibility wantedVisibility = Toast.Visibility.SHOW;
+
     public GunLevelUpToast(ItemStack icon, Component titleComponent, @Nullable Component subtitle) {
         this.icon = icon;
         this.title = titleComponent;
         this.subTitle = subtitle;
     }
 
-    @NotNull
     @Override
-    public Visibility render(@NotNull GuiGraphicsExtractor gui, ToastComponent toastComponent, long timeSinceLastVisible) {
+    public Toast.Visibility getWantedVisibility() {
+        return this.wantedVisibility;
+    }
+
+    @Override
+    public void update(@NotNull ToastManager manager, long fullyVisibleForMs) {
+        this.wantedVisibility = fullyVisibleForMs >= 5000L ? Toast.Visibility.HIDE : Toast.Visibility.SHOW;
+    }
+
+    @Override
+    public void extractRenderState(@NotNull GuiGraphicsExtractor gui, @NotNull Font font, long fullyVisibleForMs) {
         // todo 这个类没有实际使用，先不管了
 //        RenderSystem.setShader(GameRenderer::getPositionTexShader);
 //        RenderSystem.setShaderTexture(0, TEXTURE);
@@ -58,6 +70,6 @@ public class GunLevelUpToast implements Toast {
 //            }
 //        }
 //        toastComponent.getMinecraft().getItemRenderer().renderAndDecorateFakeItem(this.icon, 8, 8);
-        return timeSinceLastVisible >= 5000L ? Visibility.HIDE : Visibility.SHOW;
+        // 26.3 把可见性判定移到 update()/getWantedVisibility()，绘制阶段不再返回值。
     }
 }

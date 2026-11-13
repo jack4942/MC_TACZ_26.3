@@ -1,7 +1,6 @@
 package com.tacz.guns.client.gui.overlay;
 
 import org.joml.Matrix3x2fStack;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.config.client.RenderConfig;
@@ -57,9 +56,6 @@ public class KillAmountOverlay implements GuiLayer {
         }
         int color = Mth.hsvToRgb(hue, 0.75f, 1) + (alpha << 24);
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-
         Matrix3x2fStack poseStack = graphics.pose();
 
         poseStack.pushMatrix();
@@ -68,7 +64,6 @@ public class KillAmountOverlay implements GuiLayer {
             graphics.text(mc.font, text, (int) (width - fontWith / 2.0f), (height - 45) * 2 - 1, color);
         }
         poseStack.popMatrix();
-        RenderSystem.disableBlend();
     }
 
     public static void markTimestamp() {

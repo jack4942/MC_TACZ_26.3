@@ -20,13 +20,13 @@ public class CrosshairDropdown {
             return null;
         }, id -> Component.literal(id.toString())) {
             @Override
-            public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int width, int height, float delta) {
+            public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int width, int height, float delta) {
                 this.textFieldWidget.setX(x + 4);
                 this.textFieldWidget.setY(y + 6);
                 this.textFieldWidget.setWidth(width - 4 - 20);
                 this.textFieldWidget.setEditable(this.getParent().isEditable());
                 this.textFieldWidget.setTextColor(this.getPreferredTextColor());
-                this.textFieldWidget.render(graphics, mouseX, mouseY, delta);
+                this.textFieldWidget.extractRenderState(graphics, mouseX, mouseY, delta);
 
                 Identifier location = CrosshairType.getTextureLocation(this.value);
                 graphics.blit(RenderPipelines.GUI_TEXTURED, location, x + width - 18, y + 2, 0, 0, 16, 16, 16, 16);
@@ -40,7 +40,7 @@ public class CrosshairDropdown {
             public DropdownBoxEntry.SelectionCellElement<CrosshairType> create(CrosshairType selection) {
                 return new DropdownBoxEntry.DefaultSelectionCellElement<>(selection, this.toTextFunction) {
                     @Override
-                    public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int width, int height, float delta) {
+                    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int width, int height, float delta) {
                         this.rendering = true;
                         this.x = x;
                         this.y = y;

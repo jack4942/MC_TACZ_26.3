@@ -1,7 +1,6 @@
 package com.tacz.guns.client.gui.components.refit;
 
 import net.minecraft.client.renderer.RenderPipelines;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.client.gui.GunRefitScreen;
@@ -58,8 +57,6 @@ public class GunAttachmentSlot extends Button implements IStackTooltip {
             return;
         }
 
-        RenderSystem.disableDepthTest();
-        RenderSystem.enableBlend();
         // 渲染外框
         int x = this.getX();
         int y = this.getY();
@@ -76,9 +73,6 @@ public class GunAttachmentSlot extends Button implements IStackTooltip {
             int xOffset = GunRefitScreen.getSlotTextureXOffset(gunItem, type);
             graphics.blit(RenderPipelines.GUI_TEXTURED, GunRefitScreen.ICONS_TEXTURE, x + 2, y + 2, xOffset, 0, width - 4, height - 4, GunRefitScreen.ICON_UV_SIZE, GunRefitScreen.ICON_UV_SIZE, GunRefitScreen.getSlotsTextureWidth(), GunRefitScreen.ICON_UV_SIZE);
         }
-
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
     }
 
     public void setSelected(boolean selected) {

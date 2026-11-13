@@ -1,7 +1,6 @@
 package com.tacz.guns.client.gui.components.smith;
 
 import net.minecraft.client.renderer.RenderPipelines;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.CommonComponents;
@@ -35,7 +34,6 @@ public class ImageButton extends Button {
             i = pVOffset + pTextureDifference;
         }
 
-        RenderSystem.enableDepthTest();
         pGuiGraphics.blit(RenderPipelines.GUI_TEXTURED, pTexture, pX, pY, (float)pUOffset, (float)i, pWidth, pHeight, pTextureWidth, pTextureHeight);
     }
 }

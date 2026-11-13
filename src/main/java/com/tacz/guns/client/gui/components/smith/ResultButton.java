@@ -1,11 +1,11 @@
 package com.tacz.guns.client.gui.components.smith;
 
 import net.minecraft.client.renderer.RenderPipelines;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.tacz.guns.GunMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
@@ -25,8 +25,6 @@ public class ResultButton extends Button {
 
     @Override
     protected void extractContents(@NotNull GuiGraphicsExtractor gui, int pMouseX, int pMouseY, float pPartialTick) {
-        RenderSystem.enableDepthTest();
-
         if (isSelected) {
             if (isHoveredOrFocused()) {
                 gui.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.getX() - 1, this.getY() - 1, 52, 229, this.width + 2, this.height + 2, 256, 256);
@@ -44,11 +42,13 @@ public class ResultButton extends Button {
         gui.item(stack, this.getX() + 1, this.getY());
 
         Component hoverName = this.stack.getHoverName();
-        renderScrollingString(gui, mc.font, hoverName, this.getX() + 20, this.getY() + 4, this.getX() + 92, this.getY() + 13, 0xFFFFFF);
+        // 26.3 只提供对称 margin 的滚动文本入口；margin=20 保证不压到左侧 16x16 物品图标。
+        // 旧版显式 0xFFFFFF 文字色在 ActiveTextCollector 中无对应字段，由管线统一接管。
+        this.extractScrollingStringOverContents(gui.textRenderer(), hoverName, 20);
     }
 
     @Override
-    public void onPress() {
+    public void onPress(InputWithModifiers input) {
         this.isSelected = true;
         this.onPress.onPress(this);
     }

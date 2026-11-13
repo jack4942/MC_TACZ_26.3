@@ -1,7 +1,6 @@
 package com.tacz.guns.client.gui.components;
 
 import net.minecraft.client.renderer.RenderPipelines;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.item.*;
@@ -255,7 +254,6 @@ public class CreativePackFilters {
                 return;
             }
             boolean selected = Objects.equals(option.namespace(), selections.get(currentTab));
-            RenderSystem.enableBlend();
             Identifier background = selected ? SELECTED_TAB_SPRITE : TAB_SPRITE;
             int backgroundWidth = selected ? 31 : 28;
             int sourceWidth = selected ? 35 : 30;

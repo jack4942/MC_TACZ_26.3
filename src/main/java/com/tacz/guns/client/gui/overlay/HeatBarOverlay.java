@@ -76,15 +76,12 @@ public class HeatBarOverlay implements GuiLayer {
                                boolean locked, int tickCount) {
         int barColor = getHeatColor(heatPercentage, locked, tickCount);
         pGraphics.fill(w / 2 - 30, h / 2 + 30, w / 2 - 30 + (int) (heatPercentage * 60), h / 2 + 34, barColor);
-        if (locked) {
-            if (tickCount % 20 < 10) {
-                pGraphics.setColor(1, 0.1f, 0.1f, 1);
-            } else {
-                pGraphics.setColor(1, 1, 0.1f, 1);
-            }
-        }
-        pGraphics.blit(RenderPipelines.GUI_TEXTURED, HEATBASE, w / 2 - 64, h / 2 - 44, 0, 0, 128, 128, 128, 128);
-        pGraphics.setColor(1, 1, 1, 1);
+        // 26.3 无 GuiGraphicsExtractor#setColor，颜色改为 blit 的调制参数（-1 = 纯白不染色）。
+        // 旧 setColor(1, 0.1f, 0.1f, 1) 是 GL 乘法调制，0.1f*255≈26，与 ARGB 通道值逐位对应。
+        int tint = locked
+                ? (tickCount % 20 < 10 ? ARGB.color(255, 255, 26, 26) : ARGB.color(255, 255, 255, 26))
+                : -1;
+        pGraphics.blit(RenderPipelines.GUI_TEXTURED, HEATBASE, w / 2 - 64, h / 2 - 44, 0, 0, 128, 128, 128, 128, tint);
 
         Font font = Minecraft.getInstance().fontFilterFishy;
         String percentString = locked ? "!OVERHEAT!" : HEAT_FORMAT_PERCENT.format(heatPercentage);

@@ -1,7 +1,6 @@
 package com.tacz.guns.client.gui.components.refit;
 
 import net.minecraft.client.renderer.RenderPipelines;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.tacz.guns.client.gui.GunRefitScreen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -44,9 +43,6 @@ public class InventoryAttachmentSlot extends Button implements IStackTooltip {
 
     @Override
     public void extractContents(@Nonnull GuiGraphicsExtractor graphics, int pMouseX, int pMouseY, float pPartialTick) {
-        RenderSystem.disableDepthTest();
-        RenderSystem.enableBlend();
-
         int x = getX(), y = getY();
         if (isHoveredOrFocused()) {
             graphics.blit(RenderPipelines.GUI_TEXTURED, GunRefitScreen.SLOT_TEXTURE, x, y, 0, 0, width, height, 18, 18);
@@ -54,9 +50,6 @@ public class InventoryAttachmentSlot extends Button implements IStackTooltip {
             graphics.blit(RenderPipelines.GUI_TEXTURED, GunRefitScreen.SLOT_TEXTURE, x + 1, y + 1, 1, 1, width - 2, height - 2, 18, 18);
         }
         graphics.item(getItemStack(), x + 1, y + 1);
-
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
     }
 
     public int getSlotIndex() {
