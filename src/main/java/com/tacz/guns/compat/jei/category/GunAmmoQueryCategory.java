@@ -30,7 +30,8 @@ public class GunAmmoQueryCategory implements IRecipeCategory<GunAmmoQueryEntry> 
     public GunAmmoQueryCategory(IGuiHelper guiHelper) {
         this.bgDraw = guiHelper.createBlankDrawable(WIDTH, 58);
         this.slotDraw = guiHelper.getSlotDrawable();
-        this.iconDraw = guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK, ModCreativeTabs.GUN_RIFLE_TAB.get().getIconItem());
+        this.iconDraw = guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK,
+                com.tacz.guns.compat.jei.JeiIcons.orFallback(ModCreativeTabs.GUN_RIFLE_TAB.get().getIconItem()));
     }
 
     @Override

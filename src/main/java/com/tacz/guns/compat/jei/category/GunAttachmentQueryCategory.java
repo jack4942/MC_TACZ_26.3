@@ -32,7 +32,8 @@ public class GunAttachmentQueryCategory implements IRecipeCategory<GunAttachment
     public GunAttachmentQueryCategory(IGuiHelper guiHelper) {
         this.bgDraw = guiHelper.createBlankDrawable(WIDTH, 156);
         this.slotDraw = guiHelper.getSlotDrawable();
-        this.iconDraw = guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK, ModCreativeTabs.GUN_RIFLE_TAB.get().getIconItem());
+        this.iconDraw = guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK,
+                com.tacz.guns.compat.jei.JeiIcons.orFallback(ModCreativeTabs.GUN_RIFLE_TAB.get().getIconItem()));
     }
 
     @Override

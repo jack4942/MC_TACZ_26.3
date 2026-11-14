@@ -54,6 +54,15 @@ neoForge {
         create("client") {
             client()
             gameDirectory = file("run/client_a")
+            // M62: dev-only in-game smoke channel. Pass -PtaczQuickPlayWorld=<worldId>
+            // to auto-join a singleplayer world (prepare with scripts/prepare-ingame-world.sh)
+            // and enable the ScopePass self-test. Without the property the behaviour is
+            // exactly the M60/M61 baseline: title screen only, self-test disabled.
+            val quickPlayWorld = project.findProperty("taczQuickPlayWorld")?.toString()?.takeIf { it.isNotBlank() }
+            if (quickPlayWorld != null) {
+                programArguments = listOf("--quickPlaySingleplayer", quickPlayWorld)
+                systemProperty("tacz.dev.scopeSelfTest", "true")
+            }
         }
 
         create("client2") {

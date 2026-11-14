@@ -71,12 +71,26 @@ public final class ScopePass {
         return !QUEUE.isEmpty();
     }
 
-    /** 按记录顺序，一段一个 pass 地绘制。可安全在记录为空时调用。 */
-    public static void replay() {
-        for (Segment segment : QUEUE) {
-            renderSegment(segment.label, segment.submitter);
+    /**
+     * 按记录顺序，一段一个 pass 地绘制。可安全在记录为空时调用。
+     *
+     * @return 真正执行了 {@code createRenderPass} 的段数；主目标不可用的段会被跳过。
+     *         M62：返回值供 dev-only 自检把「队列为空 no-op」与「真的画了」区分开。
+     */
+    public static int replay() {
+        int executed = 0;
+        try {
+            for (Segment segment : QUEUE) {
+                if (renderSegment(segment.label, segment.submitter)) {
+                    executed++;
+                }
+            }
+        } finally {
+            // M62: renderSegment 抛异常时也必须清空，否则残留段会跨帧堆积，
+            // 并在下一帧帧首被 beginFrame 丢掉（静默失效）。
+            QUEUE.clear();
         }
-        QUEUE.clear();
+        return executed;
     }
 
     /** 丢弃未回放的记录（换世界 / 开镜中断时调用）。 */
