@@ -1,11 +1,14 @@
 package com.tacz.guns.client.event;
 
 import com.tacz.guns.GunMod;
+import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
 import com.tacz.guns.client.renderer.scope.ScopePass;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -16,14 +19,15 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+
+import java.io.File;
 
 /**
- * M63 dev-only：进世界后自动把一把「带瞄具的枪」放进玩家快捷栏，
- * 让 {@code BedrockGunModel} 走真实第一人称分支 —— 也就是真正触发
- * {@link ScopePass#record} → {@code replay()} → {@code renderSegment}。
+ * M63/M65 dev-only：进世界后自动装备一把「带瞄具的枪」，并按阶段截图，
+ * 让「视觉复核」从人工目视变成可复现的产物。
  *
- * <p>为什么需要它：M62 已经能在真实帧里执行自建 {@code RenderPass}，但几何回调是空的
- * （纯 API 链验证）。{@code ScopePass.record} 只在
+ * <p>为什么需要它：{@link ScopePass#record} 只在
  * {@code hasScope && scopePosPath != null && transformType.firstPerson()} 时发生，
  * 所以「没有枪 / 没有镜 / 不是第一人称」三者任一不满足，队列就永远是空的。
  *
@@ -34,6 +38,14 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  * <p>装备路径刻意走<b>单人世界的内嵌服务端</b>（{@code IntegratedServer#execute} →
  * {@code ServerPlayer#getInventory}）：直接改 {@code LocalPlayer} 的背包会被服务端下一次
  * 同步覆盖，而走服务端是正常的、可同步的路径，也不需要依赖 {@code /give} 的组件 SNBT 语法。
+ *
+ * <p>M65 阶段机（每阶段结束请求一张截图，截图统一在 {@link RenderFrameEvent.Post} 执行，
+ * 保证主渲染目标已经画完）：
+ * <ol>
+ *   <li>{@code m65-1-hip}：第一人称持装镜枪、未开镜；</li>
+ *   <li>{@code aim(true)} 后 {@code m65-2-ads}：开镜状态（真正触发 ADS 路径）；</li>
+ *   <li>{@code aim(false)} 复位，序列结束。</li>
+ * </ol>
  */
 @EventBusSubscriber(value = Dist.CLIENT, modid = GunMod.MOD_ID)
 public final class IngameAutoEquip {
@@ -46,11 +58,20 @@ public final class IngameAutoEquip {
     private static final Identifier SCOPE_ID = Identifier.fromNamespaceAndPath("tacz", "scope_acog_ta31");
     /** 进世界后先等若干 tick，避免在区块 / 资源还没稳定时操作背包。 */
     private static final int EQUIP_DELAY_TICKS = 60;
+    /** 装备后等第一人称模型稳定再截「持枪」图。 */
+    private static final int HIP_SETTLE_TICKS = 40;
+    /** 开镜后等 ADS 过渡（FOV / 姿态插值）完成再截「开镜」图。 */
+    private static final int ADS_SETTLE_TICKS = 50;
+    private static final int AIM_DELAY_TICKS = 5;
 
     private static boolean equipped;
     private static boolean scopeReported;
-    private static int diagnosticsPrinted;
+    private static boolean diagPrinted;
     private static int ticks;
+    /** 0=未装备，1=持枪，2=开镜，3=复位，4=结束。 */
+    private static int stage;
+    private static int stageTicks;
+    private static String pendingShot;
 
     private IngameAutoEquip() {
     }
@@ -70,15 +91,15 @@ public final class IngameAutoEquip {
             }
             equipped = true;
             equip(minecraft);
+            stage = 1;
+            stageTicks = 0;
             return;
         }
-        if (!scopeReported && ++ticks % 20 == 0) {
-            int segments = ScopePass.lastExecutedSegments();
-            if (segments > 0) {
-                scopeReported = true;
-                GunMod.LOGGER.info("[M63] real first-person scope segment replayed: {} segment(s)", segments);
-            } else if (diagnosticsPrinted < 3 && minecraft.player != null && minecraft.level != null) {
-                diagnosticsPrinted++;
+
+        stageTicks++;
+        if (stage == 1) {
+            if (!diagPrinted && minecraft.player != null && minecraft.level != null) {
+                diagPrinted = true;
                 ItemStack main = minecraft.player.getMainHandItem();
                 IGun iGun = IGun.getIGunOrNull(main);
                 Object scope = iGun == null ? "n/a"
@@ -87,6 +108,74 @@ public final class IngameAutoEquip {
                         BuiltInRegistries.ITEM.getKey(main.getItem()), iGun != null,
                         minecraft.options.getCameraType(), scope);
             }
+            if (!scopeReported) {
+                int segments = ScopePass.lastExecutedSegments();
+                if (segments > 0) {
+                    scopeReported = true;
+                    GunMod.LOGGER.info("[M63] real first-person scope segment replayed: {} segment(s)", segments);
+                }
+            }
+            if (stageTicks >= HIP_SETTLE_TICKS) {
+                pendingShot = "m65-1-hip";
+                GunMod.LOGGER.info("[M65] requesting hip screenshot");
+                stage = 2;
+                stageTicks = 0;
+            }
+        } else if (stage == 2) {
+            if (stageTicks == AIM_DELAY_TICKS) {
+                aim(minecraft, true);
+            }
+            if (stageTicks >= AIM_DELAY_TICKS + ADS_SETTLE_TICKS) {
+                pendingShot = "m65-2-ads";
+                GunMod.LOGGER.info("[M65] requesting ads screenshot");
+                stage = 3;
+                stageTicks = 0;
+            }
+        } else if (stage == 3) {
+            if (stageTicks == AIM_DELAY_TICKS) {
+                aim(minecraft, false);
+            }
+            if (stageTicks >= 40) {
+                stage = 4;
+                GunMod.LOGGER.info("[M65] auto-screenshot sequence finished");
+            }
+        }
+    }
+
+    /** 截图必须等一帧画完：{@code RenderFrameEvent.Post} 时主渲染目标仍有效。 */
+    @SubscribeEvent
+    public static void onFramePost(RenderFrameEvent.Post event) {
+        if (!ENABLED || pendingShot == null) {
+            return;
+        }
+        String name = pendingShot;
+        pendingShot = null;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.gameRenderer == null) {
+            return;
+        }
+        try {
+            // 26.3: grab(File dir, String name, ...) 的 dir 必须是 gameDirectory，
+            // 内部会再拼 "screenshots"；name 非 null 时直接作为文件名（需自带 .png）。
+            // 传 screenshots 目录或目标文件都会被再拼一层（M65a 实测踩过）。
+            File out = new File(new File(minecraft.gameDirectory, Screenshot.SCREENSHOT_DIR), name + ".png");
+            Screenshot.grab(minecraft.gameDirectory, name + ".png",
+                    minecraft.gameRenderer.mainRenderTarget(), 1, component ->
+                            GunMod.LOGGER.info("[M65] screenshot saved: {} ({})", out.getName(), component.getString()));
+        } catch (Throwable t) {
+            GunMod.LOGGER.error("[M65] screenshot failed", t);
+        }
+    }
+
+    private static void aim(Minecraft minecraft, boolean aiming) {
+        if (!(minecraft.player instanceof LocalPlayer localPlayer)) {
+            return;
+        }
+        try {
+            IClientPlayerGunOperator.fromLocalPlayer(localPlayer).aim(aiming);
+            GunMod.LOGGER.info("[M65] aim({}) sent", aiming);
+        } catch (Throwable t) {
+            GunMod.LOGGER.error("[M65] aim({}) failed", aiming, t);
         }
     }
 
