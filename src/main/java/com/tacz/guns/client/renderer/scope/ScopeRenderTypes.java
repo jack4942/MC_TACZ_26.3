@@ -40,6 +40,20 @@ public final class ScopeRenderTypes {
     /** 旧代码用 1 字节模板值分层，实际同时开镜的目镜层数远小于此值。 */
     public static final int MAX_LAYERS = 8;
 
+    /**
+     * M64：这些 pipeline 基于 {@code ENTITY_CUTOUT}，shader 声明了 Sampler0/1/2
+     * （主纹理 / overlay / lightmap）。{@code RenderSetup} 必须三样都给：
+     * <ul>
+     *   <li>Sampler0 → 一张 1x1 白纹理（模板写段不写颜色，遮罩段靠顶点色）；</li>
+     *   <li>Sampler1 → {@code useOverlay()}；</li>
+     *   <li>Sampler2 → {@code useLightmap()}。</li>
+     * </ul>
+     * 缺任何一项，{@code FrontendRenderPass.validateDraw} 会直接抛
+     * {@code Missing uniform SamplerN}，并让整个渲染帧崩溃。
+     */
+    private static final Identifier SCOPE_WHITE =
+            Identifier.fromNamespaceAndPath(com.tacz.guns.GunMod.MOD_ID, "textures/scope/white.png");
+
     private static final List<RenderPipeline> PIPELINES = new ArrayList<>();
     private static final RenderType[] WRITE = new RenderType[MAX_LAYERS];
     private static final RenderType[] MASK = new RenderType[MAX_LAYERS];
@@ -108,6 +122,9 @@ public final class ScopeRenderTypes {
         if (cached == null) {
             cached = RenderType.create("tacz:scope_write_" + layer,
                     RenderSetup.builder(PIPELINES.get(layer * 3))
+                            .withTexture("Sampler0", SCOPE_WHITE)
+                            .useOverlay()
+                            .useLightmap()
                             .setOutline(RenderSetup.OutlineProperty.NONE)
                             .createRenderSetup());
             WRITE[layer] = cached;
@@ -121,6 +138,9 @@ public final class ScopeRenderTypes {
         if (cached == null) {
             cached = RenderType.create("tacz:scope_mask_" + layer,
                     RenderSetup.builder(PIPELINES.get(layer * 3 + 1))
+                            .withTexture("Sampler0", SCOPE_WHITE)
+                            .useOverlay()
+                            .useLightmap()
                             .setOutline(RenderSetup.OutlineProperty.NONE)
                             .createRenderSetup());
             MASK[layer] = cached;
@@ -134,6 +154,9 @@ public final class ScopeRenderTypes {
         if (cached == null) {
             cached = RenderType.create("tacz:scope_division_" + layer,
                     RenderSetup.builder(PIPELINES.get(layer * 3 + 2))
+                            .withTexture("Sampler0", SCOPE_WHITE)
+                            .useOverlay()
+                            .useLightmap()
                             .setOutline(RenderSetup.OutlineProperty.NONE)
                             .createRenderSetup());
             DIVISION[layer] = cached;
@@ -146,6 +169,9 @@ public final class ScopeRenderTypes {
         if (body == null) {
             body = RenderType.create("tacz:scope_body",
                     RenderSetup.builder(PIPELINES.get(PIPELINES.size() - 1))
+                            .withTexture("Sampler0", SCOPE_WHITE)
+                            .useOverlay()
+                            .useLightmap()
                             .setOutline(RenderSetup.OutlineProperty.NONE)
                             .createRenderSetup());
         }

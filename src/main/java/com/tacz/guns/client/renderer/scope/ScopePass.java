@@ -4,6 +4,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.tacz.guns.GunMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
@@ -60,6 +61,9 @@ public final class ScopePass {
         return lastExecutedSegments;
     }
 
+    /** M64：段失败只完整报一次，避免每帧刷屏。 */
+    private static boolean degradeReported;
+
     private ScopePass() {
     }
 
@@ -91,8 +95,15 @@ public final class ScopePass {
         int executed = 0;
         try {
             for (Segment segment : QUEUE) {
-                if (renderSegment(segment.label, segment.submitter)) {
-                    executed++;
+                try {
+                    if (renderSegment(segment.label, segment.submitter)) {
+                        executed++;
+                    }
+                } catch (Throwable t) {
+                    // M64: 单个段失败（典型是 `Missing uniform Sampler1`）不应该让整个
+                    // 渲染帧崩掉、进而杀掉客户端。跳过该段，调用方已经画过普通枪体，
+                    // 视觉上退化为「没有镜片分层」，但游戏可继续。
+                    degrade(segment.label, t);
                 }
             }
         } finally {
@@ -102,6 +113,25 @@ public final class ScopePass {
             lastExecutedSegments = executed;
         }
         return executed;
+    }
+
+    /** 首次失败打完整栈，后续只打 debug，避免每帧刷屏。 */
+    private static void degrade(String label, Throwable failure) {
+        if (!degradeReported) {
+            degradeReported = true;
+            Minecraft minecraft = Minecraft.getInstance();
+            Object overlayView = minecraft.gameRenderer == null ? "no-game-renderer"
+                    : minecraft.gameRenderer.overlayTexture().getTextureView();
+            Object lightmapView = minecraft.gameRenderer == null ? "no-game-renderer"
+                    : minecraft.gameRenderer.lightmap();
+            // M64 诊断：RenderType.prepare() 就是拿这两个 view 去 prepareTextures 的，
+            // 任一为 null 都会让对应的 sampler 没绑定（Sampler1=overlay，Sampler2=lightmap）。
+            GunMod.LOGGER.error("[M64] scope pass segment '{}' failed; degrading to plain gun rendering "
+                            + "for the rest of the session (overlayView={}, lightmapView={})",
+                    label, overlayView, lightmapView, failure);
+        } else {
+            GunMod.LOGGER.debug("[M64] scope pass segment '{}' failed again: {}", label, failure.toString());
+        }
     }
 
     /** 丢弃未回放的记录（换世界 / 开镜中断时调用）。 */
