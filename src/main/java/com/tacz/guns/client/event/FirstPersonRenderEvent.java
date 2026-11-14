@@ -5,11 +5,17 @@ import com.tacz.guns.api.client.animation.statemachine.AnimationStateMachine;
 import com.tacz.guns.api.client.other.KeepingItemRenderer;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SwingAnimationType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -71,9 +77,75 @@ public class FirstPersonRenderEvent {
                 renderer.tryInit(stack, player, event.getPartialTick());
             }
 
-            renderer.renderFirstPerson(player, stack, transformType, event.getPoseStack(), event.getSubmitNodeCollector(),
-                    event.getPackedLight(), event.getPartialTick());
+            // M66: 26.3 的事件在 submitArmWithItem 之前触发，原版手部定位尚未应用，这里补齐。
+            HumanoidArm arm = resolveArm(event);
+            PoseStack poseStack = event.getPoseStack();
+            poseStack.pushPose();
+            try {
+                applyVanillaItemArmTransform(poseStack, arm, event.getEquipProgress());
+                applyVanillaSwing(poseStack, arm, event);
+                renderer.renderFirstPerson(player, stack, transformType, poseStack,
+                        event.getSubmitNodeCollector(), event.getPackedLight(), event.getPartialTick());
+            } finally {
+                poseStack.popPose();
+            }
             event.setCanceled(true);
         }
+    }
+
+    /**
+     * M66：补齐原版的第一人称物品定位变换。
+     *
+     * <p><b>为什么需要</b>：1.21.1 的 {@code RenderHandEvent} 在
+     * {@code ItemInHandRenderer#renderArmWithItem} 内部、<b>原版已经做完
+     * {@code translate(±0.56, -0.52, -0.72)} 与挥动旋转之后</b>触发，TaCZ 的
+     * {@code AnimateGeoItemRenderer#renderFirstPerson} 正是按那个基准写的
+     * （它只额外做 {@code translate(0,1.5,0) + rotate(ZP,180)} 与枪包变换）。
+     *
+     * <p>26.3 把投送点提前到 {@code FirstPersonHandsAndItemsRenderer#submitHandsWithItems}，
+     * 即 {@code submitArmWithItem} <b>之前</b>，姿势栈里只有 view 旋转 + bob + 视角 x/y 旋转。
+     * 直接沿用旧逻辑会让整把枪（连同 {@code LeftHandRender} 里代理的左臂）停在视点原点
+     * 附近、按模型原始尺寸铺开 —— 实机表现为「枪巨大且贴脸、左右各一根柱状物」。
+     *
+     * <p>这里照抄 26.3 {@code FirstPersonHandsAndItemsRenderer} 的
+     * {@code applyItemArmTransform} / {@code swingArm} / {@code applyItemArmAttackTransform}，
+     * 只补「非使用中、普通物品」这一条最常用分支；投掷物/弓/盾等使用中动画不在此列
+     * （枪械不会走那些 {@code ItemUseAnimation}）。
+     */
+    private static void applyVanillaItemArmTransform(PoseStack poseStack, HumanoidArm arm, float inverseArmHeight) {
+        int invert = arm == HumanoidArm.RIGHT ? 1 : -1;
+        poseStack.translate(invert * 0.56F, -0.52F + inverseArmHeight * -0.6F, -0.72F);
+    }
+
+    /** 26.3 {@code swingArm} + {@code applyItemArmAttackTransform}，仅 WHACK 挥击类型。 */
+    private static void applyVanillaSwing(PoseStack poseStack, HumanoidArm arm, RenderHandEvent event) {
+        ArmedEntityRenderState state = event.getPlayerState().avatarRenderState;
+        if (state == null || state.currentSwing == null || state.currentSwing.hand() != event.getHand()) {
+            return;
+        }
+        if (state.currentSwing.animation().type() != SwingAnimationType.WHACK) {
+            return;
+        }
+        float attack = event.getSwingProgress();
+        int invert = arm == HumanoidArm.RIGHT ? 1 : -1;
+        float xSwingPosition = -0.4F * Mth.sin(Mth.sqrt(attack) * (float) Math.PI);
+        float ySwingPosition = 0.2F * Mth.sin(Mth.sqrt(attack) * (float) (Math.PI * 2));
+        float zSwingPosition = -0.2F * Mth.sin(attack * (float) Math.PI);
+        poseStack.translate(invert * xSwingPosition, ySwingPosition, zSwingPosition);
+        float ySwingRotation = Mth.sin(attack * attack * (float) Math.PI);
+        poseStack.rotateDegrees(Axis.YP, invert * (45.0F + ySwingRotation * -20.0F));
+        float xzSwingRotation = Mth.sin(Mth.sqrt(attack) * (float) Math.PI);
+        poseStack.rotateDegrees(Axis.ZP, invert * xzSwingRotation * -20.0F);
+        poseStack.rotateDegrees(Axis.XP, xzSwingRotation * -80.0F);
+        poseStack.rotateDegrees(Axis.YP, invert * -45.0F);
+    }
+
+    private static HumanoidArm resolveArm(RenderHandEvent event) {
+        ArmedEntityRenderState state = event.getPlayerState().avatarRenderState;
+        boolean mainHand = event.getHand() == InteractionHand.MAIN_HAND;
+        if (state != null && state.mainArm != null) {
+            return mainHand ? state.mainArm : state.mainArm.getOpposite();
+        }
+        return mainHand ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
     }
 }

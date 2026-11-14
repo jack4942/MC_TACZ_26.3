@@ -43,6 +43,8 @@ public class BedrockGunModel extends BedrockAnimatedModel {
     private static final String RANGEFINDER_IMPACT_PREDICTION_NODE = "rangefinder_impact_prediction_pos";
     /** M63 dev：每种 display context 只打一次 submit 诊断。 */
     private static final Set<ItemDisplayContext> DEV_SUBMIT_LOGGED = EnumSet.noneOf(ItemDisplayContext.class);
+    /** M66 dev：手部骨骼可见性诊断，每种 display context 打一次。 */
+    private static final Set<ItemDisplayContext> DEV_HAND_NODES_LOGGED = EnumSet.noneOf(ItemDisplayContext.class);
 
     protected final EnumMap<AttachmentType, List<BedrockPart>> refitAttachmentViewPath = Maps.newEnumMap(AttachmentType.class);
     private final EnumMap<AttachmentType, ItemStack> currentAttachmentItem = Maps.newEnumMap(AttachmentType.class);
@@ -314,6 +316,25 @@ public class BedrockGunModel extends BedrockAnimatedModel {
         // 镜子要先渲染，写入模板值；随后枪体只画在镜筒之外
         ItemStack scopeItem = currentAttachmentItem.get(AttachmentType.SCOPE);
         boolean hasScope = scopeItem != null && !scopeItem.isEmpty();
+        // M66: 模型自带一对第一人称「手臂组」（lefthand_pos / righthand_pos，各是一个
+        // 3×12×4 的手形立方体）。真实左臂由 LeftHandRender 在同一个位置渲染，
+        // 两者叠加会出现「两只手」并排。getRenderHand() 为真时以真实手臂为准，
+        // 隐藏模型自带的这对；否则保留（某些枪包可能只靠模型自带的手）。
+        boolean hideBakedHands = transformType.firstPerson() && getRenderHand();
+        setNodeVisible(LEFTHAND_POS_NODE, !hideBakedHands);
+        setNodeVisible(RIGHTHAND_POS_NODE, !hideBakedHands);
+        if (Boolean.getBoolean("tacz.dev.scopeSelfTest") && DEV_HAND_NODES_LOGGED.add(transformType)) {
+            java.util.List<String> handNodes = new java.util.ArrayList<>();
+            for (String key : modelMap.keySet()) {
+                if (key.toLowerCase(java.util.Locale.ROOT).contains("hand")) {
+                    ModelRendererWrapper wrapper = modelMap.get(key);
+                    handNodes.add(key + "(visible=" + (wrapper == null ? "?" : wrapper.getModelRenderer().visible)
+                            + ",cubes=" + (wrapper == null ? "?" : wrapper.getModelRenderer().cubes.size()) + ")");
+                }
+            }
+            com.tacz.guns.GunMod.LOGGER.info("[M66] hand nodes @{}: hideBakedHands={}, {}", transformType,
+                    hideBakedHands, handNodes);
+        }
         // M63 dev：定位 ScopePass.record 的三个前置条件（每种 display context 各打一次）。
         if (Boolean.getBoolean("tacz.dev.scopeSelfTest") && DEV_SUBMIT_LOGGED.add(transformType)) {
             com.tacz.guns.GunMod.LOGGER.info("[M63] gun submit: transform={}, scopeItem={}, hasScope={}, scopePosPath={}",
@@ -334,6 +355,14 @@ public class BedrockGunModel extends BedrockAnimatedModel {
                     renderType, light, overlay, red, green, blue, alpha, c));
         } else {
             super.submit(matrixStack, transformType, renderType, light, overlay, red, green, blue, alpha, collector);
+        }
+    }
+
+    /** M66：按骨骼名设置可见性；模型里没有该骨骼时静默跳过（不同枪包骨骼不同）。 */
+    private void setNodeVisible(String nodeName, boolean visible) {
+        ModelRendererWrapper wrapper = modelMap.get(nodeName);
+        if (wrapper != null) {
+            wrapper.getModelRenderer().visible = visible;
         }
     }
 

@@ -1,5 +1,6 @@
 package com.tacz.guns.mixin.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.tacz.guns.api.client.event.RenderItemInHandBobEvent;
@@ -16,6 +17,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.util.Mth;
 import net.neoforged.neoforge.common.NeoForge;
+import org.joml.Matrix4fStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -52,12 +54,43 @@ public abstract class GameRendererMixin {
     private void tacz$beginHandPass(CameraRenderState cameraState, PlayerRenderState playerState,
                                     GpuTextureView depthTextureView, CallbackInfo ci) {
         HandPassState.setInHandPass(true);
+        // M66 dev：手部 pass 若因为 cameraType 不是第一人称而提前 return，镜片段就永远不会被记录。
+        // 只在「相机类型 / isFirstPerson 发生变化」时打一行，避免每帧刷屏。
+        if (Boolean.getBoolean("tacz.dev.scopeSelfTest")) {
+            Minecraft minecraft = Minecraft.getInstance();
+            int ordinal = minecraft.options.getCameraType().ordinal();
+            if (!tacz$cameraProbeSeen || ordinal != tacz$cameraProbeOrdinal
+                    || cameraState.isFirstPerson != tacz$cameraProbeFirstPerson) {
+                tacz$cameraProbeSeen = true;
+                tacz$cameraProbeOrdinal = ordinal;
+                tacz$cameraProbeFirstPerson = cameraState.isFirstPerson;
+                com.tacz.guns.GunMod.LOGGER.info("[M66] hand pass: cameraType={}, renderState.isFirstPerson={}",
+                        minecraft.options.getCameraType(), cameraState.isFirstPerson);
+            }
+        }
     }
+
+    private static boolean tacz$cameraProbeSeen;
+    private static int tacz$cameraProbeOrdinal = -1;
+    private static boolean tacz$cameraProbeFirstPerson;
 
     /**
      * 用 {@code RETURN} 而不是 {@code TAIL}：26.3 的 {@code renderItemInHand} 有多个
      * 提前返回分支（非第一人称、旁观者等），TAIL 只覆盖最后一个 RETURN，会让标志位泄漏。
      * 同时这里是本帧唯一能保证镜片段已全部记录完、手部 pass 已关闭的时点。
+     *
+     * <p><b>M66 关键修正</b>：镜片段是在手部 pass 的 PoseStack 上采集的，而 26.3 的
+     * {@code renderItemInHand} 同时做了两件事 ——
+     * {@code poseStack.mulPose(viewRotationMatrix.invert())} 与
+     * {@code RenderSystem.getModelViewStack().mul(viewRotationMatrix)}；绘制时
+     * {@code RenderType.prepare()} 会快照 {@code getModelViewMatrixCopy()}，
+     * 于是最终变换 = {@code viewRot * inverse(viewRot) * hand} = {@code hand}。
+     *
+     * <p>但本方法在 {@code renderItemInHand} 返回后才回放，此时原版已经
+     * {@code popMatrix()}，modelView 回到单位阵。若直接回放，几何会被额外乘一次
+     * {@code inverse(viewRot)}，即整把枪按相机的反向旋转甩出视野 —— 表现就是
+     * 「日志里提交了、画面上什么都没有」。因此回放期间必须把 modelView 复原成
+     * 手部 pass 用的 {@code viewRotationMatrix}。
      */
     @Inject(method = "renderItemInHand(Lnet/minecraft/client/renderer/state/level/CameraRenderState;"
             + "Lnet/minecraft/client/renderer/state/level/PlayerRenderState;"
@@ -66,7 +99,14 @@ public abstract class GameRendererMixin {
                                   GpuTextureView depthTextureView, CallbackInfo ci) {
         HandPassState.setInHandPass(false);
         // 按记录顺序一段一个 RenderPass 回放；队列为空时是 no-op。
-        ScopeLensRenderer.render();
+        Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix();
+        modelView.identity().mul(cameraState.viewRotationMatrix);
+        try {
+            ScopeLensRenderer.render();
+        } finally {
+            modelView.popMatrix();
+        }
     }
 
     @Inject(method = "bobHurt(Lnet/minecraft/client/renderer/state/level/CameraRenderState;"

@@ -23,6 +23,10 @@ public class LeftHandRender implements IFunctionalRenderer {
         if (!context.transformType().firstPerson() || !bedrockGunModel.getRenderHand()) {
             return;
         }
+        // M66 dev：用来判断第一人称里那些「柱状手臂」到底来自真实手臂还是模型自带骨骼。
+        if (Boolean.getBoolean("tacz.dev.noHandRender")) {
+            return;
+        }
         poseStack.rotate(Axis.ZP.rotationDegrees(180f));
         Matrix3f normal = new Matrix3f(poseStack.last().normal());
         Matrix4f pose = new Matrix4f(poseStack.last().pose());

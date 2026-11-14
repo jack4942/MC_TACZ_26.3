@@ -27,6 +27,9 @@ public final class RenderHelper {
     private RenderHelper() {
     }
 
+    /** M66 dev：每种手臂只记录一次调用来源。 */
+    private static final java.util.Set<HumanoidArm> DEV_ARM_LOGGED = java.util.EnumSet.noneOf(HumanoidArm.class);
+
     /**
      * 画第一人称的手臂。
      *
@@ -36,6 +39,13 @@ public final class RenderHelper {
      */
     public static void renderFirstPersonArm(LocalPlayer player, HumanoidArm hand, PoseStack poseStack,
                                             int light, SubmitNodeCollector collector) {
+        // M66 dev：第一人称里出现了「多出来的手臂」，这里记录一次调用来源，确认到底有几个调用方。
+        if (Boolean.getBoolean("tacz.dev.scopeSelfTest") && DEV_ARM_LOGGED.add(hand)) {
+            String chain = StackWalker.getInstance().walk(frames -> frames.limit(8)
+                    .map(f -> f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1) + "." + f.getMethodName())
+                    .reduce((a, b) -> a + " <- " + b).orElse("?"));
+            com.tacz.guns.GunMod.LOGGER.info("[M66] renderFirstPersonArm({}) callers: {}", hand, chain);
+        }
         EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
         if (!(dispatcher.getRenderer(player) instanceof AvatarRenderer<?> renderer)) {
             return;

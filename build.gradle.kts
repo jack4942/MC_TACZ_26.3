@@ -62,6 +62,11 @@ neoForge {
             if (quickPlayWorld != null) {
                 programArguments = listOf("--quickPlaySingleplayer", quickPlayWorld)
                 systemProperty("tacz.dev.scopeSelfTest", "true")
+                // M66: 对照实验开关 —— 装枪但不装镜，把 ScopePass 通道完全排除，
+                // 用来区分「第一人称通道本身的问题」与「镜片段回放的问题」。
+                if (project.findProperty("taczDevNoScope")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.noScope", "true")
+                }
             }
         }
 

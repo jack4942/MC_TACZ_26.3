@@ -118,28 +118,58 @@ public final class IngameAutoEquip {
             if (stageTicks >= HIP_SETTLE_TICKS) {
                 pendingShot = "m65-1-hip";
                 GunMod.LOGGER.info("[M65] requesting hip screenshot");
+                probe(minecraft, "hip");
                 stage = 2;
                 stageTicks = 0;
             }
         } else if (stage == 2) {
-            if (stageTicks == AIM_DELAY_TICKS) {
-                aim(minecraft, true);
-            }
-            if (stageTicks >= AIM_DELAY_TICKS + ADS_SETTLE_TICKS) {
-                pendingShot = "m65-2-ads";
-                GunMod.LOGGER.info("[M65] requesting ads screenshot");
+            // M66 对照：先关掉真实左臂渲染，确认「柱状手臂」的来源，再恢复。
+            if (stageTicks == 1) {
+                System.setProperty("tacz.dev.noHandRender", "true");
+            } else if (stageTicks == 21) {
+                pendingShot = "m66-3-nohand";
+                GunMod.LOGGER.info("[M66] requesting no-hand screenshot");
+            } else if (stageTicks == 26) {
+                System.clearProperty("tacz.dev.noHandRender");
                 stage = 3;
                 stageTicks = 0;
             }
         } else if (stage == 3) {
             if (stageTicks == AIM_DELAY_TICKS) {
+                probe(minecraft, "before-aim");
+                aim(minecraft, true);
+            }
+            if (stageTicks >= AIM_DELAY_TICKS + ADS_SETTLE_TICKS) {
+                pendingShot = "m65-2-ads";
+                GunMod.LOGGER.info("[M65] requesting ads screenshot");
+                probe(minecraft, "ads");
+                stage = 4;
+                stageTicks = 0;
+            }
+        } else if (stage == 4) {
+            if (stageTicks == AIM_DELAY_TICKS) {
                 aim(minecraft, false);
             }
             if (stageTicks >= 40) {
-                stage = 4;
+                probe(minecraft, "after-unaim");
+                stage = 5;
                 GunMod.LOGGER.info("[M65] auto-screenshot sequence finished");
             }
         }
+    }
+
+    /**
+     * M66 dev：区分「相机类型被切成第三人称」与「相机位置被挪走」。
+     * 前者只能由 {@code Options#setCameraType} 造成，后者说明是别的东西在改相机姿态。
+     */
+    private static void probe(Minecraft minecraft, String label) {
+        LocalPlayer player = minecraft.player;
+        if (player == null || minecraft.gameRenderer == null) {
+            return;
+        }
+        GunMod.LOGGER.info("[M66] probe {}: cameraType={}, cameraEntity={}, camPos={}, eyePos={}",
+                label, minecraft.options.getCameraType(), minecraft.getCameraEntity(),
+                minecraft.gameRenderer.mainCamera().position(), player.getEyePosition());
     }
 
     /** 截图必须等一帧画完：{@code RenderFrameEvent.Post} 时主渲染目标仍有效。 */
@@ -188,11 +218,16 @@ public final class IngameAutoEquip {
         server.execute(() -> {
             try {
                 HolderLookup.Provider provider = server.registryAccess();
-                ItemStack gun = GunItemBuilder.create()
+                GunItemBuilder builder = GunItemBuilder.create()
                         .setId(GUN_ID)
-                        .putAttachment(AttachmentType.SCOPE, SCOPE_ID)
-                        .setAmmoCount(30)
-                        .build(provider);
+                        .setAmmoCount(30);
+                // M66 对照实验：-PtaczDevNoScope 时不装镜，BedrockGunModel 走普通提交分支，
+                // ScopePass 完全不会被记录，用来分离「第一人称通道」与「镜片段回放」。
+                boolean noScope = Boolean.getBoolean("tacz.dev.noScope");
+                if (!noScope) {
+                    builder.putAttachment(AttachmentType.SCOPE, SCOPE_ID);
+                }
+                ItemStack gun = builder.build(provider);
                 if (gun.isEmpty()) {
                     GunMod.LOGGER.warn("[M63] auto-equip: GunItemBuilder returned EMPTY for {} "
                             + "(gun index or item type missing?)", GUN_ID);
