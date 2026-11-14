@@ -1,15 +1,11 @@
 {
   "materials": [
     {
-      "item": {
-        "tag": "c:rods/wooden"
-      },
+      "item": "#c:rods/wooden",
       "count": 8
     },
     {
-      "item": {
-        "tag": "minecraft:wool"
-      },
+      "item": "#minecraft:wool",
       "count": 1
     }
   ],

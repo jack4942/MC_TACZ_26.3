@@ -25,12 +25,19 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Optional;
 
 public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvider {
-    public static final BlockEntityType<GunSmithTableBlockEntity> TYPE = new BlockEntityType<>(GunSmithTableBlockEntity::new,
-            ModBlocks.GUN_SMITH_TABLE.get(),
-            ModBlocks.WORKBENCH_111.get(),
-            ModBlocks.WORKBENCH_121.get(),
-            ModBlocks.WORKBENCH_211.get()
-    );
+    // M60: assigned by ModBlocks while the BLOCK_ENTITY_TYPE registry is being filled.
+    // A static `new BlockEntityType<>(... ModBlocks.X.get())` runs too early and
+    // throws "Trying to access unbound value" at startup.
+    public static BlockEntityType<GunSmithTableBlockEntity> TYPE;
+
+    public static BlockEntityType<GunSmithTableBlockEntity> createType() {
+        return new BlockEntityType<>(GunSmithTableBlockEntity::new,
+                ModBlocks.GUN_SMITH_TABLE.get(),
+                ModBlocks.WORKBENCH_111.get(),
+                ModBlocks.WORKBENCH_121.get(),
+                ModBlocks.WORKBENCH_211.get()
+        );
+    }
 
     private static final String ID_TAG = "BlockId";
 

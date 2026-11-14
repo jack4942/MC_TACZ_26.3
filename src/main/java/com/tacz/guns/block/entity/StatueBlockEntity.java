@@ -21,7 +21,11 @@ import net.minecraft.world.level.storage.ValueOutput;
 import static com.tacz.guns.block.StatueBlock.FACING;
 
 public class StatueBlockEntity extends BlockEntity {
-    public static final BlockEntityType<StatueBlockEntity> TYPE = new BlockEntityType<>(StatueBlockEntity::new, ModBlocks.STATUE.get());
+    public static BlockEntityType<StatueBlockEntity> TYPE;
+
+    public static BlockEntityType<StatueBlockEntity> createType() {
+        return new BlockEntityType<>(StatueBlockEntity::new, ModBlocks.STATUE.get());
+    }
     private static final String ITEM_TAG = "Item";
     private ItemStack gunItem = ItemStack.EMPTY;
 

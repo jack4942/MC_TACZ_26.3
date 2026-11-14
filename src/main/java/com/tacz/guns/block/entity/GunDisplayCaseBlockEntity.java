@@ -24,7 +24,11 @@ import net.minecraft.world.phys.AABB;
 public class GunDisplayCaseBlockEntity extends BlockEntity implements GunDisplayBlockEntity {
     public static final int GRID_SIZE = 4;
     public static final int SLOT_COUNT = GRID_SIZE * GRID_SIZE;
-    public static final BlockEntityType<GunDisplayCaseBlockEntity> TYPE = new BlockEntityType<>(GunDisplayCaseBlockEntity::new, ModBlocks.GUN_DISPLAY_CASE.get());
+    public static BlockEntityType<GunDisplayCaseBlockEntity> TYPE;
+
+    public static BlockEntityType<GunDisplayCaseBlockEntity> createType() {
+        return new BlockEntityType<>(GunDisplayCaseBlockEntity::new, ModBlocks.GUN_DISPLAY_CASE.get());
+    }
     private static final String ITEMS_TAG = "Items";
     private static final String SLOT_TAG = "Slot";
     private static final String ITEM_TAG = "Item";

@@ -39,15 +39,23 @@ public class ServerMessageGunUnload implements net.minecraft.network.protocol.co
 
     public static void handle(ServerMessageGunUnload message, net.neoforged.neoforge.network.handling.IPayloadContext context) {
         if (context.flow().isClientbound()) {
-            context.enqueueWork(() -> playSound(message));
+            context.enqueueWork(() -> Client.playSound(message));
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void playSound(ServerMessageGunUnload message) {
-        Player player = Minecraft.getInstance().player;
-        if (player != null) {
-            SoundPlayManager.playUnloadSound(player, message.gunId, message.gunDisplayId);
-        }
+
+
+    /**
+     * M60: 26.3 no longer strips @OnlyIn members on a dedicated server.
+     * Keeping client-only code here leaves the outer payload class free of
+     * client types, so RegisterPayloadHandlersEvent can load it on a server.
+     */
+    private static final class Client {
+            private static void playSound(ServerMessageGunUnload message) {
+                Player player = Minecraft.getInstance().player;
+                if (player != null) {
+                    SoundPlayManager.playUnloadSound(player, message.gunId, message.gunDisplayId);
+                }
+            }
     }
 }

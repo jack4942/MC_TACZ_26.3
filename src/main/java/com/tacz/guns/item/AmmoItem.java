@@ -31,8 +31,8 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 public class AmmoItem extends Item implements AmmoItemDataAccessor {
-    public AmmoItem() {
-        super(new Properties());
+    public AmmoItem(Properties properties) {
+        super(properties);
     }
 
     // 26.3: Item#verifyComponentsAfterLoad was removed (no vanilla/NeoForge replacement hook).

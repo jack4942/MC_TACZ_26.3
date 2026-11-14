@@ -29,16 +29,24 @@ public class ServerMessageRefreshRefitScreen implements CustomPacketPayload {
     }
 
     public static void handle(ServerMessageRefreshRefitScreen message, IPayloadContext context) {
-        context.enqueueWork(ServerMessageRefreshRefitScreen::updateScreen);
+        context.enqueueWork(Client::updateScreen);
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void updateScreen() {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && Minecraft.getInstance().gui.screen() instanceof GunRefitScreen screen) {
-            screen.init();
-            // 刷新配件数据，客户端的
-            AttachmentPropertyManager.postChangeEvent(player, player.getMainHandItem());
-        }
+
+
+    /**
+     * M60: 26.3 no longer strips @OnlyIn members on a dedicated server.
+     * Keeping client-only code here leaves the outer payload class free of
+     * client types, so RegisterPayloadHandlersEvent can load it on a server.
+     */
+    private static final class Client {
+            private static void updateScreen() {
+                LocalPlayer player = Minecraft.getInstance().player;
+                if (player != null && Minecraft.getInstance().gui.screen() instanceof GunRefitScreen screen) {
+                    screen.init();
+                    // 刷新配件数据，客户端的
+                    AttachmentPropertyManager.postChangeEvent(player, player.getMainHandItem());
+                }
+            }
     }
 }

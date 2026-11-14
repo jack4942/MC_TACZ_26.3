@@ -52,7 +52,8 @@ public class GunMod {
         ModSounds.SOUNDS.register(bus);
         ModParticles.PARTICLE_TYPES.register(bus);
         ModAttributes.ATTRIBUTES.register(bus);
-        ModPainting.PAINTINGS.register(bus);
+        // M60: painting variants are datapack-driven in 26.3; see ModPainting
+        // and data/tacz/painting_variant/blood_strike_1.json.
 
         registerDefaultExtraGunPack();
         AttachmentPropertyManager.registerModifier();

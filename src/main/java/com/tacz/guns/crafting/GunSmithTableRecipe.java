@@ -65,6 +65,17 @@ public class GunSmithTableRecipe implements Recipe<SmithingRecipeInput> {
     }
 
     @Override
+    public boolean isSpecial() {
+        // M60: 26.3 RecipeManager.finalizeRecipeLoading 会对
+        // !isSpecial() && placementInfo().isImpossibleToPlace() 的配方打
+        // "can't be placed due to empty ingredients and will be ignored" 告警。
+        // 枪械工作台配方本就不走原版合成格（matches 恒 false / assemble 恒 EMPTY），
+        // 返回 NOT_PLACEABLE 是语义正确的，缺的只是把它标成 special。
+        // JEI 侧走自定义 RecipeType + GunSmithTableRecipeIndex 注册，不读 isSpecial()。
+        return true;
+    }
+
+    @Override
     public PlacementInfo placementInfo() {
         // M49: 26.3 用 PlacementInfo 表达配方布局；工作台配方不在原版合成格中摆放。
         return PlacementInfo.NOT_PLACEABLE;

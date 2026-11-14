@@ -66,6 +66,11 @@ neoForge {
             server()
             gameDirectory = file("run/server")
             jvmArguments.addAll("-Xmx6G", "-Xms6G")
+            // M60: 专用服务器关服后 AWT-EventQueue-0 / AWT-Shutdown 是非 daemon 线程，
+            // AWTAutoShutdown 条件不满足时 DestroyJavaVM 会一直等待它们，Gradle 只能被
+            // 外层 timeout 杀掉（exit 143 / BUILD FAILED），尽管服务端已完整关服。
+            // headless 是专用服务器的正确语义，也避免 WToolkit 拉起原生事件循环。
+            jvmArguments.add("-Djava.awt.headless=true")
         }
 
         create("data") {
@@ -82,6 +87,14 @@ neoForge {
     unitTest {
         enable()
         testedMod.set(mods[id])
+    }
+}
+
+// M60: MDG 26.3 生成的 runServer 默认不转发 stdin，专用服务器收不到 `stop`，
+// 只能靠外部 kill 收尾（Gradle 会记 FAILED）。显式接上标准输入，让实机冒烟能正常退出。
+tasks.withType<JavaExec>().configureEach {
+    if (name == "runServer") {
+        standardInput = System.`in`
     }
 }
 
@@ -134,7 +147,15 @@ dependencies {
     jarJar(libs.com.github.figuraMC.luaj.jse)
     implementation(libs.org.apache.bcel)
     jarJar(libs.org.apache.bcel)
-    compileOnly(libs.com.maydaymemory.mae)
+    // M60: MAE (Mayday Animation Engine, MIT, pure Java) is a REAL runtime
+    // dependency of the inlined SBM animation/particle layer (AnimationClock ->
+    // com.maydaymemory.mae.util.LongSupplier, BedrockAnimation -> mae.basic.*).
+    // M58 made it compileOnly, which compiled fine but blew up at client class
+    // init with NoClassDefFoundError. Its own deps (joml / jsr305 / fastutil /
+    // gson) are all supplied by Minecraft at runtime, so jarJar publishing it
+    // is safe and version-independent.
+    implementation(libs.com.maydaymemory.mae)
+    jarJar(libs.com.maydaymemory.mae)
 
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)

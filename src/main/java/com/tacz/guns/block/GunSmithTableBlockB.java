@@ -28,8 +28,8 @@ import org.jetbrains.annotations.Nullable;
 public class GunSmithTableBlockB extends AbstractGunSmithTableBlock {
     public static final EnumProperty<BedPart> PART = BlockStateProperties.BED_PART;
 
-    public GunSmithTableBlockB() {
-        super();
+    public GunSmithTableBlockB(Properties properties) {
+        super(properties);
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PART, BedPart.FOOT));
     }
 

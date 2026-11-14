@@ -43,18 +43,26 @@ public class ServerMessageGunFirePost implements net.minecraft.network.protocol.
 
     public static void handle(ServerMessageGunFirePost message, net.neoforged.neoforge.network.handling.IPayloadContext context) {
         if (context.flow().isClientbound()) {
-            context.enqueueWork(() -> doClientEvent(message));
+            context.enqueueWork(() -> Client.doClientEvent(message));
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void doClientEvent(ServerMessageGunFirePost message) {
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) {
-            return;
-        }
-        if (level.getEntity(message.shooterId) instanceof LivingEntity shooter) {
-            NeoForge.EVENT_BUS.post(new GunFirePostEvent(shooter, message.gunItemStack, LogicalSide.CLIENT));
-        }
+
+
+    /**
+     * M60: 26.3 no longer strips @OnlyIn members on a dedicated server.
+     * Keeping client-only code here leaves the outer payload class free of
+     * client types, so RegisterPayloadHandlersEvent can load it on a server.
+     */
+    private static final class Client {
+            private static void doClientEvent(ServerMessageGunFirePost message) {
+                ClientLevel level = Minecraft.getInstance().level;
+                if (level == null) {
+                    return;
+                }
+                if (level.getEntity(message.shooterId) instanceof LivingEntity shooter) {
+                    NeoForge.EVENT_BUS.post(new GunFirePostEvent(shooter, message.gunItemStack, LogicalSide.CLIENT));
+                }
+            }
     }
 }

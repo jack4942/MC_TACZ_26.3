@@ -6,9 +6,7 @@
     "III"
   ],
   "key": {
-    "I": {
-      "item": "minecraft:iron_block"
-    }
+    "I": "minecraft:iron_block"
   },
   "result": {
     "id": "tacz:ammo_storage",

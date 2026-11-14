@@ -57,7 +57,7 @@ public class ClientMessageLaserColor implements CustomPacketPayload {
     public ClientMessageLaserColor(@NotNull ItemStack gun, int gunSlotIndex) {
         if (gun.getItem() instanceof IGun iGun) {
             for (AttachmentType type : AttachmentType.values()) {
-                ItemStack attachment = iGun.getAttachment(Minecraft.getInstance().level.registryAccess(), gun, type);
+                ItemStack attachment = iGun.getAttachment(Client.registryAccess(), gun, type);
                 if (attachment.getItem() instanceof IAttachment iAttachment) {
                     if (iAttachment.hasCustomLaserColor(attachment)) {
                         colorMap.put(type, iAttachment.getLaserColor(attachment));
@@ -98,4 +98,11 @@ public class ClientMessageLaserColor implements CustomPacketPayload {
         });
     }
 
+
+    /** M60: isolate the client-only Minecraft access from this server-loaded payload class. */
+    private static final class Client {
+        static net.minecraft.core.RegistryAccess registryAccess() {
+            return Minecraft.getInstance().level.registryAccess();
+        }
+    }
 }

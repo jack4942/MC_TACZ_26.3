@@ -1,9 +1,11 @@
 package com.tacz.guns.crafting.result;
 
+import com.google.gson.JsonElement;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
+import com.mojang.serialization.JsonOps;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.resource.pojo.data.block.TabConfig;
 import com.tacz.guns.resource.pojo.data.recipe.GunResult;
@@ -17,9 +19,13 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.component.CustomData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class GunSmithTableResult {
     public static final Codec<GunSmithTableResult> CODEC = ExtraCodecs.catchDecoderException(Codec.of(GunSmithTableResult::encode, GunSmithTableResult::decode));
@@ -29,12 +35,36 @@ public class GunSmithTableResult {
         GunSmithTableResult::new
     );
 
+    /**
+     * M60: 配方结果在解码时把原始 JSON 原样留档。26.3 的物品默认组件与 tag 都要等所有
+     * reload listener 跑完才绑定，网络缓存又恰好在 reload listener 里生成；若此时用
+     * {@code ItemStack.CODEC} / {@code Ingredient.CODEC} 重新编码，会撞上
+     * "Components not bound yet" / "unbound tag"。直接回放原始 JSON 既无损也绕开时序问题。
+     */
     public static <T> DataResult<T> encode(GunSmithTableResult input, DynamicOps<T> ops, T prefix) {
-        throw new UnsupportedOperationException();
+        if (input.rawJson != null) {
+            return DataResult.success(JsonOps.INSTANCE.convertTo(ops, input.rawJson));
+        }
+        // 程序化构造（非数据包解析）的结果没有留档；用 ItemStackTemplate 兜底，
+        // 它走 Item.CODEC，不要求默认组件已绑定。
+        Map<T, T> fields = new LinkedHashMap<>();
+        fields.put(ops.createString("type"), ops.createString(CUSTOM));
+        ItemStackTemplate template = input.customTemplate != null
+                ? input.customTemplate
+                : (input.result.isEmpty() ? null : ItemStackTemplate.fromStack(input.result));
+        if (template != null) {
+            T encoded = ItemStackTemplate.MAP_CODEC.codec().encodeStart(ops, template).getOrThrow();
+            fields.put(ops.createString("item"), encoded);
+        }
+        if (input.group != null && !input.group.equals(TabConfig.TAB_EMPTY)) {
+            fields.put(ops.createString("group"), ops.createString(input.group.toString()));
+        }
+        return DataResult.success(ops.createMap(fields));
     }
 
     public static <T> DataResult<Pair<GunSmithTableResult, T>> decode(DynamicOps<T> ops, T input) {
         return ops.getMap(input).map(map -> {
+            JsonElement rawJson = ops.convertTo(JsonOps.INSTANCE, input);
             String typeName = Codec.STRING.fieldOf("type").decode(ops, map).getOrThrow();
             int count = Codec.INT.optionalFieldOf("count", 1).decode(ops, map).getOrThrow();
             CompoundTag extraTag = CompoundTag.CODEC.optionalFieldOf("nbt", null).decode(ops, map).getOrThrow();
@@ -62,22 +92,20 @@ public class GunSmithTableResult {
                     result = new GunSmithTableResult(raw, tabOverride);
                 }
                 case GunSmithTableResult.CUSTOM -> {
-                    ItemStack itemStack = ItemStack.OPTIONAL_CODEC.fieldOf("item").decode(ops, map).getOrThrow();
-                    result = new GunSmithTableResult(itemStack, tabOverride);
-                    RawGunTableResult.applyComponents(itemStack, components);
-                    if (extraTag != null) {
-                        result.getResult().update(DataComponents.CUSTOM_DATA, CustomData.EMPTY, data -> data.update(tag -> {
-                            for (String key : extraTag.keySet()) {
-                                Tag value = extraTag.get(key);
-                                if (value != null) {
-                                    tag.put(key, value);
-                                }
-                            }
-                        }));
-                    }
+                    // M60: 26.3 的 ItemStack.CODEC 走 Item.CODEC_WITH_BOUND_COMPONENTS，而物品默认组件
+                    // 是在所有 reload listener（含 RecipeManager）跑完之后，由
+                    // ReloadableServerResources#updateComponentsAndStaticRegistryTags 才绑定的。
+                    // 配方解析期因此不能解出 ItemStack；原版用 ItemStackTemplate（Item.CODEC，无绑定校验）
+                    // 表达配方产物，这里同样先解模板，等组件绑定后再物化。
+                    ItemStackTemplate template = ItemStackTemplate.CODEC.fieldOf("item").decode(ops, map).getOrThrow();
+                    result = new GunSmithTableResult(ItemStack.EMPTY, tabOverride);
+                    result.customTemplate = template;
+                    result.extraComponents = components;
+                    result.extraTag = extraTag;
                 }
                 default -> result = new GunSmithTableResult(ItemStack.EMPTY, TabConfig.TAB_EMPTY);
             }
+            result.rawJson = rawJson;
             return Pair.of(result, input);
         });
     }
@@ -90,8 +118,20 @@ public class GunSmithTableResult {
     private ItemStack result = ItemStack.EMPTY;
     private Identifier group = null;
 
+    /** M60: 数据包解析时留档的原始 result JSON，供网络同步无损回放。 */
+    @Nullable
+    private JsonElement rawJson = null;
+
     @Nullable
     private RawGunTableResult raw = null;
+
+    /** M60: 26.3 配方解析期物品默认组件尚未绑定，custom 结果先以模板形式挂起。 */
+    @Nullable
+    private ItemStackTemplate customTemplate = null;
+    @Nullable
+    private DataComponentPatch extraComponents = DataComponentPatch.EMPTY;
+    @Nullable
+    private CompoundTag extraTag = null;
 
     public GunSmithTableResult(ItemStack result, @Nullable Identifier group) {
         this.result = result;
@@ -117,9 +157,35 @@ public class GunSmithTableResult {
             }
             this.raw = null;
         }
+        materializeCustom();
+    }
+
+    /**
+     * 把挂起的 custom 模板物化成 ItemStack。组件未绑定时保持挂起，
+     * 之后任意一次 {@link #getResult()} 访问都会重试，因此不依赖具体事件时序。
+     */
+    private void materializeCustom() {
+        if (customTemplate == null || !customTemplate.item().areComponentsBound()) {
+            return;
+        }
+        ItemStack stack = customTemplate.create();
+        RawGunTableResult.applyComponents(stack, extraComponents);
+        if (extraTag != null && !stack.isEmpty()) {
+            stack.update(DataComponents.CUSTOM_DATA, CustomData.EMPTY, data -> data.update(tag -> {
+                for (String key : extraTag.keySet()) {
+                    Tag value = extraTag.get(key);
+                    if (value != null) {
+                        tag.put(key, value);
+                    }
+                }
+            }));
+        }
+        this.result = stack;
+        this.customTemplate = null;
     }
 
     public ItemStack getResult() {
+        materializeCustom();
         return result;
     }
 

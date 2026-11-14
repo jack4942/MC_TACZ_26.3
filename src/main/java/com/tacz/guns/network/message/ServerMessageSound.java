@@ -25,6 +25,10 @@ public class ServerMessageSound implements CustomPacketPayload {
         ServerMessageSound::new
     );
 
+    public static void handle(ServerMessageSound message, IPayloadContext context) {
+        context.enqueueWork(() -> Client.handle(message, context));
+    }
+
     @Override
     public @NotNull CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
         return TYPE;
@@ -48,9 +52,7 @@ public class ServerMessageSound implements CustomPacketPayload {
         this.distance = distance;
     }
 
-    public static void handle(ServerMessageSound message, IPayloadContext context) {
-        context.enqueueWork(() -> SoundPlayManager.playMessageSound(message));
-    }
+
 
     public int getEntityId() {
         return entityId;
@@ -78,5 +80,16 @@ public class ServerMessageSound implements CustomPacketPayload {
 
     public int getDistance() {
         return distance;
+    }
+
+    /**
+     * M60: 26.3 no longer strips @OnlyIn members on a dedicated server.
+     * Keeping client-only code here leaves the outer payload class free of
+     * client types, so RegisterPayloadHandlersEvent can load it on a server.
+     */
+    private static final class Client {
+            public static void handle(ServerMessageSound message, IPayloadContext context) {
+                context.enqueueWork(() -> SoundPlayManager.playMessageSound(message));
+            }
     }
 }

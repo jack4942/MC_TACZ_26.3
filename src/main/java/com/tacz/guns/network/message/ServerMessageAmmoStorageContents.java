@@ -63,15 +63,23 @@ public record ServerMessageAmmoStorageContents(int containerId, int capacityStac
     }
 
     public static void handle(ServerMessageAmmoStorageContents message, net.neoforged.neoforge.network.handling.IPayloadContext context) {
-        context.enqueueWork(() -> updateContents(message));
+        context.enqueueWork(() -> Client.updateContents(message));
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void updateContents(ServerMessageAmmoStorageContents message) {
-        var player = Minecraft.getInstance().player;
-        if (player != null && player.containerMenu instanceof AmmoStorageMenu menu
-                && menu.containerId == message.containerId) {
-            menu.setContents(message.capacityStacks, message.usedStacks, message.entries);
-        }
+
+
+    /**
+     * M60: 26.3 no longer strips @OnlyIn members on a dedicated server.
+     * Keeping client-only code here leaves the outer payload class free of
+     * client types, so RegisterPayloadHandlersEvent can load it on a server.
+     */
+    private static final class Client {
+            private static void updateContents(ServerMessageAmmoStorageContents message) {
+                var player = Minecraft.getInstance().player;
+                if (player != null && player.containerMenu instanceof AmmoStorageMenu menu
+                        && menu.containerId == message.containerId) {
+                    menu.setContents(message.capacityStacks, message.usedStacks, message.entries);
+                }
+            }
     }
 }

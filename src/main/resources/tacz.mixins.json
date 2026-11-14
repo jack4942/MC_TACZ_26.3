@@ -14,12 +14,9 @@
     "client.AbstractButtonMixin",
     "client.CameraMixin",
     "client.CreativeModeInventoryScreenMixin",
-    "client.GameRendererMixin",
-    "client.HumanoidModelMixin",
     "client.LanguageMixin",
     "client.LocalPlayerMixin",
     "client.MouseHandlerMixin",
-    "client.RenderSystemAccessor",
     "client.SoundManagerPreparationsMixin"
   ],
   "injectors": {

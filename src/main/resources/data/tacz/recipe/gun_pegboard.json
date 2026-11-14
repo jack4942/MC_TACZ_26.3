@@ -6,15 +6,9 @@
     "IBI"
   ],
   "key": {
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
-    "B": {
-      "item": "minecraft:iron_bars"
-    },
-    "T": {
-      "item": "minecraft:iron_trapdoor"
-    }
+    "I": "minecraft:iron_ingot",
+    "B": "minecraft:iron_bars",
+    "T": "minecraft:iron_trapdoor"
   },
   "result": {
     "id": "tacz:gun_pegboard",

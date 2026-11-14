@@ -38,33 +38,10 @@ public class ServerMessageLevelUp implements CustomPacketPayload {
     }
 
     public static void handle(ServerMessageLevelUp message, IPayloadContext context) {
-        context.enqueueWork(() -> onLevelUp(message));
+        context.enqueueWork(() -> Client.onLevelUp(message));
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void onLevelUp(ServerMessageLevelUp message) {
-        int level = message.getLevel();
-        ItemStack gun = message.getGun();
-        Player player = Minecraft.getInstance().player;
-        if (player == null) {
-            return;
-        }
-        // TODO 在完成了枪械升级逻辑后，解封下面的代码
-                /*
-                if (GunLevelManager.DAMAGE_UP_LEVELS.contains(level)) {
-                    Minecraft.getInstance().getToasts().addToast(new GunLevelUpToast(gun,
-                            Component.translatable("toast.tacz.level_up"),
-                            Component.translatable("toast.tacz.sub.damage_up")));
-                } else if (level >= GunLevelManager.MAX_LEVEL) {
-                    Minecraft.getInstance().getToasts().addToast(new GunLevelUpToast(gun,
-                            Component.translatable("toast.tacz.level_up"),
-                            Component.translatable("toast.tacz.sub.final_level")));
-                } else {
-                    Minecraft.getInstance().getToasts().addToast(new GunLevelUpToast(gun,
-                            Component.translatable("toast.tacz.level_up"),
-                            Component.translatable("toast.tacz.sub.level_up")));
-                }*/
-    }
+
 
     public ItemStack getGun() {
         return this.gun;
@@ -72,5 +49,36 @@ public class ServerMessageLevelUp implements CustomPacketPayload {
 
     public int getLevel() {
         return this.level;
+    }
+
+    /**
+     * M60: 26.3 no longer strips @OnlyIn members on a dedicated server.
+     * Keeping client-only code here leaves the outer payload class free of
+     * client types, so RegisterPayloadHandlersEvent can load it on a server.
+     */
+    private static final class Client {
+            private static void onLevelUp(ServerMessageLevelUp message) {
+                int level = message.getLevel();
+                ItemStack gun = message.getGun();
+                Player player = Minecraft.getInstance().player;
+                if (player == null) {
+                    return;
+                }
+                // TODO 在完成了枪械升级逻辑后，解封下面的代码
+                        /*
+                        if (GunLevelManager.DAMAGE_UP_LEVELS.contains(level)) {
+                            Minecraft.getInstance().getToasts().addToast(new GunLevelUpToast(gun,
+                                    Component.translatable("toast.tacz.level_up"),
+                                    Component.translatable("toast.tacz.sub.damage_up")));
+                        } else if (level >= GunLevelManager.MAX_LEVEL) {
+                            Minecraft.getInstance().getToasts().addToast(new GunLevelUpToast(gun,
+                                    Component.translatable("toast.tacz.level_up"),
+                                    Component.translatable("toast.tacz.sub.final_level")));
+                        } else {
+                            Minecraft.getInstance().getToasts().addToast(new GunLevelUpToast(gun,
+                                    Component.translatable("toast.tacz.level_up"),
+                                    Component.translatable("toast.tacz.sub.level_up")));
+                        }*/
+            }
     }
 }

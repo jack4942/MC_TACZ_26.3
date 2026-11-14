@@ -30,7 +30,11 @@ public class GunPegboardBlockEntity extends BlockEntity implements GunDisplayBlo
     public static final int SLOTS_PER_FACE = GRID_SIZE * GRID_SIZE;
     // 原有 0..15 槽位保持不变，16..31 属于折面；转角时每面仅启用三列。
     public static final int SLOT_COUNT = SLOTS_PER_FACE * 2;
-    public static final BlockEntityType<GunPegboardBlockEntity> TYPE = new BlockEntityType<>(GunPegboardBlockEntity::new, ModBlocks.GUN_PEGBOARD.get(), ModBlocks.GLOW_GUN_PEGBOARD.get());
+    public static BlockEntityType<GunPegboardBlockEntity> TYPE;
+
+    public static BlockEntityType<GunPegboardBlockEntity> createType() {
+        return new BlockEntityType<>(GunPegboardBlockEntity::new, ModBlocks.GUN_PEGBOARD.get(), ModBlocks.GLOW_GUN_PEGBOARD.get());
+    }
     private static final String ITEMS_TAG = "Items";
     private static final String SLOT_TAG = "Slot";
     private static final String ITEM_TAG = "Item";

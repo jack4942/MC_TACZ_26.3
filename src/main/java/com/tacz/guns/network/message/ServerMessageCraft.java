@@ -35,14 +35,22 @@ public class ServerMessageCraft implements CustomPacketPayload {
     }
 
     public static void handle(ServerMessageCraft message, IPayloadContext context) {
-        context.enqueueWork(() -> updateScreen(message.menuId));
+        context.enqueueWork(() -> Client.updateScreen(message.menuId));
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void updateScreen(int containerId) {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && player.containerMenu.containerId == containerId && Minecraft.getInstance().gui.screen() instanceof GunSmithTableScreen screen) {
-            screen.updateIngredientCount();
-        }
+
+
+    /**
+     * M60: 26.3 no longer strips @OnlyIn members on a dedicated server.
+     * Keeping client-only code here leaves the outer payload class free of
+     * client types, so RegisterPayloadHandlersEvent can load it on a server.
+     */
+    private static final class Client {
+            private static void updateScreen(int containerId) {
+                LocalPlayer player = Minecraft.getInstance().player;
+                if (player != null && player.containerMenu.containerId == containerId && Minecraft.getInstance().gui.screen() instanceof GunSmithTableScreen screen) {
+                    screen.updateIngredientCount();
+                }
+            }
     }
 }

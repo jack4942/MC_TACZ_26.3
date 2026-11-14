@@ -92,7 +92,7 @@ public class ServerMessageSyncGunPack implements CustomPacketPayload {
 
     public static void handle(ServerMessageSyncGunPack message, IPayloadContext context) {
         Connection connection = context.connection();
-        context.enqueueWork(() -> doSync(message, connection));
+        context.enqueueWork(() -> Client.doSync(message, connection));
     }
 
 
@@ -105,30 +105,7 @@ public class ServerMessageSyncGunPack implements CustomPacketPayload {
         RECEIVER.clear();
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void doSync(ServerMessageSyncGunPack message, Connection connection) {
-        var listener = Minecraft.getInstance().getConnection();
-        if (listener == null || listener.getConnection() != connection || !connection.isConnected()) {
-            return;
-        }
-        try {
-            byte[] uncompressed = RECEIVER.accept(message.part);
-            if (uncompressed == null) {
-                return;
-            }
-            Map<DataType, Map<Identifier, String>> cache = readCache(uncompressed);
-            if (!connection.isMemoryConnection()) {
-                CommonAssetsManager.clearInstance();
-            }
-            CommonNetworkCache.INSTANCE.fromNetwork(cache);
-            // 等待完整快照收齐后再一次性重建索引。
-            ClientIndexManager.reload();
-        } catch (IOException | RuntimeException e) {
-            RECEIVER.clear();
-            GunMod.LOGGER.error("Failed to synchronize gun pack data", e);
-            connection.disconnect(Component.literal("Failed to synchronize gun pack data"));
-        }
-    }
+
 
     static Map<DataType, Map<Identifier, String>> readCache(byte[] uncompressed) {
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.wrappedBuffer(uncompressed));
@@ -162,5 +139,36 @@ public class ServerMessageSyncGunPack implements CustomPacketPayload {
         } finally {
             buffer.release();
         }
+    }
+
+    /**
+     * M60: 26.3 no longer strips @OnlyIn members on a dedicated server.
+     * Keeping client-only code here leaves the outer payload class free of
+     * client types, so RegisterPayloadHandlersEvent can load it on a server.
+     */
+    private static final class Client {
+            private static void doSync(ServerMessageSyncGunPack message, Connection connection) {
+                var listener = Minecraft.getInstance().getConnection();
+                if (listener == null || listener.getConnection() != connection || !connection.isConnected()) {
+                    return;
+                }
+                try {
+                    byte[] uncompressed = RECEIVER.accept(message.part);
+                    if (uncompressed == null) {
+                        return;
+                    }
+                    Map<DataType, Map<Identifier, String>> cache = readCache(uncompressed);
+                    if (!connection.isMemoryConnection()) {
+                        CommonAssetsManager.clearInstance();
+                    }
+                    CommonNetworkCache.INSTANCE.fromNetwork(cache);
+                    // 等待完整快照收齐后再一次性重建索引。
+                    ClientIndexManager.reload();
+                } catch (IOException | RuntimeException e) {
+                    RECEIVER.clear();
+                    GunMod.LOGGER.error("Failed to synchronize gun pack data", e);
+                    connection.disconnect(Component.literal("Failed to synchronize gun pack data"));
+                }
+            }
     }
 }

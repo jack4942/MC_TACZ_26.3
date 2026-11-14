@@ -77,18 +77,26 @@ public class ServerMessageGunKill implements CustomPacketPayload {
     }
 
     public static void handle(ServerMessageGunKill message, IPayloadContext context) {
-        context.enqueueWork(() -> onKill(message));
+        context.enqueueWork(() -> Client.onKill(message));
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void onKill(ServerMessageGunKill message) {
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) {
-            return;
-        }
-        @Nullable Entity bullet = level.getEntity(message.bulletId);
-        @Nullable LivingEntity killedEntity = level.getEntity(message.killEntityId) instanceof LivingEntity livingEntity ? livingEntity : null;
-        @Nullable LivingEntity attacker = level.getEntity(message.attackerId) instanceof LivingEntity livingEntity ? livingEntity : null;
-        NeoForge.EVENT_BUS.post(new EntityKillByGunEvent(bullet, killedEntity, attacker, message.gunId, message.gunDisplayId, message.baseDamage, null, message.isHeadShot, message.headshotMultiplier, LogicalSide.CLIENT));
+
+
+    /**
+     * M60: 26.3 no longer strips @OnlyIn members on a dedicated server.
+     * Keeping client-only code here leaves the outer payload class free of
+     * client types, so RegisterPayloadHandlersEvent can load it on a server.
+     */
+    private static final class Client {
+            private static void onKill(ServerMessageGunKill message) {
+                ClientLevel level = Minecraft.getInstance().level;
+                if (level == null) {
+                    return;
+                }
+                @Nullable Entity bullet = level.getEntity(message.bulletId);
+                @Nullable LivingEntity killedEntity = level.getEntity(message.killEntityId) instanceof LivingEntity livingEntity ? livingEntity : null;
+                @Nullable LivingEntity attacker = level.getEntity(message.attackerId) instanceof LivingEntity livingEntity ? livingEntity : null;
+                NeoForge.EVENT_BUS.post(new EntityKillByGunEvent(bullet, killedEntity, attacker, message.gunId, message.gunDisplayId, message.baseDamage, null, message.isHeadShot, message.headshotMultiplier, LogicalSide.CLIENT));
+            }
     }
 }

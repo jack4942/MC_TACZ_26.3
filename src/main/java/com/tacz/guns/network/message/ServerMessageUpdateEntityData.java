@@ -43,20 +43,28 @@ public class ServerMessageUpdateEntityData implements CustomPacketPayload {
     }
 
     public static void handle(ServerMessageUpdateEntityData message, IPayloadContext context) {
-        context.enqueueWork(() -> onHandle(message));
+        context.enqueueWork(() -> Client.onHandle(message));
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void onHandle(ServerMessageUpdateEntityData message) {
-        Level level = Minecraft.getInstance().level;
-        if (level == null) {
-            return;
-        }
-        Entity entity = level.getEntity(message.entityId);
-        if (entity == null) {
-            return;
-        }
-        SyncedEntityData instance = SyncedEntityData.instance();
-        message.entries.forEach(entry -> instance.set(entity, entry.getKey(), entry.getValue()));
+
+
+    /**
+     * M60: 26.3 no longer strips @OnlyIn members on a dedicated server.
+     * Keeping client-only code here leaves the outer payload class free of
+     * client types, so RegisterPayloadHandlersEvent can load it on a server.
+     */
+    private static final class Client {
+            private static void onHandle(ServerMessageUpdateEntityData message) {
+                Level level = Minecraft.getInstance().level;
+                if (level == null) {
+                    return;
+                }
+                Entity entity = level.getEntity(message.entityId);
+                if (entity == null) {
+                    return;
+                }
+                SyncedEntityData instance = SyncedEntityData.instance();
+                message.entries.forEach(entry -> instance.set(entity, entry.getKey(), entry.getValue()));
+            }
     }
 }

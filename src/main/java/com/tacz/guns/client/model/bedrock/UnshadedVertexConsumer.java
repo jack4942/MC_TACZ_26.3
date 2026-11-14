@@ -1,9 +1,7 @@
 package com.tacz.guns.client.model.bedrock;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.tacz.guns.mixin.client.RenderSystemAccessor;
 import org.joml.Matrix3f;
-import org.joml.Vector3f;
 
 public final class UnshadedVertexConsumer implements VertexConsumer {
     private static final float FALLBACK_NORMAL_X = 0.0F;
@@ -16,31 +14,13 @@ public final class UnshadedVertexConsumer implements VertexConsumer {
     private final float normalZ;
 
     private UnshadedVertexConsumer(VertexConsumer delegate) {
-        this.delegate = delegate;
-
-        Vector3f[] lightDirections = RenderSystemAccessor.getShaderLightDirections();
-        Vector3f primaryLight = lightDirections.length > 0 ? lightDirections[0] : null;
-        if (primaryLight == null) {
-            this.normalX = FALLBACK_NORMAL_X;
-            this.normalY = FALLBACK_NORMAL_Y;
-            this.normalZ = FALLBACK_NORMAL_Z;
-            return;
-        }
-
-        float maxComponent = Math.max(Math.abs(primaryLight.x()),
-                Math.max(Math.abs(primaryLight.y()), Math.abs(primaryLight.z())));
-        if (maxComponent < 1.0E-6F) {
-            this.normalX = FALLBACK_NORMAL_X;
-            this.normalY = FALLBACK_NORMAL_Y;
-            this.normalZ = FALLBACK_NORMAL_Z;
-            return;
-        }
-
-        // The entity shader does not normalize vertex normals. Scaling the primary light direction
-        // until its largest component reaches one makes minecraft_mix_light clamp to full brightness.
-        this.normalX = primaryLight.x() / maxComponent;
-        this.normalY = primaryLight.y() / maxComponent;
-        this.normalZ = primaryLight.z() / maxComponent;
+        // M60 / 真降级：1.21.1 的 RenderSystem.shaderLightDirections 是 CPU 侧
+        // Vector3f[2]，可用 mixin @Accessor 取出主光方向并把法线对准它，让
+        // minecraft_mix_light 截到满亮度。26.3 已改成 GpuBufferSlice（"Lighting"
+        // UBO），只有 RenderSystem#getShaderLights() 返回不透明 GPU 切片，CPU 侧
+        // 拿不回方向向量，因此这里固定用 +Y 法线（与 wrapFixedNormal 一致）。
+        // 影响：Bedrock 无光模型不再跟随动态光方向；形状/贴图/颜色不受影响。
+        this(delegate, FALLBACK_NORMAL_X, FALLBACK_NORMAL_Y, FALLBACK_NORMAL_Z);
     }
 
     private UnshadedVertexConsumer(VertexConsumer delegate, float normalX, float normalY, float normalZ) {

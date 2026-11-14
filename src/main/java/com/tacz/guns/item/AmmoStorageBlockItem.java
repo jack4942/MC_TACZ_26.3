@@ -30,8 +30,8 @@ public class AmmoStorageBlockItem extends BlockItem {
     private static final String STACK_TAG = "Stack";
     private static final String COUNT_TAG = "Count";
 
-    public AmmoStorageBlockItem(Block block) {
-        super(block, new Item.Properties().stacksTo(1));
+    public AmmoStorageBlockItem(Block block, Properties properties) {
+        super(block, properties.stacksTo(1));
     }
 
     @Override

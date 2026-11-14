@@ -4,8 +4,11 @@ import com.google.common.collect.ImmutableMap;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.TypeAdapter;
+import com.google.gson.JsonElement;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
+import com.mojang.serialization.DynamicOps;
+import com.mojang.serialization.JsonOps;
 import com.tacz.guns.api.vmlib.LuaGunLogicConstant;
 import com.tacz.guns.api.vmlib.LuaLibrary;
 import com.tacz.guns.crafting.GunSmithTableIngredient;
@@ -34,8 +37,10 @@ import com.tacz.guns.resource.pojo.data.loot.LootTableInjection;
 import com.tacz.guns.resource.pojo.data.recipe.TableRecipe;
 import com.tacz.guns.resource.serialize.*;
 import com.tacz.guns.util.AllowAttachmentTagMatcher;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
@@ -178,11 +183,14 @@ public class CommonAssetsManager implements ICommonResourceProvider {
             return Map.of();
         }
         ImmutableMap.Builder<Identifier, String> builder = ImmutableMap.builder();
+        DynamicOps<JsonElement> ops = this.registryLookup == null
+                ? JsonOps.INSTANCE
+                : RegistryOps.create(JsonOps.INSTANCE, this.registryLookup);
         for (RecipeHolder<?> holder : this.recipeManager.getRecipes()) {
             if (holder.value() instanceof GunSmithTableRecipe recipe) {
                 TableRecipe table = new TableRecipe(recipe.getInputs(), recipe.getResult());
                 TableRecipe.CODEC.codec()
-                        .encodeStart(com.mojang.serialization.JsonOps.INSTANCE, table)
+                        .encodeStart(ops, table)
                         .result()
                         .ifPresent(json -> builder.put(holder.id().identifier(), GSON.toJson(json)));
             }
@@ -348,9 +356,16 @@ public class CommonAssetsManager implements ICommonResourceProvider {
                 Identifier.fromNamespaceAndPath("tacz", "common_assets_" + listenerIndex.getAndIncrement()), listener));
         INSTANCE = commonAssetsManager;
         INSTANCE.recipeManager = event.getServerResources().getRecipeManager();
+        // M60: 编码 Ingredient 的 HolderSetCodec 只在 RegistryOps 下按 tag key 序列化；
+        // 用裸 JsonOps 会走 input.stream() 解引用尚未绑定的 tag。
+        INSTANCE.registryLookup = event.getServerResources().getRegistryLookup();
     }
 
     public RecipeManager recipeManager;
+
+    /** 本次 reload 的 registry 上下文（组件/tag 绑定前的只读 lookup）。 */
+    @Nullable
+    public HolderLookup.Provider registryLookup;
 
     /**
      * 这个事件理论上会在server resource已经完成重载和传输到客户端之前触发<br/>

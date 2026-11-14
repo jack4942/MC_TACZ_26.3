@@ -31,7 +31,9 @@ import java.util.List;
 
 // 用来管理世界中的粒子发射器
 @OnlyIn(Dist.CLIENT)
-@EventBusSubscriber(modid = SimpleBedrockModel.MOD_ID, value = Dist.CLIENT)
+// M60: the inlined library has no mod container of its own; subscribers must
+// be registered against TaCZ's mod bus, otherwise FML cannot resolve the modid.
+@EventBusSubscriber(modid = "tacz", value = Dist.CLIENT)
 public class WorldEmitterManager {
     private static final AnimationClock CLOCK = AnimationClocks.client();
 

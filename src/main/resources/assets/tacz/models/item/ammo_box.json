@@ -1,4 +1,7 @@
 {
+  "textures": {
+    "particle": "tacz:item/ammo_box"
+  },
   "overrides": [
     {
       "predicate": {

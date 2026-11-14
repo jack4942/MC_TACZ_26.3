@@ -32,8 +32,8 @@ import java.util.function.Consumer;
 import static com.tacz.guns.util.datafixer.AttachmentIdFix.updateAttachmentIdInTag;
 
 public class AttachmentItem extends Item implements AttachmentItemDataAccessor {
-    public AttachmentItem() {
-        super(new Properties().stacksTo(1));
+    public AttachmentItem(Properties properties) {
+        super(properties.stacksTo(1));
     }
 
     @Override

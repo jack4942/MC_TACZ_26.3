@@ -6,18 +6,10 @@
     "IGI"
   ],
   "key": {
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
-    "G": {
-      "item": "minecraft:glowstone_dust"
-    },
-    "B": {
-      "item": "minecraft:iron_bars"
-    },
-    "T": {
-      "item": "minecraft:iron_trapdoor"
-    }
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:glowstone_dust",
+    "B": "minecraft:iron_bars",
+    "T": "minecraft:iron_trapdoor"
   },
   "result": {
     "id": "tacz:glow_gun_pegboard",

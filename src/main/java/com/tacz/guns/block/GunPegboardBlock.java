@@ -64,7 +64,8 @@ public class GunPegboardBlock extends BaseEntityBlock {
     }
 
     public GunPegboardBlock(boolean glowing, Properties properties) {
-        super(properties.lightLevel(state -> glowing ? 10 : 0));
+        super(properties.mapColor(MapColor.METAL).sound(SoundType.METAL).strength(5.0F, 6.0F)
+                .noOcclusion().lightLevel(state -> glowing ? 10 : 0));
         this.glowing = glowing;
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(DYED, false).setValue(SHAPE, PegboardShape.STRAIGHT));
     }

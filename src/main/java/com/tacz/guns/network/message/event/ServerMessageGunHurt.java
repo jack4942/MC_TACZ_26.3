@@ -78,18 +78,26 @@ public class ServerMessageGunHurt implements CustomPacketPayload {
     }
 
     public static void handle(ServerMessageGunHurt message, IPayloadContext context) {
-        context.enqueueWork(() -> onHurt(message));
+        context.enqueueWork(() -> Client.onHurt(message));
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void onHurt(ServerMessageGunHurt message) {
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) {
-            return;
-        }
-        @Nullable Entity bullet = level.getEntity(message.bulletId);
-        @Nullable Entity hurtEntity = level.getEntity(message.hurtEntityId);
-        @Nullable LivingEntity attacker = level.getEntity(message.attackerId) instanceof LivingEntity livingEntity ? livingEntity : null;
-        NeoForge.EVENT_BUS.post(new EntityHurtByGunEvent.Post(bullet, hurtEntity, attacker, message.gunId, message.gunDisplayId, message.amount, null, message.isHeadShot, message.headshotMultiplier, LogicalSide.CLIENT));
+
+
+    /**
+     * M60: 26.3 no longer strips @OnlyIn members on a dedicated server.
+     * Keeping client-only code here leaves the outer payload class free of
+     * client types, so RegisterPayloadHandlersEvent can load it on a server.
+     */
+    private static final class Client {
+            private static void onHurt(ServerMessageGunHurt message) {
+                ClientLevel level = Minecraft.getInstance().level;
+                if (level == null) {
+                    return;
+                }
+                @Nullable Entity bullet = level.getEntity(message.bulletId);
+                @Nullable Entity hurtEntity = level.getEntity(message.hurtEntityId);
+                @Nullable LivingEntity attacker = level.getEntity(message.attackerId) instanceof LivingEntity livingEntity ? livingEntity : null;
+                NeoForge.EVENT_BUS.post(new EntityHurtByGunEvent.Post(bullet, hurtEntity, attacker, message.gunId, message.gunDisplayId, message.amount, null, message.isHeadShot, message.headshotMultiplier, LogicalSide.CLIENT));
+            }
     }
 }

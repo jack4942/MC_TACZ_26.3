@@ -39,16 +39,24 @@ public class ServerMessageSyncBaseTimestamp implements CustomPacketPayload {
     public static void handle(ServerMessageSyncBaseTimestamp message, net.neoforged.neoforge.network.handling.IPayloadContext context) {
         if (context.flow().isClientbound()) {
             long timestamp = GunTime.nowMillis();
-            context.enqueueWork(() -> updateBaseTimestamp(timestamp));
+            context.enqueueWork(() -> Client.updateBaseTimestamp(timestamp));
         }
         context.reply(ClientMessageSyncBaseTimestamp.INSTANCE);
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void updateBaseTimestamp(long timestamp) {
-        LocalPlayer player = Objects.requireNonNull(Minecraft.getInstance().player);
-        LocalPlayerDataHolder dataHolder = IClientPlayerGunOperator.fromLocalPlayer(player).getDataHolder();
-        dataHolder.clientBaseTimestamp = timestamp;
-        GunMod.LOGGER.debug(MARKER, "Update client base timestamp: {}", dataHolder.clientBaseTimestamp);
+
+
+    /**
+     * M60: 26.3 no longer strips @OnlyIn members on a dedicated server.
+     * Keeping client-only code here leaves the outer payload class free of
+     * client types, so RegisterPayloadHandlersEvent can load it on a server.
+     */
+    private static final class Client {
+            private static void updateBaseTimestamp(long timestamp) {
+                LocalPlayer player = Objects.requireNonNull(Minecraft.getInstance().player);
+                LocalPlayerDataHolder dataHolder = IClientPlayerGunOperator.fromLocalPlayer(player).getDataHolder();
+                dataHolder.clientBaseTimestamp = timestamp;
+                GunMod.LOGGER.debug(MARKER, "Update client base timestamp: {}", dataHolder.clientBaseTimestamp);
+            }
     }
 }

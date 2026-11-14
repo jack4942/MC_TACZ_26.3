@@ -93,7 +93,7 @@ public class GunDisplayCaseBlock extends BaseEntityBlock {
     }
 
     public GunDisplayCaseBlock(Properties properties) {
-        super(properties);
+        super(properties.mapColor(MapColor.METAL).sound(SoundType.GLASS).strength(0.5F, 1200.0F).noOcclusion());
         registerDefaultState(stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(LOCKED, true)

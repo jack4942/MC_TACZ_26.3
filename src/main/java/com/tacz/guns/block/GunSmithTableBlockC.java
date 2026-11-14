@@ -28,8 +28,8 @@ import org.jetbrains.annotations.Nullable;
 public class GunSmithTableBlockC extends AbstractGunSmithTableBlock {
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
 
-    public GunSmithTableBlockC() {
-        super();
+    public GunSmithTableBlockC(Properties properties) {
+        super(properties);
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(HALF, DoubleBlockHalf.LOWER));
     }
 

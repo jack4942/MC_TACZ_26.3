@@ -33,7 +33,11 @@ import static com.tacz.guns.block.TargetBlock.OUTPUT_POWER;
 import static com.tacz.guns.block.TargetBlock.STAND;
 
 public class TargetBlockEntity extends BlockEntity implements Nameable {
-    public static final BlockEntityType<TargetBlockEntity> TYPE = new BlockEntityType<>(TargetBlockEntity::new, ModBlocks.TARGET.get());
+    public static BlockEntityType<TargetBlockEntity> TYPE;
+
+    public static BlockEntityType<TargetBlockEntity> createType() {
+        return new BlockEntityType<>(TargetBlockEntity::new, ModBlocks.TARGET.get());
+    }
     /**
      * 标靶复位时间，暂定为 5 秒
      */

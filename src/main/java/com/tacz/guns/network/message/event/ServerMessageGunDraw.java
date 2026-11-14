@@ -45,18 +45,26 @@ public class ServerMessageGunDraw implements CustomPacketPayload {
     }
 
     public static void handle(ServerMessageGunDraw message, IPayloadContext context) {
-        context.enqueueWork(() -> doClientEvent(message));
+        context.enqueueWork(() -> Client.doClientEvent(message));
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void doClientEvent(ServerMessageGunDraw message) {
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) {
-            return;
-        }
-        if (level.getEntity(message.entityId) instanceof LivingEntity livingEntity) {
-            GunDrawEvent gunDrawEvent = new GunDrawEvent(livingEntity, message.previousGunItem, message.currentGunItem, LogicalSide.CLIENT);
-            NeoForge.EVENT_BUS.post(gunDrawEvent);
-        }
+
+
+    /**
+     * M60: 26.3 no longer strips @OnlyIn members on a dedicated server.
+     * Keeping client-only code here leaves the outer payload class free of
+     * client types, so RegisterPayloadHandlersEvent can load it on a server.
+     */
+    private static final class Client {
+            private static void doClientEvent(ServerMessageGunDraw message) {
+                ClientLevel level = Minecraft.getInstance().level;
+                if (level == null) {
+                    return;
+                }
+                if (level.getEntity(message.entityId) instanceof LivingEntity livingEntity) {
+                    GunDrawEvent gunDrawEvent = new GunDrawEvent(livingEntity, message.previousGunItem, message.currentGunItem, LogicalSide.CLIENT);
+                    NeoForge.EVENT_BUS.post(gunDrawEvent);
+                }
+            }
     }
 }
