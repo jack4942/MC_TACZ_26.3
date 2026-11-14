@@ -50,6 +50,16 @@ public final class ScopePass {
 
     private static final List<Segment> QUEUE = new ArrayList<>();
 
+    /**
+     * M63 dev：最近一次 {@link #replay()} 实际执行的段数。
+     * 自检只能证明「空几何也能跑通 pass」，这个计数才能证明**真实镜片段**被执行过。
+     */
+    private static int lastExecutedSegments;
+
+    public static int lastExecutedSegments() {
+        return lastExecutedSegments;
+    }
+
     private ScopePass() {
     }
 
@@ -89,6 +99,7 @@ public final class ScopePass {
             // M62: renderSegment 抛异常时也必须清空，否则残留段会跨帧堆积，
             // 并在下一帧帧首被 beginFrame 丢掉（静默失效）。
             QUEUE.clear();
+            lastExecutedSegments = executed;
         }
         return executed;
     }

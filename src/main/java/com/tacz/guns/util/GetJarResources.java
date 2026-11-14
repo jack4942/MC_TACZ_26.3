@@ -6,7 +6,9 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.tacz.guns.GunMod;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.jarcontents.JarContents;
 import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforgespi.locating.IModFile;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.comparator.LastModifiedFileComparator;
 import org.apache.commons.io.filefilter.TrueFileFilter;
@@ -71,14 +73,137 @@ public final class GetJarResources {
      * @param path    复制后的路径
      */
     public static void copyModDirectory(Class<?> resourceClass, String srcPath, Path root, String path) {
+        // M63: 26.3 的 dev（MDG）与生产都由 FML 的 per-mod JarContents 提供资源。
+        // Class.getResource 在 ModuleLayer 下拿不到 assets 目录，表现为「静默失败」：
+        // 日志里连 "Exporting resource pack" 都不打印，run/tacz 保持空目录，
+        // 随后 GunPackLoader 报 "Found 0 possible gunpack(s)" —— 于是没有枪可拿，
+        // ScopePass.record 永远不会触发。这里优先走 JarContents，保留 getResource 回退。
+        if (copyModDirectoryFromContents(srcPath, root, path)) {
+            return;
+        }
         URL url = resourceClass.getResource(srcPath);
         try {
             if (url != null) {
                 exportFolderIfChanged(resourceClass, srcPath, url, root, path);
+            } else {
+                GunMod.LOGGER.warn("Cannot resolve mod resource {} via JarContents or Class.getResource; "
+                        + "the default gun pack will not be exported", srcPath);
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            GunMod.LOGGER.error("Failed to export mod resource {}", srcPath, e);
         }
+    }
+
+    /**
+     * 走 {@link JarContents} 导出目录。返回 {@code false} 表示「这条路径不适用」
+     * （拿不到 mod 文件、或该前缀下没有资源），调用方应回退到 {@code Class.getResource}。
+     */
+    private static boolean copyModDirectoryFromContents(String srcPath, Path root, String path) {
+        JarContents contents = getModContents();
+        if (contents == null) {
+            return false;
+        }
+        String prefix = srcPath.startsWith("/") ? srcPath.substring(1) : srcPath;
+
+        // 指纹里带上文件大小：只看路径列表的话，「只改内容、不改文件名」不会触发重导
+        // （M63 改 gunpack.meta.json 的依赖范围时就踩过这个）。
+        List<String> relativePaths = new ArrayList<>();
+        contents.visitContent(prefix, (resourcePath, resource) -> {
+            String relative = normalizeContentPath(resourcePath, prefix);
+            if (relative.isEmpty()) {
+                return;
+            }
+            long size = -1L;
+            try {
+                size = resource.attributes().size();
+            } catch (Exception ignored) {
+                // 拿不到大小就退化为纯路径指纹
+            }
+            relativePaths.add(relative + "|" + size);
+        });
+        if (relativePaths.isEmpty()) {
+            return false;
+        }
+        Collections.sort(relativePaths);
+
+        String stateKey = GunMod.MOD_ID + "|" + prefix + "|" + path;
+        String fingerprint = fingerprintOfContents(contents, prefix, relativePaths);
+        ExportStateFile stateFile = readExportState(root);
+        Path targetPath = root.resolve(path);
+        if (Files.isDirectory(targetPath) && fingerprint.equals(stateFile.entries.get(stateKey))) {
+            GunMod.LOGGER.debug("Skipping unchanged exported resource {}", targetPath);
+            return true;
+        }
+
+        GunMod.LOGGER.info("Exporting resource pack {} to {} ({} files, via JarContents)",
+                srcPath, targetPath, relativePaths.size());
+        try {
+            if (Files.isDirectory(targetPath)) {
+                backupFiles(targetPath);
+                deleteFiles(targetPath);
+            } else if (Files.exists(targetPath)) {
+                Files.delete(targetPath);
+            }
+            Files.createDirectories(targetPath);
+            contents.visitContent(prefix, (resourcePath, resource) -> {
+                String relative = normalizeContentPath(resourcePath, prefix);
+                if (relative.isEmpty()) {
+                    return;
+                }
+                Path target = targetPath.resolve(relative);
+                try {
+                    Files.createDirectories(target.getParent());
+                    try (InputStream inputStream = resource.open()) {
+                        Files.copy(inputStream, target, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                } catch (IOException exception) {
+                    throw new UncheckedIOException(exception);
+                }
+            });
+            stateFile.version = EXPORT_STATE_VERSION;
+            stateFile.entries.put(stateKey, fingerprint);
+            writeExportState(root, stateFile);
+            return true;
+        } catch (IOException | UncheckedIOException exception) {
+            // 已经尝试过 JarContents，不再回退（回退也拿不到资源，且会重复备份）。
+            GunMod.LOGGER.error("Failed to export resource pack {} via JarContents", srcPath, exception);
+            return true;
+        }
+    }
+
+    /** {@code visitContent} 给的路径可能是完整路径也可能是相对路径，两种都归一化成相对前缀的路径。 */
+    private static String normalizeContentPath(String resourcePath, String prefix) {
+        String normalized = resourcePath.replace('\\', '/');
+        if (normalized.endsWith("/")) {
+            return "";
+        }
+        if (normalized.equals(prefix)) {
+            return "";
+        }
+        if (normalized.startsWith(prefix + "/")) {
+            return normalized.substring(prefix.length() + 1);
+        }
+        return normalized;
+    }
+
+    private static String fingerprintOfContents(JarContents contents, String prefix, List<String> relativePaths) {
+        StringBuilder builder = new StringBuilder();
+        builder.append("prefix|").append(prefix).append('\n');
+        builder.append("mod-version|")
+                .append(ModList.get().getModFileById(GunMod.MOD_ID).versionString()).append('\n');
+        contents.getChecksum().ifPresent(checksum -> builder.append("checksum|").append(checksum).append('\n'));
+        for (String relative : relativePaths) {
+            builder.append(relative).append('\n');
+        }
+        return Md5Utils.md5Hex(builder.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Nullable
+    private static JarContents getModContents() {
+        return ModList.get().getModContainerById(GunMod.MOD_ID)
+                .map(container -> container.getModInfo().getOwningFile().getFile())
+                .map(IModFile::getContents)
+                .orElse(null);
     }
 
     /**

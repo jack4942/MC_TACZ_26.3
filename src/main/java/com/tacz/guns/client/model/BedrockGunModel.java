@@ -41,6 +41,8 @@ import static com.tacz.guns.client.model.GunModelConstant.*;
 
 public class BedrockGunModel extends BedrockAnimatedModel {
     private static final String RANGEFINDER_IMPACT_PREDICTION_NODE = "rangefinder_impact_prediction_pos";
+    /** M63 dev：每种 display context 只打一次 submit 诊断。 */
+    private static final Set<ItemDisplayContext> DEV_SUBMIT_LOGGED = EnumSet.noneOf(ItemDisplayContext.class);
 
     protected final EnumMap<AttachmentType, List<BedrockPart>> refitAttachmentViewPath = Maps.newEnumMap(AttachmentType.class);
     private final EnumMap<AttachmentType, ItemStack> currentAttachmentItem = Maps.newEnumMap(AttachmentType.class);
@@ -312,6 +314,11 @@ public class BedrockGunModel extends BedrockAnimatedModel {
         // 镜子要先渲染，写入模板值；随后枪体只画在镜筒之外
         ItemStack scopeItem = currentAttachmentItem.get(AttachmentType.SCOPE);
         boolean hasScope = scopeItem != null && !scopeItem.isEmpty();
+        // M63 dev：定位 ScopePass.record 的三个前置条件（每种 display context 各打一次）。
+        if (Boolean.getBoolean("tacz.dev.scopeSelfTest") && DEV_SUBMIT_LOGGED.add(transformType)) {
+            com.tacz.guns.GunMod.LOGGER.info("[M63] gun submit: transform={}, scopeItem={}, hasScope={}, scopePosPath={}",
+                    transformType, scopeItem, hasScope, scopePosPath != null);
+        }
         if (hasScope && scopePosPath != null && transformType.firstPerson()) {
             matrixStack.pushPose();
             for (BedrockPart bedrockPart : scopePosPath) {
