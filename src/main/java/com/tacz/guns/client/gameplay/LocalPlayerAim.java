@@ -1,9 +1,12 @@
 package com.tacz.guns.client.gameplay;
 
+import com.tacz.guns.GunMod;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.config.client.KeyConfig;
 import com.tacz.guns.network.message.ClientMessagePlayerAim;
+import com.tacz.guns.util.InputExtraCheck;
 import com.tacz.guns.resource.modifier.custom.AdsModifier;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.util.time.GunTime;
@@ -14,6 +17,8 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 public class LocalPlayerAim {
+    /** M68 诊断：只在 {@code tacz.dev.scopeSelfTest} 下启用，避免污染生产日志。 */
+    private static int aimDiagCount;
     private final LocalPlayerDataHolder data;
     private final LocalPlayer player;
 
@@ -23,6 +28,32 @@ public class LocalPlayerAim {
     }
 
     public void aim(boolean isAim) {
+        // M68: 捕获「谁在 aim(true) 之后又调了 aim(false)」——M67 曾误判为
+        // shouldBlockAim 的服务端同步分量，这里用调用栈给出可判定的证据。
+        if (Boolean.getBoolean("tacz.dev.scopeSelfTest") && aimDiagCount++ < 14) {
+            try {
+                StackTraceElement[] stack = new Throwable().getStackTrace();
+                StringBuilder callers = new StringBuilder();
+                for (int i = 1; i < Math.min(stack.length, 6); i++) {
+                    if (i > 1) {
+                        callers.append(" <- ");
+                    }
+                    String cls = stack[i].getClassName();
+                    callers.append(cls.substring(cls.lastIndexOf('.') + 1))
+                            .append('#').append(stack[i].getMethodName());
+                }
+                String inGame;
+                try {
+                    inGame = Boolean.toString(InputExtraCheck.isInGame());
+                } catch (Throwable t) {
+                    inGame = "ERR:" + t.getClass().getSimpleName();
+                }
+                GunMod.LOGGER.info("[M68] aim({}) called: wasAim={}, holdToAim={}, inGame={}, callers={}",
+                        isAim, data.clientIsAiming, KeyConfig.HOLD_TO_AIM.get(), inGame, callers);
+            } catch (Throwable ignored) {
+                // 诊断不得影响瞄准主链路
+            }
+        }
         // 暂定为主手
         ItemStack mainHandItem = player.getMainHandItem();
         if (!(mainHandItem.getItem() instanceof IGun iGun)) {

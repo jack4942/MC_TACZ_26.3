@@ -6,6 +6,7 @@ import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
 import com.tacz.guns.client.gameplay.LocalPlayerDataHolder;
+import com.tacz.guns.client.input.AimKey;
 import com.tacz.guns.client.renderer.scope.ScopePass;
 import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.Minecraft;
@@ -159,23 +160,17 @@ public final class IngameAutoEquip {
                 stageTicks = 0;
             }
         } else if (stage == 4) {
-            // M67 对照：ADS 稳定后先截「镜片合成开」，再关掉合成截「关」，
-            // 一次运行产出同机位的两张图，避免跨运行的 FOV / 时间差干扰判断。
-            if (stageTicks == 1) {
-                // M67: 真实 ADS 路径仍被状态机二次阻断（见 out/scope-lens-composite-M67.md），
-                // 用 dev 强制开关单独验证并产出镜片视觉证据。生产路径仍由 isAim() 控制。
-                System.setProperty("tacz.dev.forceLens", "true");
-            } else if (stageTicks == 2) {
-                pendingShot = "m67-4-ads-lens";
-                GunMod.LOGGER.info("[M67] requesting lens-on screenshot (forced, ADS state machine still blocked)");
+            // M68: ADS 已走真实路径生效，forceLens 兜底彻底移除；镜片由生产门禁
+            // ScopeLensComposite#isAim() 自动激活。同机位截 on/off 两张作对照。
+            if (stageTicks == 2) {
+                pendingShot = "m68-4-ads-lens";
+                GunMod.LOGGER.info("[M68] requesting lens-on screenshot (real ADS path, no forceLens)");
             } else if (stageTicks == 8) {
-                System.clearProperty("tacz.dev.forceLens");
                 System.setProperty("tacz.dev.noLens", "true");
             } else if (stageTicks == 28) {
-                pendingShot = "m67-5-ads-nolens";
-                GunMod.LOGGER.info("[M67] requesting lens-off screenshot");
+                pendingShot = "m68-5-ads-nolens";
+                GunMod.LOGGER.info("[M68] requesting lens-off screenshot");
             } else if (stageTicks == 34) {
-                System.clearProperty("tacz.dev.forceLens");
                 System.clearProperty("tacz.dev.noLens");
                 aim(minecraft, false);
             } else if (stageTicks >= 74) {
@@ -248,6 +243,12 @@ public final class IngameAutoEquip {
                             + "reloadStarting={}, bolting={}, drawTs={}",
                     aiming, operator.isAim(), data.clientStateLock, data.isTimedStateLocked(),
                     data.clientReloadStarting, data.isBolting, data.clientDrawTimestamp);
+            // M68 根因：HOLD_TO_AIM 默认 true，AimKey#onAimHoldingPreInput 每个
+            // ClientTickEvent.Post 都把「右键没按住」同步成 aim(false)。dev 脚本只调
+            // aim(true) 必然在下一 tick 被覆盖（调用栈实锤见 out/real-ads-restore-M68.md）。
+            // controllerAimDown 是 AimKey 为手柄预留的按住输入，设置后走的是完整真实路径，
+            // 不需要放宽任何产品逻辑，也不需要 forceLens 这类渲染层兜底。
+            AimKey.setControllerAimDown(aiming);
             operator.aim(aiming);
             GunMod.LOGGER.info("[M67] aim diag after({}): isAim={}, progress={}",
                     aiming, operator.isAim(), operator.getClientAimingProgress(0.0f));

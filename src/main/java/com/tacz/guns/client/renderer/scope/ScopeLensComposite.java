@@ -56,6 +56,11 @@ import java.util.OptionalDouble;
  * <p>激活条件：本帧由 {@code BedrockAttachmentModel} 登记了镜片配置、玩家正在 ADS、
  * 且 {@code -Dtacz.dev.noLens} 未设置。任何渲染异常只影响镜片，降级为「普通镜筒观感」，
  * 不会中断渲染帧。
+ *
+ * <p><b>M68 更正</b>：M67 曾认为「真实 ADS 在 26.3 下不可达」并加了 {@code forceLens}
+ * 兜底；实为 dev 脚本没有模拟「按住右键」，被 {@code AimKey} 每 tick 的 HOLD_TO_AIM
+ * 同步覆盖成 {@code aim(false)}。修复 dev 输入模拟后，本门禁已由生产路径自然满足，
+ * 兜底开关已移除。详见 {@code out/real-ads-restore-M68.md}。
  */
 @OnlyIn(Dist.CLIENT)
 public final class ScopeLensComposite {
@@ -137,21 +142,19 @@ public final class ScopeLensComposite {
     public static void render() {
         boolean dev = Boolean.getBoolean("tacz.dev.scopeSelfTest");
         boolean noLens = Boolean.getBoolean("tacz.dev.noLens");
-        // dev-only 强制通道：ADS 状态机在 26.3 下可能未生效（M67 发现），
-        // 用它把「镜片合成链路」与「ADS 状态机」两件事分开验证。生产恒为 false。
-        boolean forced = Boolean.getBoolean("tacz.dev.forceLens");
+        // M68: 移除 M67 的 forceLens 兜底。ADS 被 AimKey 每 tick 覆盖的根因修好后，
+        // 生产门禁 isAim() 本身就是可达的，不需要任何渲染层旁路。
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player instanceof LocalPlayer localPlayer ? localPlayer : null;
         boolean aiming = player != null && IClientPlayerGunOperator.fromLocalPlayer(player).isAim();
-        boolean aimed = forced || aiming;
         RenderTarget main = minecraft.gameRenderer == null ? null : minecraft.gameRenderer.mainRenderTarget();
         boolean targetOk = main != null && main.getColorTextureView() != null && main.width > 0 && main.height > 0;
 
-        if (dev && aimed && aimDiagCount++ < 4) {
-            GunMod.LOGGER.info("[M67] lens gate: active={}, aim={}, forced={}, noLens={}, targetOk={}, segments={}",
-                    active != null, aiming, forced, noLens, targetOk, ScopePass.lastExecutedSegments());
+        if (dev && aiming && aimDiagCount++ < 4) {
+            GunMod.LOGGER.info("[M68] lens gate: active={}, aim={}, noLens={}, targetOk={}, segments={}",
+                    active != null, aiming, noLens, targetOk, ScopePass.lastExecutedSegments());
         }
-        if (noLens || active == null || !aimed || !targetOk) {
+        if (noLens || active == null || !aiming || !targetOk) {
             return;
         }
 
