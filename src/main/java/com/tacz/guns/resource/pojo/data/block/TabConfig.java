@@ -8,6 +8,8 @@ import com.tacz.guns.api.item.builder.AmmoItemBuilder;
 import com.tacz.guns.api.item.builder.AttachmentItemBuilder;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
 import com.tacz.guns.init.ModItems;
+import com.tacz.guns.resource.convert.LegacyItemStackUpgrader;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
@@ -16,6 +18,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.lang.reflect.Type;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 工作台 tab 配置。
@@ -57,6 +60,43 @@ public final class TabConfig {
     private final JsonObject iconJson;
     /** 惰性解析结果（或程序构造时直接给定的 icon）。 */
     private volatile ItemStack icon;
+
+    /** M72 dev：本进程里被归一化的 1.x 旧 icon 数量，供实机 A/B 取证。 */
+    private static final AtomicInteger LEGACY_ICON_CONVERSIONS = new AtomicInteger();
+
+    public static int legacyIconConversions() {
+        return LEGACY_ICON_CONVERSIONS.get();
+    }
+
+    /**
+     * M72：把第三方 1.x 枪包仍在用的 {@code {"item","nbt"}} 图标写法归一化为 26.3 的
+     * {@code {"id","count","components"}}，让旧包不必先跑转换器也能加载。
+     * 已经是新格式（有 {@code id}）时原样返回。
+     *
+     * <p>{@code nbt} 交给 {@link LegacyItemStackUpgrader#readNbt} 用原版
+     * {@code TagParser} 转成 {@code CompoundTag}，再以 {@code toString()} 得到 SNBT，
+     * 避免手写转义（M71 在这上面踩过一次）。仍只挂起 JSON、不构造 ItemStack，
+     * 组件绑定时序由 {@link #icon()} 负责。
+     */
+    private static JsonObject normalizeIcon(JsonObject raw) {
+        if (raw.has("id") || !raw.has("item")) {
+            return raw;
+        }
+        JsonObject out = new JsonObject();
+        out.add("id", raw.get("item"));
+        out.addProperty("count", raw.has("count") ? raw.get("count").getAsInt() : 1);
+        JsonElement nbt = raw.get("nbt");
+        if (nbt != null && !nbt.isJsonNull()) {
+            CompoundTag tag = LegacyItemStackUpgrader.readNbt(nbt);
+            if (!tag.isEmpty()) {
+                JsonObject components = new JsonObject();
+                components.addProperty("minecraft:custom_data", tag.toString());
+                out.add("components", components);
+            }
+        }
+        LEGACY_ICON_CONVERSIONS.incrementAndGet();
+        return out;
+    }
 
     public TabConfig(Identifier id, String name, ItemStack icon) {
         this.id = id;
@@ -169,7 +209,8 @@ public final class TabConfig {
             Identifier id = context.deserialize(object.get("id"), Identifier.class);
             String name = GsonHelper.getAsString(object, "name", "tacz.type.unknown.name");
             // M71：解析期绝不碰 ItemStack.CODEC，只挂起原始 JSON（见类 javadoc）。
-            JsonObject iconJson = GsonHelper.getAsJsonObject(object, "icon");
+            // M72：顺手把 1.x 的 {"item","nbt"} 归一化成 26.3 组件格式，兼容第三方旧枪包。
+            JsonObject iconJson = normalizeIcon(GsonHelper.getAsJsonObject(object, "icon"));
             return new TabConfig(id, name, iconJson);
         }
     }

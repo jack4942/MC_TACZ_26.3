@@ -9,6 +9,7 @@ import com.tacz.guns.api.item.builder.GunItemBuilder;
 import com.tacz.guns.client.gameplay.LocalPlayerDataHolder;
 import com.tacz.guns.client.input.AimKey;
 import com.tacz.guns.client.renderer.scope.ScopePass;
+import com.tacz.guns.resource.pojo.data.block.TabConfig;
 import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -133,6 +134,7 @@ public final class IngameAutoEquip {
                     }
                 }
                 GunMod.LOGGER.info("[M71] tab icons resolved: {}/{} (lazy ItemStack.CODEC)", resolved, total);
+                GunMod.LOGGER.info("[M72] legacy tab icons normalized: {}", TabConfig.legacyIconConversions());
             }
             if (!scopeReported) {
                 int segments = ScopePass.lastExecutedSegments();
