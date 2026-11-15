@@ -50,6 +50,8 @@ public class BedrockGunModel extends BedrockAnimatedModel {
     private final EnumMap<AttachmentType, ItemStack> currentAttachmentItem = Maps.newEnumMap(AttachmentType.class);
     private final Set<String> adapterToRender = Sets.newHashSet();
     private final ArrayList<ShellRender> shellRenderList = new ArrayList<>();
+    /** M74：每个抛壳窗节点的骨骼路径，供提交期算位姿用。 */
+    private final ArrayList<List<BedrockPart>> shellOriginPaths = new ArrayList<>();
 
     // 第一人称机瞄摄像机定位组的路径
     protected @Nullable List<BedrockPart> ironSightPath;
@@ -153,15 +155,37 @@ public class BedrockGunModel extends BedrockAnimatedModel {
         }
     }
 
+    /**
+     * M74：抛壳窗节点不再注册成「功能性骨骼」——功能骨骼是在**绘制回调里**被遍历到的，
+     * 那时再提交新节点已经落到别的收集器上了（M74a 实测：提交期 storage 与绘制期 storage
+     * 不是同一个实例，弹壳因此画到画外）。改为记录节点的骨骼路径，由
+     * {@link #submitShells} 在**提交期**沿路径算出位姿、直接排进当前收集器。
+     */
     private void cacheShellOriginNodes() {
         ModelRendererWrapper rendererWrapper = modelMap.get(SHELL_ORIGIN_NODE);
         int i = 1;
         while (rendererWrapper != null) {
             ShellRender shellRender = new ShellRender(this);
-            this.setFunctionalRenderer(rendererWrapper.getModelRenderer().name, bedrockPart -> shellRender);
             shellRenderList.add(shellRender);
+            shellOriginPaths.add(getPath(rendererWrapper));
             rendererWrapper = modelMap.get(SHELL_ORIGIN_NODE_PREFIX + i);
             i++;
+        }
+    }
+
+    /** 提交期把每个抛壳窗位置的弹壳排进同一个收集器（顺序与骨骼路径一致）。 */
+    private void submitShells(PoseStack matrixStack, BedrockRenderContext context) {
+        for (int i = 0; i < shellRenderList.size(); i++) {
+            List<BedrockPart> path = i < shellOriginPaths.size() ? shellOriginPaths.get(i) : null;
+            if (path == null) {
+                continue;
+            }
+            matrixStack.pushPose();
+            for (BedrockPart part : path) {
+                part.translateAndRotateAndScale(matrixStack);
+            }
+            shellRenderList.get(i).submit(matrixStack, context);
+            matrixStack.popPose();
         }
     }
 
@@ -353,7 +377,12 @@ public class BedrockGunModel extends BedrockAnimatedModel {
             PoseStack.Pose base = matrixStack.last().copy();
             ScopePass.record("gun_body", c -> super.submit(BedrockRenderContext.newStack(base), transformType,
                     renderType, light, overlay, red, green, blue, alpha, c));
+            // M74：抛壳不属于模板序列，直接进本帧的收集器（自己的 RenderType，不能塞进 gun_body 的段）
+            submitShells(matrixStack, new BedrockRenderContext(transformType, renderType, light, overlay,
+                    red, green, blue, alpha, collector));
         } else {
+            submitShells(matrixStack, new BedrockRenderContext(transformType, renderType, light, overlay,
+                    red, green, blue, alpha, collector));
             super.submit(matrixStack, transformType, renderType, light, overlay, red, green, blue, alpha, collector);
         }
     }

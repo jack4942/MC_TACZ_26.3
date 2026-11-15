@@ -361,6 +361,7 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
      * @param index 抛壳窗序号
      */
     public void popShellFrom(int index) {
+        com.tacz.guns.client.model.functional.ShellRender.devPopCalls++;
         if (display.getShellEjection() != null) {
             Vector3f velocity = display.getShellEjection().getRandomVelocity();
             display.getExternalShellRenderer().addShell(index, velocity);
@@ -369,6 +370,8 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
                 ShellRender shellRender = gunModel.getShellRender(index);
                 if (shellRender != null) {
                     shellRender.addShell(velocity);
+                } else {
+                    com.tacz.guns.client.model.functional.ShellRender.devPopNullModel++;
                 }
 
                 var lod = display.getLodModel();

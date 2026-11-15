@@ -59,8 +59,8 @@ import java.io.File;
  *   <li>{@code aim(false)} 复位；</li>
  *   <li>stage 5（M73）：按住开火，{@code m73-1-fire} / {@code m73-2-fire}，
  *       并打印抛壳 / 枪口火光的门禁计数；</li>
- *   <li>stage 5b（M73d）：同一段连发，只把弹壳放大 6 倍（{@code tacz.dev.shellScale}），
- *       {@code m73-5-fire-shellx6} / {@code m73-6-fire-shellx6}，用来分诊「已画但看不见」；</li>
+ *   <li>stage 5b（M74）：同一段连发，截图紧贴第一发之后（{@code m74-5-fire-shell} /
+ *       {@code m74-6-fire-shell}）—— 弹壳初速 5 格/秒、只活 1 秒，晚一点采样就已经飞出画面；</li>
  *   <li>stage 6（M73）：只把标志位复位时序切回迁移前（{@code tacz.dev.legacyFpFlags}），
  *       同一连发脚本再跑一遍，{@code m73-3-fire-legacy} / {@code m73-4-fire-legacy}，
  *       同一次运行的因果对照。</li>
@@ -88,8 +88,10 @@ public final class IngameAutoEquip {
     private static boolean diagPrinted;
     /** M71 dev：tab 图标惰性解析自检只打一次。 */
     private static boolean tabIconReported;
+    /** M74 dev：时间只钉一次正午。 */
+    private static boolean timePinned;
     private static int ticks;
-    /** 0=未装备，1=持枪，2=关臂对照，3=开镜，4=镜片/FOV 对照，5=开火，55=放大弹壳开火，6=开火（旧标志位时序对照）。 */
+    /** 0=未装备，1=持枪，2=关臂对照，3=开镜，4=镜片/FOV 对照，5=开火，55=抛壳像素门禁，6=开火（旧标志位时序对照）。 */
     private static int stage;
     private static int stageTicks;
     private static String pendingShot;
@@ -119,6 +121,13 @@ public final class IngameAutoEquip {
 
         stageTicks++;
         if (stage == 1) {
+            // M74 dev：每轮把时间钉回正午。世界时间会随每次运行推进，夜里看不到 7cm 的弹壳。
+            if (!timePinned && minecraft.getSingleplayerServer() != null && minecraft.player != null) {
+                timePinned = true;
+                minecraft.getSingleplayerServer().getCommands()
+                        .performPrefixedCommand(minecraft.getSingleplayerServer().createCommandSourceStack(), "time set noon");
+                GunMod.LOGGER.info("[M74] world time pinned to noon");
+            }
             if (!diagPrinted && minecraft.player != null && minecraft.level != null) {
                 diagPrinted = true;
                 ItemStack main = minecraft.player.getMainHandItem();
@@ -258,24 +267,29 @@ public final class IngameAutoEquip {
                 stageTicks = 0;
             }
         } else if (stage == 55) {
-            // M73d：抛壳「已画但看不见」的分诊。同一段连发，只把弹壳放大 6 倍：
-            // 放大后出现 → 几何进了可见区，此前是尺寸/遮挡问题；仍然什么都没有 → 位置在画面外。
+            // M74：抛壳像素门禁。弹壳初速 5 格/秒、只活 1 秒，截图必须紧贴第一发之后，
+            // 否则它已经飞出画面（采样点落在 t≈1s 时位移约 5 格）。
+            // 这里每个 tick 都按住开火（stage 5 只在第 1 tick 按一次，只出 2 发），
+            // 才能把「入队数 vs 实际发数」放到同一个量级上比对。
             if (stageTicks == 1) {
-                System.setProperty("tacz.dev.shellScale", "6");
                 ShellRender.devResetCounters();
+                MuzzleFlashRender.devResetCounters();
+                GunMod.LOGGER.info("[M74] holding fire for the shell burst");
+            }
+            if (stageTicks >= 1 && stageTicks <= 16) {
                 ShootKey.shootControllerTick(true);
-                GunMod.LOGGER.info("[M73d] shell scale x6, holding fire");
-            } else if (stageTicks == 3) {
-                pendingShot = "m73-5-fire-shellx6";
-                GunMod.LOGGER.info("[M73d] requesting boosted-shell screenshot #1");
-            } else if (stageTicks == 10) {
-                pendingShot = "m73-6-fire-shellx6";
-                GunMod.LOGGER.info("[M73d] requesting boosted-shell screenshot #2");
-            } else if (stageTicks == 16) {
+            }
+            if (stageTicks == 3) {
+                pendingShot = "m74-5-fire-shell";
+                GunMod.LOGGER.info("[M74] requesting shell screenshot #1");
+            } else if (stageTicks == 4) {
+                pendingShot = "m74-6-fire-shell";
+                GunMod.LOGGER.info("[M74] requesting shell screenshot #2");
+            } else if (stageTicks == 17) {
                 ShootKey.shootControllerTick(false);
             } else if (stageTicks == 20) {
-                GunMod.LOGGER.info("[M73d] boosted burst: {}", ShellRender.devStats());
-                System.clearProperty("tacz.dev.shellScale");
+                GunMod.LOGGER.info("[M74] shell burst: {}", ShellRender.devStats());
+                GunMod.LOGGER.info("[M74] shell burst: {}", MuzzleFlashRender.devStats());
                 stage = 6;
                 stageTicks = 0;
             }
