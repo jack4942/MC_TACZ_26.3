@@ -43,6 +43,31 @@ import java.util.function.Predicate;
 
 public class LocalPlayerShoot {
     private static final Predicate<IGunOperator> SHOOT_LOCKED_CONDITION = operator -> operator.getSynShootCoolDown() > 0;
+
+    /**
+     * M75 dev-only：连发链路的四段计数，用来回答「5 发为什么只抛 1 个壳」。
+     *
+     * <p>`trigger(INPUT_SHOOT)` 是同步直通的（`AnimationStateMachine#trigger` 直接调
+     * `state.transition`），所以「N 次 trigger = N 次抛壳」；入队数偏少只能说明
+     * trigger 被上游挡掉了。这里把「进入 doShoot / 真正开火 / 被状态锁挡 / 被时钟挡」
+     * 分开计数，定位到底挡在哪一层。
+     */
+    public static int devDoShoot;
+    public static int devFired;
+    public static int devSkipLocked;
+    public static int devSkipClock;
+
+    public static void devResetShootCounters() {
+        devDoShoot = 0;
+        devFired = 0;
+        devSkipLocked = 0;
+        devSkipClock = 0;
+    }
+
+    public static String devShootStats() {
+        return "doShoot=" + devDoShoot + ", fired=" + devFired
+                + ", skipLocked=" + devSkipLocked + ", skipClock=" + devSkipClock;
+    }
     private final LocalPlayerDataHolder data;
     private final LocalPlayer player;
 
@@ -245,6 +270,7 @@ public class LocalPlayerShoot {
     }
 
     private void doShoot(GunDisplayInstance display, IGun iGun, ItemStack mainHandItem, GunData gunData, long delay, float chargeProgress) {
+        devDoShoot++;
         FireMode fireMode = iGun.getFireMode(mainHandItem);
         Bolt boltType = gunData.getBolt();
         // 获取余弹数
@@ -277,6 +303,7 @@ public class LocalPlayerShoot {
                 return;
             }
             if (!GunTime.shouldTick()) {
+                devSkipClock++;
                 return;
             }
 
@@ -315,11 +342,13 @@ public class LocalPlayerShoot {
             Minecraft.getInstance().submitAsync(() -> {
                 if (GunTime.epoch() != scheduledEpoch || Minecraft.getInstance().player != player || !GunTime.shouldTick()
                         || data.isTimedStateLocked()) {
+                    devSkipLocked++;
                     return;
                 }
                 // 本机预测效果也区分可取消的前置事件与成功后的通知。
                 boolean fire = !NeoForge.EVENT_BUS.post(new GunFireEvent(player, mainHandItem, LogicalSide.CLIENT)).isCanceled();
                 if (fire) {
+                    devFired++;
                     // 动画和声音循环播放
                     AnimationStateMachine<?> animationStateMachine = display.getAnimationStateMachine();
                     if (animationStateMachine != null) {

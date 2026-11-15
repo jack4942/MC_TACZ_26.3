@@ -40,23 +40,34 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
     private static long shootTimeStamp = -1;
 
     /**
-     * M73 dev-only：量化第一人称枪口火光的门禁（与 {@code ShellRender} 同源问题）。
-     * {@code passed} 只说明「标志位 + 时间窗都过了」，不代表画面有火：
-     * ak47 等 renew 枪械的火光由 snowstorm 粒子表现（M56 尚未移植），这条路径本就不画四边形。
+     * M73/M75 dev-only：量化第一人称枪口火光的门禁。
+     * {@code passed} 只说明「标志位 + 时间窗都过了」，{@code doRender} 说明四边形被提交，
+     * {@code quadDrawn} 说明绘制回调真的执行了 —— 三者相等才叫「火光真的进到顶点流」。
+     *
+     * <p>M75 实测：官方枪包 68 把枪全部是 {@code "type": "renew"}，
+     * {@code if (muzzleFlash.isRenew()) return;} 让这条四边形路径在默认内容下**完全不可达**，
+     * 只有第三方 1.x 枪包会走到；用 {@code tacz.dev.legacyMuzzleFlash} 强制打开后才可复现。
      */
     private static int devSubmitCalls;
     private static int devGateBlocked;
     private static int devGatePassed;
+    /** M75 dev-only：真正把两个四边形提交出去（`doRender` 走到底）的次数。 */
+    private static int devDoRenderCalls;
+    /** M75 dev-only：提交出去的四边形**被绘制回调执行**的次数（与 `doRender` 不等就说明节点没被本帧消费）。 */
+    private static int devQuadDrawn;
 
     public static void devResetCounters() {
         devSubmitCalls = 0;
         devGateBlocked = 0;
         devGatePassed = 0;
+        devDoRenderCalls = 0;
+        devQuadDrawn = 0;
     }
 
     public static String devStats() {
         return "flash submit=" + devSubmitCalls + ", blocked=" + devGateBlocked
-                + ", passed=" + devGatePassed;
+                + ", passed=" + devGatePassed + ", doRender=" + devDoRenderCalls
+                + ", quadDrawn=" + devQuadDrawn;
     }
     private static float muzzleFlashRandomRotate = 0;
     private static Matrix3f muzzleFlashNormal = new Matrix3f();
@@ -93,7 +104,7 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
         TP_SHOOT_TIMESTAMPS.clear();
     }
 
-    private static void renderMuzzleFlash(GunDisplayInstance display, PoseStack poseStack, BedrockModel bedrockModel, long time, BedrockRenderContext context) {
+    private static void renderMuzzleFlash(GunDisplayInstance display, PoseStack poseStack, long time, BedrockRenderContext context) {
         MuzzleFlash muzzleFlash = display.getMuzzleFlash();
         if (muzzleFlash == null) {
             return;
@@ -101,12 +112,15 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
         // 每帧捕获当前枪口变换，使火光逐帧跟随枪口（后坐/摆动/瞄准均跟随）
         muzzleFlashNormal = new Matrix3f(poseStack.last().normal());
         muzzleFlashPose = new Matrix4f(poseStack.last().pose());
-        bedrockModel.delegateRender((poseStack1, partContext) ->
-                doRender(partContext.light(), partContext.overlay(), muzzleFlash, time, partContext.collector()));
+        // M75：当场提交，不再 `delegateRender`。功能性骨骼在**绘制回调内部**被遍历，
+        // 那里注册的委托只能等到下一次 `submit` 才执行 —— 火光会整体滞后一帧，
+        // 位姿与 `time` 也都是上一帧的（实测连「关掉火光」的那一帧都还在画上一帧的四边形）。
+        doRender(context.light(), context.overlay(), muzzleFlash, time, context.collector());
     }
 
     private static void doRender(int light, int overlay, MuzzleFlash muzzleFlash, long time, SubmitNodeCollector collector) {
         if (muzzleFlashNormal != null && muzzleFlashPose != null) {
+            devDoRenderCalls++;
             float scale = 0.5f * muzzleFlash.getScale();
             float scaleTime = TIME_RANGE / 2.0f;
             scale = time < scaleTime ? (scale * (time / scaleTime)) : scale;
@@ -124,7 +138,10 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
                 poseStack2.translate(0, -1, 0);
                 RenderType renderTypeBg = RenderTypes.entityTranslucent(muzzleFlash.getTexture());
                 collector.submitCustomGeometry(poseStack2, renderTypeBg,
-                        (pose, buffer) -> MUZZLE_FLASH_MODEL.render(BedrockRenderContext.newStack(pose), buffer, light, overlay));
+                        (pose, buffer) -> {
+                            devQuadDrawn++;
+                            MUZZLE_FLASH_MODEL.render(BedrockRenderContext.newStack(pose), buffer, light, overlay);
+                        });
             }
             poseStack2.popPose();
 
@@ -188,7 +205,9 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
             }
             // renew 枪械的枪口火光由 snowstorm 粒子表现（第一人称 FP 粒子 / 第三人称锚点跟随世界粒子），
             // 不再渲染旧四边形火光；default 枪械保留四边形火光（第一人称本机 + 第三人称按实体）
-            if (muzzleFlash.isRenew()) {
+            // M75 dev-only：`tacz.dev.legacyMuzzleFlash` 强制把 renew 枪械也走四边形路径 ——
+            // 官方枪包里 68 把枪全是 renew，这条路径在默认内容下不可达，只有第三方 1.x 枪包会走到。
+            if (muzzleFlash.isRenew() && !Boolean.getBoolean("tacz.dev.legacyMuzzleFlash")) {
                 return;
             }
             ItemStack muzzleAttachment = bedrockGunModel.getCurrentAttachmentItem().get(AttachmentType.MUZZLE);
@@ -203,10 +222,10 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
                             return;
                         }
                     }
-                    renderMuzzleFlash(display, poseStack, bedrockGunModel, time, context);
+                    renderMuzzleFlash(display, poseStack, time, context);
                 });
             } else {
-                renderMuzzleFlash(display, poseStack, bedrockGunModel, time, context);
+                renderMuzzleFlash(display, poseStack, time, context);
             }
         });
     }

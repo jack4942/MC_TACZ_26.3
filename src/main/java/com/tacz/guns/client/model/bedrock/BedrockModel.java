@@ -382,10 +382,16 @@ public class BedrockModel {
             particleWindowRenderer = null;
         }
 
-        for (IFunctionalRenderer renderer : delegateRenderers) {
+        // M75：先把待执行的委托换成一个新列表再遍历。
+        // 旧写法直接在 `delegateRenderers` 上 for-each，若某个委托在 submit 里再调
+        // `delegateRender`（绘制回调内很常见），就会一边遍历一边修改同一个 ArrayList ——
+        // 轻则 ConcurrentModificationException，重则新增的委托被下一行的 `new ArrayList<>()`
+        // 静默丢弃。交换之后语义明确：本帧注册的委托下一帧执行，且不会撞 CME。
+        List<IFunctionalRenderer> pending = delegateRenderers;
+        delegateRenderers = new ArrayList<>();
+        for (IFunctionalRenderer renderer : pending) {
             renderer.submit(poseStack, context);
         }
-        delegateRenderers = new ArrayList<>();
     }
 
     protected List<BedrockPart> getPath(@Nullable ModelRendererWrapper rendererWrapper) {

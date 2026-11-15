@@ -52,6 +52,12 @@ public class BedrockGunModel extends BedrockAnimatedModel {
     private final ArrayList<ShellRender> shellRenderList = new ArrayList<>();
     /** M74：每个抛壳窗节点的骨骼路径，供提交期算位姿用。 */
     private final ArrayList<List<BedrockPart>> shellOriginPaths = new ArrayList<>();
+    /**
+     * M75：枪口火光不再挂成功能性骨骼。功能性骨骼是在**绘制回调内部**被遍历的，
+     * 它的 {@code submit} 再调 {@code delegateRender} 只能把工作推到下一帧（位姿与时间都滞后），
+     * 所以改成与抛壳同一条硬规则：提交期用骨骼路径算位姿、当场提交。
+     */
+    private final MuzzleFlashRender muzzleFlashRender = new MuzzleFlashRender(this);
 
     // 第一人称机瞄摄像机定位组的路径
     protected @Nullable List<BedrockPart> ironSightPath;
@@ -91,7 +97,7 @@ public class BedrockGunModel extends BedrockAnimatedModel {
         // 右手手臂
         this.setFunctionalRenderer(RIGHTHAND_POS_NODE, bedrockPart -> new RightHandRender(this));
         // 枪口火焰
-        this.setFunctionalRenderer(MUZZLE_FLASH_ORIGIN_NODE, bedrockPart -> new MuzzleFlashRender(this));
+        // M75：不再注册为功能性骨骼 —— 见 muzzleFlashRender 字段注释（改成提交期提交）。
         // 枪管内的子弹，用于闭膛待机枪械
         this.setFunctionalRenderer(BULLET_IN_BARREL, bedrockPart -> ammoHiddenRender(bedrockPart, iGun -> iGun.hasBulletInBarrel(currentGunItem)));
         // 弹匣内子弹
@@ -380,11 +386,27 @@ public class BedrockGunModel extends BedrockAnimatedModel {
             // M74：抛壳不属于模板序列，直接进本帧的收集器（自己的 RenderType，不能塞进 gun_body 的段）
             submitShells(matrixStack, new BedrockRenderContext(transformType, renderType, light, overlay,
                     red, green, blue, alpha, collector));
+            submitMuzzleFlash(matrixStack, new BedrockRenderContext(transformType, renderType, light, overlay,
+                    red, green, blue, alpha, collector));
         } else {
             submitShells(matrixStack, new BedrockRenderContext(transformType, renderType, light, overlay,
                     red, green, blue, alpha, collector));
+            submitMuzzleFlash(matrixStack, new BedrockRenderContext(transformType, renderType, light, overlay,
+                    red, green, blue, alpha, collector));
             super.submit(matrixStack, transformType, renderType, light, overlay, red, green, blue, alpha, collector);
         }
+    }
+
+    /** M75：提交期把枪口火光排进本帧的收集器（位姿取 {@code muzzle_flash} 骨骼路径）。 */
+    private void submitMuzzleFlash(PoseStack matrixStack, BedrockRenderContext context) {
+        matrixStack.pushPose();
+        if (muzzleFlashPosPath != null) {
+            for (BedrockPart part : muzzleFlashPosPath) {
+                part.translateAndRotateAndScale(matrixStack);
+            }
+        }
+        muzzleFlashRender.submit(matrixStack, context);
+        matrixStack.popPose();
     }
 
     /** M66：按骨骼名设置可见性；模型里没有该骨骼时静默跳过（不同枪包骨骼不同）。 */

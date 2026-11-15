@@ -6,6 +6,7 @@ import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
+import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.client.gameplay.LocalPlayerDataHolder;
 import com.tacz.guns.client.input.AimKey;
 import com.tacz.guns.client.input.ShootKey;
@@ -61,6 +62,8 @@ import java.io.File;
  *       并打印抛壳 / 枪口火光的门禁计数；</li>
  *   <li>stage 5b（M74）：同一段连发，截图紧贴第一发之后（{@code m74-5-fire-shell} /
  *       {@code m74-6-fire-shell}）—— 弹壳初速 5 格/秒、只活 1 秒，晚一点采样就已经飞出画面；</li>
+ *   <li>stage 57（M75）：把同一把枪用 {@code setFireMode(AUTO)} 重装一次，按住 16 tick，
+ *       打印 {@code doShoot / fired / popCalls / added} —— 验证「发射数 N → 抛壳 N 次 → 入队 2N」；</li>
  *   <li>stage 6（M73）：只把标志位复位时序切回迁移前（{@code tacz.dev.legacyFpFlags}），
  *       同一连发脚本再跑一遍，{@code m73-3-fire-legacy} / {@code m73-4-fire-legacy}，
  *       同一次运行的因果对照。</li>
@@ -91,7 +94,7 @@ public final class IngameAutoEquip {
     /** M74 dev：时间只钉一次正午。 */
     private static boolean timePinned;
     private static int ticks;
-    /** 0=未装备，1=持枪，2=关臂对照，3=开镜，4=镜片/FOV 对照，5=开火，55=抛壳像素门禁，6=开火（旧标志位时序对照）。 */
+    /** 0=未装备，1=持枪，2=关臂对照，3=开镜，4=镜片/FOV 对照，5=开火，55=抛壳像素门禁，57=全自动连发对照，6=开火（旧标志位时序对照）。 */
     private static int stage;
     private static int stageTicks;
     private static String pendingShot;
@@ -274,6 +277,7 @@ public final class IngameAutoEquip {
             if (stageTicks == 1) {
                 ShellRender.devResetCounters();
                 MuzzleFlashRender.devResetCounters();
+                com.tacz.guns.client.gameplay.LocalPlayerShoot.devResetShootCounters();
                 GunMod.LOGGER.info("[M74] holding fire for the shell burst");
             }
             if (stageTicks >= 1 && stageTicks <= 16) {
@@ -290,6 +294,74 @@ public final class IngameAutoEquip {
             } else if (stageTicks == 20) {
                 GunMod.LOGGER.info("[M74] shell burst: {}", ShellRender.devStats());
                 GunMod.LOGGER.info("[M74] shell burst: {}", MuzzleFlashRender.devStats());
+                GunMod.LOGGER.info("[M75] shot chain: {}", com.tacz.guns.client.gameplay.LocalPlayerShoot.devShootStats());
+                stage = 57;
+                stageTicks = 0;
+            }
+        } else if (stage == 57) {
+            // M75：`added=2` 的定性实验。上一段（stage 55）证明整轮只打出 **1 发** ——
+            // `ShootKey#autoShoot` 里 `canContinuouslyShoot = fireMode == AUTO || isBurstAuto`，
+            // 默认的 ak47 是 SEMI，"按住不放" 只会触发一次，于是 `popShellFrom` 只被调用 1 次、
+            // `added=2`（枪体 + LOD 各一颗）。
+            // 这里把同一把枪用 `setFireMode(AUTO)` 重装一次，其余（机位、连发脚本、计数）不变，
+            // 用来验证「发射数 N → popCalls N → added 2N」这条链是不是严格线性。
+            if (stageTicks == 1) {
+                equip(minecraft, FireMode.AUTO);
+                GunMod.LOGGER.info("[M75] re-equipped ak47 as FULL_AUTO");
+            } else if (stageTicks == 6) {
+                ShellRender.devResetCounters();
+                MuzzleFlashRender.devResetCounters();
+                com.tacz.guns.client.gameplay.LocalPlayerShoot.devResetShootCounters();
+                GunMod.LOGGER.info("[M75] full-auto burst start");
+            }
+            if (stageTicks >= 6 && stageTicks <= 22) {
+                ShootKey.shootControllerTick(true);
+            }
+            if (stageTicks == 8) {
+                pendingShot = "m75-1-fire-auto";
+                GunMod.LOGGER.info("[M75] requesting full-auto screenshot #1");
+            } else if (stageTicks == 14) {
+                pendingShot = "m75-2-fire-auto";
+                GunMod.LOGGER.info("[M75] requesting full-auto screenshot #2");
+            } else if (stageTicks == 23) {
+                ShootKey.shootControllerTick(false);
+            } else if (stageTicks == 26) {
+                GunMod.LOGGER.info("[M75] full-auto shell burst: {}", ShellRender.devStats());
+                GunMod.LOGGER.info("[M75] full-auto flash burst: {}", MuzzleFlashRender.devStats());
+                GunMod.LOGGER.info("[M75] full-auto shot chain: {}",
+                        com.tacz.guns.client.gameplay.LocalPlayerShoot.devShootStats());
+                stage = 58;
+                stageTicks = 0;
+            }
+        } else if (stage == 58) {
+            // M75：旧四边形枪口火光（default 型）。官方枪包 68 把枪全是 renew，
+            // `MuzzleFlashRender` 里 `if (muzzleFlash.isRenew()) return;` 让这条路径在默认内容下
+            // 完全不可达 —— 只有第三方 1.x 枪包会走到。
+            // 判据：**不开火**（开火后坐会把相机甩到天上、枪口出画），只每 tick 手动喂 `onShoot()`
+            // 维持 50ms 时间窗，机位完全静止；相邻两帧一开一关求差即可孤立出火光本身。
+            if (stageTicks == 1) {
+                System.setProperty("tacz.dev.legacyMuzzleFlash", "true");
+                MuzzleFlashRender.devResetCounters();
+                GunMod.LOGGER.info("[M75] legacy muzzle flash forced on ak47, x15, no firing");
+            }
+            if (stageTicks >= 3 && stageTicks <= 16) {
+                // 不开火，只刷新时间戳；机位与枪械动画都保持静止。
+                MuzzleFlashRender.onShoot();
+            }
+            if (stageTicks == 6) {
+                pendingShot = "m75-5-flash-x15-on";
+                GunMod.LOGGER.info("[M75] requesting legacy flash screenshot (on)");
+            } else if (stageTicks == 7) {
+                System.clearProperty("tacz.dev.legacyMuzzleFlash");
+                pendingShot = "m75-6-flash-x15-off";
+                GunMod.LOGGER.info("[M75] requesting legacy flash screenshot (off baseline)");
+            } else if (stageTicks == 8) {
+                System.setProperty("tacz.dev.legacyMuzzleFlash", "true");
+                pendingShot = "m75-7-flash-x15-on2";
+                GunMod.LOGGER.info("[M75] requesting legacy flash screenshot (on again)");
+            } else if (stageTicks == 20) {
+                GunMod.LOGGER.info("[M75] legacy flash static test: {}", MuzzleFlashRender.devStats());
+                System.clearProperty("tacz.dev.legacyMuzzleFlash");
                 stage = 6;
                 stageTicks = 0;
             }
@@ -398,6 +470,14 @@ public final class IngameAutoEquip {
     }
 
     private static void equip(Minecraft minecraft) {
+        equip(minecraft, null);
+    }
+
+    /**
+     * @param fireMode 为 null 时沿用枪包里的默认开火模式；非 null 时覆盖到物品栈上。
+     *                 M75 用它把 ak47（SEMI）临时改成 AUTO，验证连发时「发射数 → 抛壳数」的线性关系。
+     */
+    private static void equip(Minecraft minecraft, FireMode fireMode) {
         IntegratedServer server = minecraft.getSingleplayerServer();
         if (server == null) {
             GunMod.LOGGER.warn("[M63] auto-equip skipped: no integrated server (not a singleplayer world)");
@@ -408,7 +488,10 @@ public final class IngameAutoEquip {
                 HolderLookup.Provider provider = server.registryAccess();
                 GunItemBuilder builder = GunItemBuilder.create()
                         .setId(GUN_ID)
-                        .setAmmoCount(30);
+                        .setAmmoCount(60);
+                if (fireMode != null) {
+                    builder.setFireMode(fireMode);
+                }
                 // M66 对照实验：-PtaczDevNoScope 时不装镜，BedrockGunModel 走普通提交分支，
                 // ScopePass 完全不会被记录，用来分离「第一人称通道」与「镜片段回放」。
                 boolean noScope = Boolean.getBoolean("tacz.dev.noScope");
