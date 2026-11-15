@@ -16,7 +16,24 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.function.Predicate;
 
 public class LocalPlayerDataHolder {
-    public static final ScheduledExecutorService SCHEDULED_EXECUTOR_SERVICE = Executors.newScheduledThreadPool(2);
+    /**
+     * M73：连发 / 蓄力计时用的调度线程必须<b>是守护线程</b>。
+     *
+     * <p>26.3 的 {@code Minecraft#stop()} 只结束主循环、不调用 {@code System.exit}，
+     * 主线程返回后 JVM 会在 {@code DestroyJavaVM} 等所有非守护线程结束。默认线程工厂
+     * 产生的是非守护线程，而这里没有任何关闭点 —— 只要玩家开过一枪（
+     * {@code LocalPlayerShoot} 会 {@code scheduleAtFixedRate}），这两个线程就常驻，
+     * 表现为「游戏窗口关了，java 进程仍留在任务管理器里 / 无头冒烟永远不退出」。
+     * M73b 实测线程栈：主线程停在 {@code DestroyJavaVM}，两个
+     * {@code pool-15-thread-*} 非守护线程 {@code WAITING} 在
+     * {@code ScheduledThreadPoolExecutor$DelayedWorkQueue.take}。
+     */
+    public static final ScheduledExecutorService SCHEDULED_EXECUTOR_SERVICE = Executors.newScheduledThreadPool(2,
+            runnable -> {
+                Thread thread = new Thread(runnable, "TaCZ-shoot-scheduler");
+                thread.setDaemon(true);
+                return thread;
+            });
     private final Set<ScheduledFuture<?>> shootFutures = ConcurrentHashMap.newKeySet();
     private static final long AMMO_COUNT_CACHE_MILLIS = 50L;
     private static final long STATE_LOCK_TIMEOUT_MILLIS = 250L;

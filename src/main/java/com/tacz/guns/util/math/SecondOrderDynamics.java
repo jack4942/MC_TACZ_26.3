@@ -7,7 +7,18 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 
 public class SecondOrderDynamics {
-    public static final ScheduledExecutorService executorService = Executors.newScheduledThreadPool(15, Thread::new);
+    /**
+     * M73：后坐力二阶动力学解算线程改为守护线程（理由同
+     * {@code LocalPlayerDataHolder.SCHEDULED_EXECUTOR_SERVICE}）：26.3 的
+     * {@code Minecraft#stop()} 不调 {@code System.exit}，非守护线程会让 JVM
+     * 关不掉。下面静态块会预先拉起 15 条线程，一旦这个类被加载就是 15 条常驻线程。
+     */
+    public static final ScheduledExecutorService executorService = Executors.newScheduledThreadPool(15,
+            runnable -> {
+                Thread thread = new Thread(runnable, "TaCZ-2nd-order");
+                thread.setDaemon(true);
+                return thread;
+            });
 
     static {
         for (int i = 0; i < 15; i++) {

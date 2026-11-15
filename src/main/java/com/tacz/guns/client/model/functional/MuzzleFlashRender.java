@@ -38,6 +38,26 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
     private static final long TIME_RANGE = 50;
     public static boolean isSelf = false;
     private static long shootTimeStamp = -1;
+
+    /**
+     * M73 dev-only：量化第一人称枪口火光的门禁（与 {@code ShellRender} 同源问题）。
+     * {@code passed} 只说明「标志位 + 时间窗都过了」，不代表画面有火：
+     * ak47 等 renew 枪械的火光由 snowstorm 粒子表现（M56 尚未移植），这条路径本就不画四边形。
+     */
+    private static int devSubmitCalls;
+    private static int devGateBlocked;
+    private static int devGatePassed;
+
+    public static void devResetCounters() {
+        devSubmitCalls = 0;
+        devGateBlocked = 0;
+        devGatePassed = 0;
+    }
+
+    public static String devStats() {
+        return "flash submit=" + devSubmitCalls + ", blocked=" + devGateBlocked
+                + ", passed=" + devGatePassed;
+    }
     private static float muzzleFlashRandomRotate = 0;
     private static Matrix3f muzzleFlashNormal = new Matrix3f();
     private static Matrix4f muzzleFlashPose = new Matrix4f();
@@ -126,6 +146,7 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
         ItemDisplayContext transformType = context.transformType();
         int light = context.light();
         int overlay = context.overlay();
+        devSubmitCalls++;
         if (IrisCompat.isRenderShadow()) {
             return;
         }
@@ -133,11 +154,14 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
         if (transformType.firstPerson()) {
             // 第一人称：仅本机玩家开火；renew 枪械由 FP 粒子系统表现
             if (!isSelf) {
+                devGateBlocked++;
                 return;
             }
             if (!GunTime.isWithin(shootTimeStamp, TIME_RANGE + 1)) {
+                devGateBlocked++;
                 return;
             }
+            devGatePassed++;
             time = GunTime.nowMillis() - shootTimeStamp;
         } else {
             // 第三人称：任意实体（本机 F5 + 其他玩家），按实体计时，附着枪口渲染（跟随枪口）

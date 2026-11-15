@@ -66,6 +66,22 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
     /** M70 dev：第一人称动画诊断限流计数，仅 tacz.dev.scopeSelfTest 下使用。 */
     private static int m70DiagFrames;
 
+    /**
+     * M73：待归还的手部开关。改装界面打开时 {@code renderHand} 会被置 false，
+     * 但读取它的是帧末骨骼遍历里的 {@code LeftHandRender} —— 因此不能在本帧提交末尾归还，
+     * 只能记下「模型 + 原值」，下一次第一人称渲染入口再还。枪械模型按枪包索引共享，
+     * 同一时刻只会有一个第一人称模型处于这一状态，单槽足够。
+     */
+    private static @Nullable BedrockGunModel PENDING_RENDER_HAND_MODEL;
+    private static boolean PENDING_RENDER_HAND_VALUE = true;
+
+    private static void restorePendingRenderHand() {
+        if (PENDING_RENDER_HAND_MODEL != null) {
+            PENDING_RENDER_HAND_MODEL.setRenderHand(PENDING_RENDER_HAND_VALUE);
+            PENDING_RENDER_HAND_MODEL = null;
+        }
+    }
+
     public GunItemRendererWrapper() {
         super();
     }
@@ -195,6 +211,21 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             // 而本帧写入的动画会一直存活到帧末绘制完成。
             gunModel.cleanAnimationTransform();
 
+            // M73：第一人称「自渲染」标志位（{@code MuzzleFlashRender.isSelf} /
+            // {@code ShellRender.isSelf} / {@code BedrockGunModel#renderHand}）都是
+            // <b>提交期写入、绘制期读取</b>：功能骨骼（左/右手、抛壳、枪口火光）要等
+            // 帧末 {@code ScopePass.replay()} → {@code renderAllFeatures} 的骨骼遍历
+            // 才会被调用。1.21.1 的「提交完立刻复位」在 26.3 下等于绘制前清零，
+            // 门禁必读 {@code false} —— M73a 实测：一次连发里 110 次骨骼遍历、
+            // 110 次被 {@code isSelf} 挡下、0 次通过（抛壳与 default 型枪口火光全灭，
+            // 改装界面也关不掉手臂）。
+            // 复位点因此改到「下一次第一人称渲染的入口」，与 M70 的 cleanAnimationTransform
+            // 同一范式：标志位覆盖整个「写入 → 绘制完成」区间。
+            boolean legacyFpFlags = Boolean.getBoolean("tacz.dev.legacyFpFlags");
+            if (!legacyFpFlags) {
+                restorePendingRenderHand();
+            }
+
             // 在渲染之前，先更新动画，让动画数据写入模型
             List<ParticleEffectData> pendingParticles = null;
             if (animationStateMachine != null) {
@@ -276,20 +307,25 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             cacheMuzzlePosition(poseStack, gunModel);
             // 创建并绑定第一人称枪口 snowstorm 粒子（火光/烟雾）
 
-            // 恢复手臂渲染
-            gunModel.setRenderHand(renderHand);
             // M70：此处不再清动画数据（原因见本方法开头的说明）。
             // dev 对照开关：置 tacz.dev.legacyCleanup 时复现迁移前的错误时序，用于同机位取证。
             poseStack.popPose();
             if (Boolean.getBoolean("tacz.dev.legacyCleanup")) {
                 gunModel.cleanAnimationTransform();
             }
-            // 关闭第一人称弹壳和火焰渲染
-            MuzzleFlashRender.isSelf = false;
-            ShellRender.isSelf = false;
+            if (legacyFpFlags) {
+                // legacy：迁移前的「提交末尾立刻复位」，用于同场景 A/B 取证。
+                gunModel.setRenderHand(renderHand);
+                MuzzleFlashRender.isSelf = false;
+                ShellRender.isSelf = false;
+            } else {
+                // M73：把手部开关的归还推迟到下一次第一人称渲染的入口 —— 本帧的骨骼遍历
+                // （LeftHandRender 会读 getRenderHand）还没发生，现在恢复等于没关。
+                PENDING_RENDER_HAND_MODEL = gunModel;
+                PENDING_RENDER_HAND_VALUE = renderHand;
+            }
         });
     }
-
     /**
      * 第一人称粒子由本渲染器在枪体渲染的模板窗口内自行渲染（让粒子被镜内剔除），
      * SBM 因此跳过事件末尾的自动粒子渲染，避免双重绘制。

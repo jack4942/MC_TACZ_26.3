@@ -8,6 +8,9 @@ import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
 import com.tacz.guns.client.gameplay.LocalPlayerDataHolder;
 import com.tacz.guns.client.input.AimKey;
+import com.tacz.guns.client.input.ShootKey;
+import com.tacz.guns.client.model.functional.MuzzleFlashRender;
+import com.tacz.guns.client.model.functional.ShellRender;
 import com.tacz.guns.client.renderer.scope.ScopePass;
 import com.tacz.guns.resource.pojo.data.block.TabConfig;
 import com.tacz.guns.util.time.GunTime;
@@ -53,7 +56,14 @@ import java.io.File;
  *       {@code m70-5-ads-nolens}（FOV 开 + 镜片关）、{@code m70-6-ads-nofov}
  *       （FOV 关 + 镜片开，等价 M68 基线）、{@code m70-7-ads-legacy}
  *       （只切回迁移前的动画清理时序，复现竖直手臂）；</li>
- *   <li>{@code aim(false)} 复位，序列结束。</li>
+ *   <li>{@code aim(false)} 复位；</li>
+ *   <li>stage 5（M73）：按住开火，{@code m73-1-fire} / {@code m73-2-fire}，
+ *       并打印抛壳 / 枪口火光的门禁计数；</li>
+ *   <li>stage 5b（M73d）：同一段连发，只把弹壳放大 6 倍（{@code tacz.dev.shellScale}），
+ *       {@code m73-5-fire-shellx6} / {@code m73-6-fire-shellx6}，用来分诊「已画但看不见」；</li>
+ *   <li>stage 6（M73）：只把标志位复位时序切回迁移前（{@code tacz.dev.legacyFpFlags}），
+ *       同一连发脚本再跑一遍，{@code m73-3-fire-legacy} / {@code m73-4-fire-legacy}，
+ *       同一次运行的因果对照。</li>
  * </ol>
  */
 @EventBusSubscriber(value = Dist.CLIENT, modid = GunMod.MOD_ID)
@@ -79,7 +89,7 @@ public final class IngameAutoEquip {
     /** M71 dev：tab 图标惰性解析自检只打一次。 */
     private static boolean tabIconReported;
     private static int ticks;
-    /** 0=未装备，1=持枪，2=开镜，3=复位，4=结束。 */
+    /** 0=未装备，1=持枪，2=关臂对照，3=开镜，4=镜片/FOV 对照，5=开火，55=放大弹壳开火，6=开火（旧标志位时序对照）。 */
     private static int stage;
     private static int stageTicks;
     private static String pendingShot;
@@ -221,7 +231,77 @@ public final class IngameAutoEquip {
             } else if (stageTicks >= 144) {
                 probe(minecraft, "after-unaim");
                 stage = 5;
+                stageTicks = 0;
                 GunMod.LOGGER.info("[M65] auto-screenshot sequence finished");
+            }
+        } else if (stage == 5) {
+            // M73：开火序列，量化「第一人称抛壳 / 枪口火光」的门禁。
+            // 走与 AimKey 同一套 controller 输入（ShootKey#shootControllerTick），
+            // 不伪造按钮状态、不放宽产品逻辑。
+            if (stageTicks == 1) {
+                ShellRender.devResetCounters();
+                MuzzleFlashRender.devResetCounters();
+                ShootKey.shootControllerTick(true);
+                GunMod.LOGGER.info("[M73] holding fire for a burst");
+            } else if (stageTicks == 3) {
+                pendingShot = "m73-1-fire";
+                GunMod.LOGGER.info("[M73] requesting fire screenshot #1");
+            } else if (stageTicks == 10) {
+                pendingShot = "m73-2-fire";
+                GunMod.LOGGER.info("[M73] requesting fire screenshot #2");
+            } else if (stageTicks == 16) {
+                ShootKey.shootControllerTick(false);
+            } else if (stageTicks == 20) {
+                GunMod.LOGGER.info("[M73] fixed burst: {}", ShellRender.devStats());
+                GunMod.LOGGER.info("[M73] fixed burst: {}", MuzzleFlashRender.devStats());
+                stage = 55;
+                stageTicks = 0;
+            }
+        } else if (stage == 55) {
+            // M73d：抛壳「已画但看不见」的分诊。同一段连发，只把弹壳放大 6 倍：
+            // 放大后出现 → 几何进了可见区，此前是尺寸/遮挡问题；仍然什么都没有 → 位置在画面外。
+            if (stageTicks == 1) {
+                System.setProperty("tacz.dev.shellScale", "6");
+                ShellRender.devResetCounters();
+                ShootKey.shootControllerTick(true);
+                GunMod.LOGGER.info("[M73d] shell scale x6, holding fire");
+            } else if (stageTicks == 3) {
+                pendingShot = "m73-5-fire-shellx6";
+                GunMod.LOGGER.info("[M73d] requesting boosted-shell screenshot #1");
+            } else if (stageTicks == 10) {
+                pendingShot = "m73-6-fire-shellx6";
+                GunMod.LOGGER.info("[M73d] requesting boosted-shell screenshot #2");
+            } else if (stageTicks == 16) {
+                ShootKey.shootControllerTick(false);
+            } else if (stageTicks == 20) {
+                GunMod.LOGGER.info("[M73d] boosted burst: {}", ShellRender.devStats());
+                System.clearProperty("tacz.dev.shellScale");
+                stage = 6;
+                stageTicks = 0;
+            }
+        } else if (stage == 6) {
+            // M73 同一次运行的因果对照：只把标志位复位时序切回迁移前的「提交末尾复位」，
+            // 其余（同一把枪、同一机位、同一连发脚本）全部不变。
+            if (stageTicks == 1) {
+                System.setProperty("tacz.dev.legacyFpFlags", "true");
+                ShellRender.devResetCounters();
+                MuzzleFlashRender.devResetCounters();
+                ShootKey.shootControllerTick(true);
+                GunMod.LOGGER.info("[M73] legacy flags on, holding fire for a burst");
+            } else if (stageTicks == 3) {
+                pendingShot = "m73-3-fire-legacy";
+                GunMod.LOGGER.info("[M73] requesting legacy-flag fire screenshot #1");
+            } else if (stageTicks == 10) {
+                pendingShot = "m73-4-fire-legacy";
+                GunMod.LOGGER.info("[M73] requesting legacy-flag fire screenshot #2");
+            } else if (stageTicks == 16) {
+                ShootKey.shootControllerTick(false);
+            } else if (stageTicks == 20) {
+                GunMod.LOGGER.info("[M73] legacy burst: {}", ShellRender.devStats());
+                GunMod.LOGGER.info("[M73] legacy burst: {}", MuzzleFlashRender.devStats());
+                System.clearProperty("tacz.dev.legacyFpFlags");
+            } else if (stageTicks >= 26) {
+                GunMod.LOGGER.info("[M65] fire sequence finished");
                 // M67: dev 无人值守冒烟走正常关服路径（Minecraft#stop 只置 running=false，
                 // 主循环下一轮收尾并保存世界），Gradle 以 BUILD SUCCESSFUL 结束。
                 if (Boolean.getBoolean("tacz.dev.autoExit")) {

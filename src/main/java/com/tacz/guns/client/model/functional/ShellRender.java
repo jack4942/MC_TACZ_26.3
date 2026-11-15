@@ -31,6 +31,53 @@ public class ShellRender implements IFunctionalRenderer {
     private final ConcurrentLinkedDeque<Data> SHELL_QUEUE = new ConcurrentLinkedDeque<>();
     public static boolean isSelf = false;
 
+    /**
+     * M73 dev-only：量化「第一人称抛壳门禁」。
+     *
+     * <p>为什么需要它：{@code submit} 由模型绘制阶段的骨骼遍历调用，而
+     * {@code isSelf} 是在提交阶段设置的。若标志位的存活期短于「提交 → 绘制」这段
+     * 间隔，门禁会在绘制期读到 {@code false}，抛壳<b>永远不画</b>，而日志里
+     * 队列、开火、动画全都正常 —— 只能靠计数区分「没排队」与「排了队但没画」。
+     */
+    private static int devSubmitCalls;
+    private static int devGateBlocked;
+    private static int devGatePassed;
+    private static int devQueuePeak;
+    private static int devShellsDrawn;
+    /** M73d dev-only：入队次数，用来区分「根本没排队」与「排了队又被清掉」（queuePeak 恒为 1 的真因）。 */
+    private static int devShellsAdded;
+    /** M73d dev-only：首个被绘制的弹壳相对枪体的位移，判断它是不是落在画面外。 */
+    private static String devFirstOffset = "-";
+
+    public static void devResetCounters() {
+        devSubmitCalls = 0;
+        devGateBlocked = 0;
+        devGatePassed = 0;
+        devQueuePeak = 0;
+        devShellsDrawn = 0;
+        devShellsAdded = 0;
+        devFirstOffset = "-";
+    }
+
+    public static String devStats() {
+        return "shell submit=" + devSubmitCalls + ", blocked=" + devGateBlocked
+                + ", passed=" + devGatePassed + ", added=" + devShellsAdded
+                + ", queuePeak=" + devQueuePeak
+                + ", drawn=" + devShellsDrawn + ", firstOffset=" + devFirstOffset;
+    }
+
+    /**
+     * M73d dev-only：弹壳放大倍数。用于区分「几何已画但太小 / 被枪体挡住」与
+     * 「几何根本没进可见范围」。产品逻辑不读它，默认 1.0。
+     */
+    private static float devShellScale() {
+        try {
+            return Float.parseFloat(System.getProperty("tacz.dev.shellScale", "1"));
+        } catch (NumberFormatException e) {
+            return 1.0F;
+        }
+    }
+
     private final BedrockGunModel bedrockGunModel;
 
     public ShellRender(BedrockGunModel bedrockGunModel) {
@@ -41,6 +88,7 @@ public class ShellRender implements IFunctionalRenderer {
         if (SHELL_QUEUE.size() > 128) {
             SHELL_QUEUE.pollFirst();
         }
+        devShellsAdded++;
         double xRandom = Math.random() * randomVelocity.x();
         double yRandom = Math.random() * randomVelocity.y();
         double zRandom = Math.random() * randomVelocity.z();
@@ -96,6 +144,7 @@ public class ShellRender implements IFunctionalRenderer {
         if (data.epoch != GunTime.epoch() || data.normal == null && data.pose == null) {
             return;
         }
+        devShellsDrawn++;
         // 先初始化到缓存位置和朝向
         PoseStack poseStack2 = new PoseStack();
         poseStack2.last().normal().mul(data.normal);
@@ -110,6 +159,9 @@ public class ShellRender implements IFunctionalRenderer {
         double x = (initialVelocity.x() + randomOffset.x()) * time + 0.5 * acceleration.x() * time * time;
         double y = (initialVelocity.y() + randomOffset.y()) * time + 0.5 * acceleration.y() * time * time;
         double z = (initialVelocity.z() + randomOffset.z()) * time + 0.5 * acceleration.z() * time * time;
+        if ("-".equals(devFirstOffset)) {
+            devFirstOffset = String.format("t=%.3fs, gun-space offset=(%.2f, %.2f, %.2f)", time, -x, -y, z);
+        }
         poseStack2.translate(-x, -y, z);
 
         // 旋转
@@ -121,6 +173,10 @@ public class ShellRender implements IFunctionalRenderer {
         poseStack2.rotate(Axis.ZP.rotationDegrees((float) zw));
         poseStack2.translate(0, -1.5, 0);
 
+        float shellScale = devShellScale();
+        if (shellScale != 1.0F) {
+            poseStack2.scale(shellScale, shellScale, shellScale);
+        }
         model.submit(poseStack2, transformType1, RenderTypes.entityCutout(location), light, overlay, collector);
     }
 
@@ -136,11 +192,17 @@ public class ShellRender implements IFunctionalRenderer {
 
     @Override
     public void submit(PoseStack poseStack, BedrockRenderContext context) {
+        devSubmitCalls++;
         if (IrisCompat.isRenderShadow()) {
             return;
         }
         if (!isSelf) {
+            devGateBlocked++;
             return;
+        }
+        devGatePassed++;
+        if (!SHELL_QUEUE.isEmpty()) {
+            devQueuePeak = Math.max(devQueuePeak, SHELL_QUEUE.size());
         }
         ItemStack currentGunItem = bedrockGunModel.getCurrentGunItem();
         IGun iGun = IGun.getIGunOrNull(currentGunItem);
