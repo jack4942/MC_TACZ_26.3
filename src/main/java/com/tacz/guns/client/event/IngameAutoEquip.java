@@ -47,6 +47,9 @@ import java.io.File;
  * <ol>
  *   <li>{@code m65-1-hip}：第一人称持装镜枪、未开镜；</li>
  *   <li>{@code aim(true)} 后 {@code m65-2-ads}：开镜状态（真正触发 ADS 路径）；</li>
+ *   <li>stage 4（M69）同一机位三张对照：{@code m69-4-ads-lens}（FOV 开 + 镜片开）、
+ *       {@code m69-5-ads-nolens}（FOV 开 + 镜片关）、{@code m69-6-ads-nofov}
+ *       （FOV 关 + 镜片开，等价 M68 基线）；</li>
  *   <li>{@code aim(false)} 复位，序列结束。</li>
  * </ol>
  */
@@ -161,19 +164,29 @@ public final class IngameAutoEquip {
             }
         } else if (stage == 4) {
             // M68: ADS 已走真实路径生效，forceLens 兜底彻底移除；镜片由生产门禁
-            // ScopeLensComposite#isAim() 自动激活。同机位截 on/off 两张作对照。
+            // ScopeLensComposite#isAim() 自动激活。
+            // M69: 同一机位截三张，分离「镜片遮罩」与「倍镜 FOV 放大」两个效果：
+            //   4 = FOV 开 + lens 开（终态）；5 = FOV 开 + lens 关；6 = FOV 关 + lens 开。
             if (stageTicks == 2) {
-                pendingShot = "m68-4-ads-lens";
-                GunMod.LOGGER.info("[M68] requesting lens-on screenshot (real ADS path, no forceLens)");
+                pendingShot = "m69-4-ads-lens";
+                GunMod.LOGGER.info("[M69] requesting lens-on + fov-on screenshot (real ADS path)");
             } else if (stageTicks == 8) {
                 System.setProperty("tacz.dev.noLens", "true");
             } else if (stageTicks == 28) {
-                pendingShot = "m68-5-ads-nolens";
-                GunMod.LOGGER.info("[M68] requesting lens-off screenshot");
+                pendingShot = "m69-5-ads-nolens";
+                GunMod.LOGGER.info("[M69] requesting lens-off + fov-on screenshot");
             } else if (stageTicks == 34) {
                 System.clearProperty("tacz.dev.noLens");
+                // 关掉 FOV 缩放，留 28 tick 让 WORLD_FOV_DYNAMICS / 场景重画稳定。
+                System.setProperty("tacz.dev.noFov", "true");
+            } else if (stageTicks == 62) {
+                pendingShot = "m69-6-ads-nofov";
+                GunMod.LOGGER.info("[M69] requesting lens-on + fov-off screenshot (M68 baseline)");
+            } else if (stageTicks == 68) {
+                System.clearProperty("tacz.dev.noLens");
+                System.clearProperty("tacz.dev.noFov");
                 aim(minecraft, false);
-            } else if (stageTicks >= 74) {
+            } else if (stageTicks >= 108) {
                 probe(minecraft, "after-unaim");
                 stage = 5;
                 GunMod.LOGGER.info("[M65] auto-screenshot sequence finished");

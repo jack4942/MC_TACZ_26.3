@@ -48,6 +48,8 @@ import com.tacz.guns.client.renderer.item.ItemAnimationRendererRegistry;
 import org.apache.commons.math3.analysis.polynomials.PolynomialSplineFunction;
 
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 @EventBusSubscriber(value = Dist.CLIENT, modid = GunMod.MOD_ID)
 public class CameraSetupEvent {
@@ -56,6 +58,13 @@ public class CameraSetupEvent {
      */
     public static final SecondOrderDynamics WORLD_FOV_DYNAMICS = new SecondOrderDynamics(0.5f, 1.2f, 0.5f, 0);
     public static final SecondOrderDynamics ITEM_MODEL_FOV_DYNAMICS = new SecondOrderDynamics(0.5f, 1.2f, 0.5f, 0);
+    /**
+     * M69 运行时探针：记录 {@code ViewportEvent.ComputeFov} 的投送次数。
+     * 26.3 仍由 {@code Camera#modifyFovBasedOnDeathOrFluid} → {@code ClientHooks#getFieldOfView}
+     * 每帧投送 2 次（世界 / 手部）；此计数用于确认投送链未被后续版本改动。
+     */
+    private static final AtomicInteger COMPUTE_FOV_DISPATCHES = new AtomicInteger();
+    private static int fovDiagCount;
     private static PolynomialSplineFunction pitchSplineFunction;
     private static PolynomialSplineFunction yawSplineFunction;
     private static long shootTimeStamp = -1L;
@@ -97,76 +106,119 @@ public class CameraSetupEvent {
         }
     }
 
+    /**
+     * M69：纯计数订阅，<b>不修改 FOV</b>。
+     *
+     * <p>26.3 <b>仍在投送</b> {@code ViewportEvent.ComputeFov}：
+     * {@code Camera#modifyFovBasedOnDeathOrFluid} → {@code ClientHooks#getFieldOfView} →
+     * {@code EventBus.post} → {@code event.getFOV()} 作为 {@code calculateFov} /
+     * {@code calculateHudFov} 的返回值。M69c 调用栈实证每帧 2 次，
+     * {@code hudPass} 分别为 false / true，与 1.21.1 {@code usedConfiguredFov()} 语义一致。
+     * 所以 M68 §5 的「FOV 断代」结论不成立（它比较的两张图都是 ADS，FOV 本来就相同）。
+     *
+     * <p>倍镜缩放已迁到 {@code CameraMixin} 的 RETURN 注入。这里保留订阅只为：
+     * ① 运行时计数，防 NeoForge 日后改动投送点；② dev 下打印前 2 次调用栈；
+     * ③ <b>不 setFOV</b>，避免与新通道双重缩放，也不覆盖其它 mod 对同一事件的修改。
+     */
     @SubscribeEvent
-    public static void applyScopeMagnification(ViewportEvent.ComputeFov event) {
-        if (FovPassState.isHudPass()) {
-            return; // 只修改世界渲染的 fov，因此如果是手部渲染 fov 事件，则返回
+    public static void observeComputeFov(ViewportEvent.ComputeFov event) {
+        if (!Boolean.getBoolean("tacz.dev.scopeSelfTest")) {
+            return;
         }
-        Entity entity = event.getCamera().entity();
-        if (entity instanceof LivingEntity livingEntity) {
-            ItemStack stack = KeepingItemRenderer.getRenderer().getCurrentItem();
-            if (!(stack.getItem() instanceof IGun iGun)) {
-                float fov = WORLD_FOV_DYNAMICS.update((float) event.getFOV());
-                event.setFOV(fov);
-                return;
-            }
-            float zoom = iGun.getAimingZoom(stack);
-            AdsFov.Channel curve = TimelessAPI.getGunDisplay(stack)
-                    .map(GunDisplayInstance::getAdsFov).map(AdsFov::getWorld).orElse(null);
-            float fovProgress = getFovProgress(livingEntity, (float) event.getPartialTick(), curve);
-            float targetFov = (float) MathUtil.magnificationToFov(1 + (zoom - 1) * fovProgress, event.getFOV());
-            float smoothedFov = WORLD_FOV_DYNAMICS.update(targetFov);
-            event.setFOV(curve == null || curve.isSmooth() ? smoothedFov : targetFov);
+        int n = COMPUTE_FOV_DISPATCHES.incrementAndGet();
+        if (n > 2) {
+            return;
         }
+        ItemStack stack = KeepingItemRenderer.getRenderer().getCurrentItem();
+        String callers = StackWalker.getInstance().walk(frames -> frames.limit(7)
+                .map(f -> f.getClassName() + "#" + f.getMethodName())
+                .collect(Collectors.joining(" <- ")));
+        GunMod.LOGGER.info("[M69] ComputeFov dispatch #{}: fov={}, hudPass={}, isGun={}, partialTick={}, callers={}",
+                n, event.getFOV(), FovPassState.isHudPass(), stack.getItem() instanceof IGun,
+                event.getPartialTick(), callers);
     }
 
-    @SubscribeEvent
-    public static void applyGunModelFovModifying(ViewportEvent.ComputeFov event) {
-        if (!FovPassState.isHudPass()) {
-            return; // 只修改手部物品的 fov，因此如果是世界渲染 fov 事件，则返回
+    public static int computeFovDispatchCount() {
+        return COMPUTE_FOV_DISPATCHES.get();
+    }
+
+    /**
+     * 世界 FOV：对应 26.3 {@code Camera#calculateFov} 的返回值，最终落到
+     * {@code CameraRenderState#projectionMatrix}，决定世界（含镜孔内场景）的放大倍率。
+     */
+    public static float computeWorldFov(Entity entity, float baseFov, float partialTick) {
+        if (Boolean.getBoolean("tacz.dev.noFov")) {
+            return baseFov; // dev 对照：同机位产出「无缩放」基线
         }
-        Entity entity = event.getCamera().entity();
-        if (entity instanceof LivingEntity livingEntity) {
-            ItemStack stack = KeepingItemRenderer.getRenderer().getCurrentItem();
-            if (!(stack.getItem() instanceof IGun iGun)) {
-                float fov = ITEM_MODEL_FOV_DYNAMICS.update((float) event.getFOV());
-                event.setFOV(fov);
-                return;
-            }
-            Identifier scopeItemId = iGun.getAttachmentId(stack, AttachmentType.SCOPE);
-            if (scopeItemId.equals(DefaultAssets.EMPTY_ATTACHMENT_ID)) {
-                scopeItemId = iGun.getBuiltInAttachmentId(stack, AttachmentType.SCOPE);
-            }
-            Optional<GunDisplayInstance> gunDisplay = TimelessAPI.getGunDisplay(stack);
-            float modelFov = gunDisplay
-                    .map(GunDisplayInstance::getModelFov)
-                    .orElse((float) event.getFOV());
-            CompoundTag scopeTag = iGun.getAttachmentTag(stack, AttachmentType.SCOPE);
-            int zoomNumber = AttachmentItemDataAccessor.getZoomNumberFromTag(scopeTag);
-            Optional<ClientAttachmentVariantIndex> scopeVariant = TimelessAPI.getClientAttachmentVariantIndex(iGun.getAttachment(com.tacz.guns.client.util.ClientRegistryAccess.registries(), stack, AttachmentType.SCOPE));
-            Identifier resolvedScopeItemId = scopeItemId;
-            // 常驻状态使用枪械本身 model_fov；开镜状态优先使用配件 fov，若无则使用枪械本身 zoom_model_fov。
-            float modifiedFov = scopeVariant
-                    .map(index -> {
-                        float[] viewsFov = index.getViewsFov();
-                        return viewsFov[zoomNumber % viewsFov.length];
-                    })
-                    .orElseGet(() -> TimelessAPI.getClientAttachmentIndex(resolvedScopeItemId)
-                            .map(index -> {
-                                float[] viewsFov = index.getViewsFov();
-                                return viewsFov[zoomNumber % viewsFov.length];
-                            })
-                            .orElse(
-                                    gunDisplay
-                                            .map(GunDisplayInstance::getZoomModelFov)
-                                            .orElse(modelFov)
-                            ));
-            AdsFov.Channel curve = gunDisplay.map(GunDisplayInstance::getAdsFov).map(AdsFov::getModel).orElse(null);
-            float fovProgress = getFovProgress(livingEntity, (float) event.getPartialTick(), curve);
-            float targetFov = Mth.lerp(fovProgress, modelFov, modifiedFov);
-            float smoothedFov = ITEM_MODEL_FOV_DYNAMICS.update(targetFov);
-            event.setFOV(curve == null || curve.isSmooth() ? smoothedFov : targetFov);
+        if (!(entity instanceof LivingEntity livingEntity)) {
+            return baseFov;
         }
+        ItemStack stack = KeepingItemRenderer.getRenderer().getCurrentItem();
+        if (!(stack.getItem() instanceof IGun iGun)) {
+            return WORLD_FOV_DYNAMICS.update(baseFov);
+        }
+        float zoom = iGun.getAimingZoom(stack);
+        AdsFov.Channel curve = TimelessAPI.getGunDisplay(stack)
+                .map(GunDisplayInstance::getAdsFov).map(AdsFov::getWorld).orElse(null);
+        float fovProgress = getFovProgress(livingEntity, partialTick, curve);
+        float targetFov = (float) MathUtil.magnificationToFov(1 + (zoom - 1) * fovProgress, baseFov);
+        float smoothedFov = WORLD_FOV_DYNAMICS.update(targetFov);
+        float result = curve == null || curve.isSmooth() ? smoothedFov : targetFov;
+        if (Boolean.getBoolean("tacz.dev.scopeSelfTest") && fovDiagCount++ % 20 < 1 && fovDiagCount <= 401) {
+            GunMod.LOGGER.info("[M69] world fov: base={}, zoom={}, progress={}, target={}, result={} (ComputeFov posts={})",
+                    baseFov, zoom, fovProgress, targetFov, result, COMPUTE_FOV_DISPATCHES.get());
+        }
+        return result;
+    }
+
+    /**
+     * 手部 / HUD FOV：对应 26.3 {@code Camera#calculateHudFov} 的返回值（基准 70°），
+     * 最终落到 {@code CameraRenderState#hudFov}，决定第一人称枪模型的透视。
+     */
+    public static float computeHudFov(Entity entity, float baseFov, float partialTick) {
+        if (Boolean.getBoolean("tacz.dev.noFov")) {
+            return baseFov;
+        }
+        if (!(entity instanceof LivingEntity livingEntity)) {
+            return baseFov;
+        }
+        ItemStack stack = KeepingItemRenderer.getRenderer().getCurrentItem();
+        if (!(stack.getItem() instanceof IGun iGun)) {
+            return ITEM_MODEL_FOV_DYNAMICS.update(baseFov);
+        }
+        Identifier scopeItemId = iGun.getAttachmentId(stack, AttachmentType.SCOPE);
+        if (scopeItemId.equals(DefaultAssets.EMPTY_ATTACHMENT_ID)) {
+            scopeItemId = iGun.getBuiltInAttachmentId(stack, AttachmentType.SCOPE);
+        }
+        Optional<GunDisplayInstance> gunDisplay = TimelessAPI.getGunDisplay(stack);
+        float modelFov = gunDisplay
+                .map(GunDisplayInstance::getModelFov)
+                .orElse(baseFov);
+        CompoundTag scopeTag = iGun.getAttachmentTag(stack, AttachmentType.SCOPE);
+        int zoomNumber = AttachmentItemDataAccessor.getZoomNumberFromTag(scopeTag);
+        Optional<ClientAttachmentVariantIndex> scopeVariant = TimelessAPI.getClientAttachmentVariantIndex(iGun.getAttachment(com.tacz.guns.client.util.ClientRegistryAccess.registries(), stack, AttachmentType.SCOPE));
+        Identifier resolvedScopeItemId = scopeItemId;
+        // 常驻状态使用枪械本身 model_fov；开镜状态优先使用配件 fov，若无则使用枪械本身 zoom_model_fov。
+        float modifiedFov = scopeVariant
+                .map(index -> {
+                    float[] viewsFov = index.getViewsFov();
+                    return viewsFov[zoomNumber % viewsFov.length];
+                })
+                .orElseGet(() -> TimelessAPI.getClientAttachmentIndex(resolvedScopeItemId)
+                        .map(index -> {
+                            float[] viewsFov = index.getViewsFov();
+                            return viewsFov[zoomNumber % viewsFov.length];
+                        })
+                        .orElse(
+                                gunDisplay
+                                        .map(GunDisplayInstance::getZoomModelFov)
+                                        .orElse(modelFov)
+                        ));
+        AdsFov.Channel curve = gunDisplay.map(GunDisplayInstance::getAdsFov).map(AdsFov::getModel).orElse(null);
+        float fovProgress = getFovProgress(livingEntity, partialTick, curve);
+        float targetFov = Mth.lerp(fovProgress, modelFov, modifiedFov);
+        float smoothedFov = ITEM_MODEL_FOV_DYNAMICS.update(targetFov);
+        return curve == null || curve.isSmooth() ? smoothedFov : targetFov;
     }
 
     private static float getFovProgress(LivingEntity entity, float partialTick, AdsCurve curve) {
