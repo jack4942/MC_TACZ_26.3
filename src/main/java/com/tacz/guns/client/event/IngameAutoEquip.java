@@ -45,11 +45,12 @@ import java.io.File;
  * <p>M65 阶段机（每阶段结束请求一张截图，截图统一在 {@link RenderFrameEvent.Post} 执行，
  * 保证主渲染目标已经画完）：
  * <ol>
- *   <li>{@code m65-1-hip}：第一人称持装镜枪、未开镜；</li>
- *   <li>{@code aim(true)} 后 {@code m65-2-ads}：开镜状态（真正触发 ADS 路径）；</li>
- *   <li>stage 4（M69）同一机位三张对照：{@code m69-4-ads-lens}（FOV 开 + 镜片开）、
- *       {@code m69-5-ads-nolens}（FOV 开 + 镜片关）、{@code m69-6-ads-nofov}
- *       （FOV 关 + 镜片开，等价 M68 基线）；</li>
+ *   <li>{@code m70-1-hip}：第一人称持装镜枪、未开镜；{@code m70-3-nohand} 关一臂对照；</li>
+ *   <li>{@code aim(true)} 后 {@code m70-2-ads}：开镜状态（真正触发 ADS 路径）；</li>
+ *   <li>stage 4（M70）同一机位四张对照：{@code m70-4-ads-lens}（FOV 开 + 镜片开）、
+ *       {@code m70-5-ads-nolens}（FOV 开 + 镜片关）、{@code m70-6-ads-nofov}
+ *       （FOV 关 + 镜片开，等价 M68 基线）、{@code m70-7-ads-legacy}
+ *       （只切回迁移前的动画清理时序，复现竖直手臂）；</li>
  *   <li>{@code aim(false)} 复位，序列结束。</li>
  * </ol>
  */
@@ -122,7 +123,7 @@ public final class IngameAutoEquip {
                 }
             }
             if (stageTicks >= HIP_SETTLE_TICKS) {
-                pendingShot = "m65-1-hip";
+                pendingShot = "m70-1-hip";
                 GunMod.LOGGER.info("[M65] requesting hip screenshot");
                 probe(minecraft, "hip");
                 stage = 2;
@@ -133,7 +134,7 @@ public final class IngameAutoEquip {
             if (stageTicks == 1) {
                 System.setProperty("tacz.dev.noHandRender", "true");
             } else if (stageTicks == 21) {
-                pendingShot = "m66-3-nohand";
+                pendingShot = "m70-3-nohand";
                 GunMod.LOGGER.info("[M66] requesting no-hand screenshot");
             } else if (stageTicks == 26) {
                 System.clearProperty("tacz.dev.noHandRender");
@@ -156,7 +157,7 @@ public final class IngameAutoEquip {
                 aim(minecraft, true);
             }
             if (stageTicks >= AIM_DELAY_TICKS + ADS_SETTLE_TICKS) {
-                pendingShot = "m65-2-ads";
+                pendingShot = "m70-2-ads";
                 GunMod.LOGGER.info("[M65] requesting ads screenshot");
                 probe(minecraft, "ads");
                 stage = 4;
@@ -167,26 +168,36 @@ public final class IngameAutoEquip {
             // ScopeLensComposite#isAim() 自动激活。
             // M69: 同一机位截三张，分离「镜片遮罩」与「倍镜 FOV 放大」两个效果：
             //   4 = FOV 开 + lens 开（终态）；5 = FOV 开 + lens 关；6 = FOV 关 + lens 开。
+            // M70: 再加第 7 张 —— 维持同一 ADS 机位，只把动画清理时序切回迁移前的
+            // 「提交完立刻清」，复现竖直柱状手臂，作为本次修复的因果对照。
             if (stageTicks == 2) {
-                pendingShot = "m69-4-ads-lens";
-                GunMod.LOGGER.info("[M69] requesting lens-on + fov-on screenshot (real ADS path)");
+                pendingShot = "m70-4-ads-lens";
+                GunMod.LOGGER.info("[M70] requesting lens-on + fov-on screenshot (real ADS path, fixed cleanup)");
             } else if (stageTicks == 8) {
                 System.setProperty("tacz.dev.noLens", "true");
             } else if (stageTicks == 28) {
-                pendingShot = "m69-5-ads-nolens";
-                GunMod.LOGGER.info("[M69] requesting lens-off + fov-on screenshot");
+                pendingShot = "m70-5-ads-nolens";
+                GunMod.LOGGER.info("[M70] requesting lens-off + fov-on screenshot");
             } else if (stageTicks == 34) {
                 System.clearProperty("tacz.dev.noLens");
                 // 关掉 FOV 缩放，留 28 tick 让 WORLD_FOV_DYNAMICS / 场景重画稳定。
                 System.setProperty("tacz.dev.noFov", "true");
             } else if (stageTicks == 62) {
-                pendingShot = "m69-6-ads-nofov";
-                GunMod.LOGGER.info("[M69] requesting lens-on + fov-off screenshot (M68 baseline)");
+                pendingShot = "m70-6-ads-nofov";
+                GunMod.LOGGER.info("[M70] requesting lens-on + fov-off screenshot (M68 baseline)");
             } else if (stageTicks == 68) {
                 System.clearProperty("tacz.dev.noLens");
                 System.clearProperty("tacz.dev.noFov");
+                // 保持 ADS，不复位瞄准；只切回旧的动画清理时序。
+                System.setProperty("tacz.dev.legacyCleanup", "true");
+                GunMod.LOGGER.info("[M70] enabling tacz.dev.legacyCleanup for same-view control");
+            } else if (stageTicks == 98) {
+                pendingShot = "m70-7-ads-legacy";
+                GunMod.LOGGER.info("[M70] requesting same-view screenshot with legacy cleanup timing");
+            } else if (stageTicks == 104) {
+                System.clearProperty("tacz.dev.legacyCleanup");
                 aim(minecraft, false);
-            } else if (stageTicks >= 108) {
+            } else if (stageTicks >= 144) {
                 probe(minecraft, "after-unaim");
                 stage = 5;
                 GunMod.LOGGER.info("[M65] auto-screenshot sequence finished");

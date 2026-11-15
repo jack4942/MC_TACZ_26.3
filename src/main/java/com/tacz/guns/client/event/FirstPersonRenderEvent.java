@@ -35,6 +35,8 @@ import com.tacz.guns.client.renderer.item.ItemAnimationRendererRegistry;
 @EventBusSubscriber(value = Dist.CLIENT, modid = GunMod.MOD_ID)
 public class FirstPersonRenderEvent {
     private static AnimationStateMachine<?> lastStateMachine = null;
+    /** M70 dev：第一人称入口诊断只打一次。 */
+    private static boolean m70EntryLogged;
 
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent event) {
@@ -62,6 +64,20 @@ public class FirstPersonRenderEvent {
 
         // 26.3: getCustomRenderer 已移除，动画状态机入口由 ItemAnimationRendererRegistry 按 Item 提供
         AnimateGeoItemRenderer<?, ?> renderer = ItemAnimationRendererRegistry.get(stack);
+        // M70 dev：一次性记录第一人称渲染入口，确认动画状态机的初始化链路是否接通。
+        // 只记录「真的拿到枪械渲染器」的那一次；进世界前的 air 手会先触发事件，
+        // 若照它打印会误判成第一人称入口没接通。
+        if (Boolean.getBoolean("tacz.dev.scopeSelfTest") && renderer != null && !m70EntryLogged) {
+            m70EntryLogged = true;
+            AnimationStateMachine<?> machine = renderer.getStateMachine(stack);
+            GunMod.LOGGER.info("[M70] RenderHandEvent entry: hand={}, item={}, renderer={}, flag={}, "
+                            + "needReInit={}, machine={}, initialized={}",
+                    event.getHand(), stack.getItem(), renderer.getClass().getSimpleName(),
+                    ItemStack.matches(player.getMainHandItem(), stack),
+                    renderer.needReInit(stack),
+                    machine == null ? "null" : "present",
+                    machine == null ? "n/a" : machine.isInitialized());
+        }
         if (renderer != null) {
             // 如果旧的状态机已经不再使用且未正常退出，使其静默退出
             AnimationStateMachine<?> machine = renderer.getStateMachine(stack);

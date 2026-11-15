@@ -63,6 +63,8 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
     private static final SlotModel SLOT_GUN_MODEL = new SlotModel();
     private static BedrockGunModel lastModel = null;
     public static final Vector3f muzzleRenderOffset = new Vector3f();
+    /** M70 dev：第一人称动画诊断限流计数，仅 tacz.dev.scopeSelfTest 下使用。 */
+    private static int m70DiagFrames;
 
     public GunItemRendererWrapper() {
         super();
@@ -183,6 +185,16 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
                 return;
             }
 
+            // M70：26.3 两阶段渲染下，BedrockModel.submitGeometry 只是登记惰性节点，
+            // 骨骼树的遍历（含 FunctionalBedrockPart 捕获的手臂 pose）要等到帧末
+            // ScopePass.replay() -> renderAllFeatures 才真正发生。1.21.1 的
+            // 「提交完立刻 cleanAnimationTransform」在 26.3 等于绘制前就把
+            // BedrockPart 的 offset / additionalQuaternion 清零，绘制阶段只能读到
+            // 默认姿态 —— 实机表现就是第一人称两根竖直柱状手臂、枪体 idle/ADS 动画全丢。
+            // 因此把清理移到「本帧写入动画之前」：上一帧的动画已绘制完毕，可以安全清掉，
+            // 而本帧写入的动画会一直存活到帧末绘制完成。
+            gunModel.cleanAnimationTransform();
+
             // 在渲染之前，先更新动画，让动画数据写入模型
             List<ParticleEffectData> pendingParticles = null;
             if (animationStateMachine != null) {
@@ -192,6 +204,27 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
                 animationStateMachine.update();
                 // 消费本帧动画 particle_effects 关键帧触发的粒子请求
                 pendingParticles = animationStateMachine.getAnimationController().consumePendingParticles();
+            }
+
+            // M70 dev：定位「第一人称手臂停在默认竖直姿态」——判断动画状态机是否真的把
+            // 位移/旋转写进了 lefthand / righthand 骨骼。仅诊断，不改变任何渲染行为。
+            if (Boolean.getBoolean("tacz.dev.scopeSelfTest") && m70DiagFrames++ % 40 == 0 && m70DiagFrames <= 240) {
+                var controller = animationStateMachine == null ? null : animationStateMachine.getAnimationController();
+                var runner = controller == null ? null : controller.getAnimation(0);
+                com.tacz.guns.GunMod.LOGGER.info(
+                        "[M70] fp anim: sample={}, gunTime={}, machine={}, initialized={}, context={}, "
+                                + "runner0={}, progressNs={}, lefthand={}, righthand={}, lefthand_pos={}, righthand_pos={}, root={}",
+                        m70DiagFrames, com.tacz.guns.util.time.GunTime.nowMillis(),
+                        animationStateMachine == null ? "null" : "present",
+                        animationStateMachine == null ? "n/a" : animationStateMachine.isInitialized(),
+                        animationStateMachine == null || animationStateMachine.getContext() == null ? "null" : "present",
+                        runner == null ? "null" : "present",
+                        runner == null ? -1 : runner.getProgressNs(),
+                        describePart(gunModel.getNode("lefthand")),
+                        describePart(gunModel.getNode("righthand")),
+                        describePart(gunModel.getNode("lefthand_pos")),
+                        describePart(gunModel.getNode("righthand_pos")),
+                        describePart(gunModel.getRootNode()));
             }
 
             poseStack.pushPose();
@@ -245,9 +278,12 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
 
             // 恢复手臂渲染
             gunModel.setRenderHand(renderHand);
-            // 渲染完成后，将动画数据从模型中清除，不对其他视角下的模型渲染产生影响
+            // M70：此处不再清动画数据（原因见本方法开头的说明）。
+            // dev 对照开关：置 tacz.dev.legacyCleanup 时复现迁移前的错误时序，用于同机位取证。
             poseStack.popPose();
-            gunModel.cleanAnimationTransform();
+            if (Boolean.getBoolean("tacz.dev.legacyCleanup")) {
+                gunModel.cleanAnimationTransform();
+            }
             // 关闭第一人称弹壳和火焰渲染
             MuzzleFlashRender.isSelf = false;
             ShellRender.isSelf = false;
@@ -370,6 +406,16 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
         // 实体物品的 PoseStack 已是世界朝向，相机旋转由全局 ModelView 处理。
         Matrix4f muzzleWorld = ParticleRenderMath.worldPose(pose, camPos.x, camPos.y, camPos.z);
         onMuzzleRendered(currentEntity, muzzleWorld);
+    }
+
+    /** M70 dev：把骨骼的静态位姿与动画分量打成一行，用于判断动画是否真的写入模型。 */
+    private static String describePart(BedrockPart part) {
+        if (part == null) {
+            return "null";
+        }
+        return String.format("xyz=(%.2f,%.2f,%.2f) rot=(%.3f,%.3f,%.3f) off=(%.3f,%.3f,%.3f) q=%s",
+                part.x, part.y, part.z, part.xRot, part.yRot, part.zRot,
+                part.offsetX, part.offsetY, part.offsetZ, part.additionalQuaternion);
     }
 
     private static void renderSlotTexture(PoseStack poseStack, SubmitNodeCollector collector, int packedLight, int packedOverlay, Identifier texture) {
