@@ -67,7 +67,7 @@ public class GunSmithTableMenu extends AbstractContainerMenu {
             return false;
         }
         if (DefaultAssets.DEFAULT_BLOCK_ID.equals(this.blockId) && !SyncConfig.ENABLE_TABLE_FILTER.get()) {
-            return TabConfig.DEFAULT_TABS.stream().anyMatch(tab -> tab.id().equals(recipe.getTab()));
+            return TabConfig.defaultTabs().stream().anyMatch(tab -> tab.id().equals(recipe.getTab()));
         }
         return true;
     }

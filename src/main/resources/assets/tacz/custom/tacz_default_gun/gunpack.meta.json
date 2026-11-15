@@ -6,6 +6,11 @@
   "overlays": {
     "entries": [
       {
+        // M71 更正：不要把这个 overlay 的条件放开到 26.3。它是
+        // UniversalPackConverter 把 1.20.1 数据升级到 **1.21.1**（data version 3955）
+        // 的产物；26.3 的 advancement / recipe / ingredient 格式与 1.21.1 不兼容，
+        // 实测放开条件会一次冒出几十条 Registry Loading 错误并让世界加载失败。
+        // 26.3 需要的组件格式由基础 data/ 目录直接提供（见 data/blocks/*.json）。
         "directory": "compat_1_21_1",
         "minecraft": "[1.21.1]"
       }

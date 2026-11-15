@@ -128,7 +128,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         TimelessAPI.getCommonBlockIndex(blockId).ifPresent(blockIndex -> {
             var tabs = blockIndex.getData().getTabs();
             if (DefaultAssets.DEFAULT_BLOCK_ID.equals(blockId) && !SyncConfig.ENABLE_TABLE_FILTER.get()) {
-                tabs = TabConfig.DEFAULT_TABS;
+                tabs = TabConfig.defaultTabs();
             }
             for (TabConfig tab : tabs) {
                 recipes.put(tab.id(), Lists.newArrayList());

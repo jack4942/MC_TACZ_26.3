@@ -1,6 +1,7 @@
 package com.tacz.guns.client.event;
 
 import com.tacz.guns.GunMod;
+import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
@@ -74,6 +75,8 @@ public final class IngameAutoEquip {
     private static boolean equipped;
     private static boolean scopeReported;
     private static boolean diagPrinted;
+    /** M71 dev：tab 图标惰性解析自检只打一次。 */
+    private static boolean tabIconReported;
     private static int ticks;
     /** 0=未装备，1=持枪，2=开镜，3=复位，4=结束。 */
     private static int stage;
@@ -114,6 +117,22 @@ public final class IngameAutoEquip {
                 GunMod.LOGGER.info("[M63] diag: main={}, isGun={}, camera={}, scope={}",
                         BuiltInRegistries.ITEM.getKey(main.getItem()), iGun != null,
                         minecraft.options.getCameraType(), scope);
+            }
+            // M71 dev：确认 26.3 组件格式 icon 在组件绑定后确实能惰性解析成非空
+            // ItemStack，而不只是「解析期不报错、GUI 里却是空图标」。
+            if (!tabIconReported) {
+                tabIconReported = true;
+                int total = 0;
+                int resolved = 0;
+                for (var entry : TimelessAPI.getAllCommonBlockIndex()) {
+                    for (var tab : entry.getValue().getData().getTabs()) {
+                        total++;
+                        if (!tab.icon().isEmpty()) {
+                            resolved++;
+                        }
+                    }
+                }
+                GunMod.LOGGER.info("[M71] tab icons resolved: {}/{} (lazy ItemStack.CODEC)", resolved, total);
             }
             if (!scopeReported) {
                 int segments = ScopePass.lastExecutedSegments();
