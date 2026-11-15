@@ -62,6 +62,9 @@ neoForge {
             if (quickPlayWorld != null) {
                 programArguments = listOf("--quickPlaySingleplayer", quickPlayWorld)
                 systemProperty("tacz.dev.scopeSelfTest", "true")
+                // M67: 截图阶段机结束后正常停止客户端，dev 冒烟无需人工关窗口、
+                // 也不会被外层 timeout 判成 FAILED。默认 runClient 完全不受影响。
+                systemProperty("tacz.dev.autoExit", "true")
                 // M66: 对照实验开关 —— 装枪但不装镜，把 ScopePass 通道完全排除，
                 // 用来区分「第一人称通道本身的问题」与「镜片段回放的问题」。
                 if (project.findProperty("taczDevNoScope")?.toString()?.toBoolean() == true) {

@@ -7,6 +7,7 @@ import com.tacz.guns.client.model.bedrock.ModelRendererWrapper;
 import com.tacz.guns.client.model.functional.BeamRenderer;
 import com.tacz.guns.client.model.functional.RangefinderImpactPredictionRender;
 import com.tacz.guns.client.model.functional.TextShowRender;
+import com.tacz.guns.client.renderer.scope.ScopeLensComposite;
 import com.tacz.guns.client.renderer.scope.ScopePass;
 import com.tacz.guns.client.renderer.scope.ScopeRenderTypes;
 import com.tacz.guns.client.resource.pojo.display.attachment.ScopeLensConfig;
@@ -169,6 +170,11 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         this.attachmentItem = attachmentItem;
 
         boolean firstPerson = transformType.firstPerson();
+        // M67：第一人称装了真瞄准镜时登记镜片配置；绘制期还要再判 ADS，
+        // 否则腰射也会出现圆孔/暗角。机械瞄具（isSight）不启用镜片特效。
+        if (firstPerson && isScope) {
+            ScopeLensComposite.activate(scopeLens);
+        }
         if (firstPerson) {
             if (isScope && isSight) {
                 recordBoth(matrixStack, transformType, renderType, light, overlay);

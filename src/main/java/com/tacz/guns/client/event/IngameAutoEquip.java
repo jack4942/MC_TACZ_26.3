@@ -5,7 +5,9 @@ import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
+import com.tacz.guns.client.gameplay.LocalPlayerDataHolder;
 import com.tacz.guns.client.renderer.scope.ScopePass;
+import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.player.LocalPlayer;
@@ -135,6 +137,16 @@ public final class IngameAutoEquip {
                 stageTicks = 0;
             }
         } else if (stage == 3) {
+            // M67: 每 10 tick 采一次瞄准状态机分量，定位 isAim 被二次清空的位置。
+            if (stageTicks % 10 == 0 && minecraft.player != null) {
+                LocalPlayerDataHolder data =
+                        IClientPlayerGunOperator.fromLocalPlayer(minecraft.player).getDataHolder();
+                GunMod.LOGGER.info("[M67] aim tick: isAim={}, progress={}, now={}, drawTs={}, "
+                                + "stateLock={}, timedLock={}",
+                        data.clientIsAiming, data.clientAimingProgress,
+                        GunTime.nowMillis(), data.clientDrawTimestamp,
+                        data.clientStateLock, data.isTimedStateLocked());
+            }
             if (stageTicks == AIM_DELAY_TICKS) {
                 probe(minecraft, "before-aim");
                 aim(minecraft, true);
@@ -147,13 +159,35 @@ public final class IngameAutoEquip {
                 stageTicks = 0;
             }
         } else if (stage == 4) {
-            if (stageTicks == AIM_DELAY_TICKS) {
+            // M67 对照：ADS 稳定后先截「镜片合成开」，再关掉合成截「关」，
+            // 一次运行产出同机位的两张图，避免跨运行的 FOV / 时间差干扰判断。
+            if (stageTicks == 1) {
+                // M67: 真实 ADS 路径仍被状态机二次阻断（见 out/scope-lens-composite-M67.md），
+                // 用 dev 强制开关单独验证并产出镜片视觉证据。生产路径仍由 isAim() 控制。
+                System.setProperty("tacz.dev.forceLens", "true");
+            } else if (stageTicks == 2) {
+                pendingShot = "m67-4-ads-lens";
+                GunMod.LOGGER.info("[M67] requesting lens-on screenshot (forced, ADS state machine still blocked)");
+            } else if (stageTicks == 8) {
+                System.clearProperty("tacz.dev.forceLens");
+                System.setProperty("tacz.dev.noLens", "true");
+            } else if (stageTicks == 28) {
+                pendingShot = "m67-5-ads-nolens";
+                GunMod.LOGGER.info("[M67] requesting lens-off screenshot");
+            } else if (stageTicks == 34) {
+                System.clearProperty("tacz.dev.forceLens");
+                System.clearProperty("tacz.dev.noLens");
                 aim(minecraft, false);
-            }
-            if (stageTicks >= 40) {
+            } else if (stageTicks >= 74) {
                 probe(minecraft, "after-unaim");
                 stage = 5;
                 GunMod.LOGGER.info("[M65] auto-screenshot sequence finished");
+                // M67: dev 无人值守冒烟走正常关服路径（Minecraft#stop 只置 running=false，
+                // 主循环下一轮收尾并保存世界），Gradle 以 BUILD SUCCESSFUL 结束。
+                if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                    GunMod.LOGGER.info("[M67] auto-exit after screenshot sequence");
+                    minecraft.stop();
+                }
             }
         }
     }
@@ -170,6 +204,11 @@ public final class IngameAutoEquip {
         GunMod.LOGGER.info("[M66] probe {}: cameraType={}, cameraEntity={}, camPos={}, eyePos={}",
                 label, minecraft.options.getCameraType(), minecraft.getCameraEntity(),
                 minecraft.gameRenderer.mainCamera().position(), player.getEyePosition());
+        if ("ads".equals(label)) {
+            IClientPlayerGunOperator operator = IClientPlayerGunOperator.fromLocalPlayer(player);
+            GunMod.LOGGER.info("[M67] ads state: isAim={}, aimingProgress={}",
+                    operator.isAim(), operator.getClientAimingProgress(0.0f));
+        }
     }
 
     /** 截图必须等一帧画完：{@code RenderFrameEvent.Post} 时主渲染目标仍有效。 */
@@ -202,7 +241,16 @@ public final class IngameAutoEquip {
             return;
         }
         try {
-            IClientPlayerGunOperator.fromLocalPlayer(localPlayer).aim(aiming);
+            IClientPlayerGunOperator operator = IClientPlayerGunOperator.fromLocalPlayer(localPlayer);
+            LocalPlayerDataHolder data = operator.getDataHolder();
+            // M67: 26.3 下 aim(true) 之后 isAim() 仍为 false，用状态锁字段定位是哪一层挡住。
+            GunMod.LOGGER.info("[M67] aim diag before({}): isAim={}, stateLock={}, timedLock={}, "
+                            + "reloadStarting={}, bolting={}, drawTs={}",
+                    aiming, operator.isAim(), data.clientStateLock, data.isTimedStateLocked(),
+                    data.clientReloadStarting, data.isBolting, data.clientDrawTimestamp);
+            operator.aim(aiming);
+            GunMod.LOGGER.info("[M67] aim diag after({}): isAim={}, progress={}",
+                    aiming, operator.isAim(), operator.getClientAimingProgress(0.0f));
             GunMod.LOGGER.info("[M65] aim({}) sent", aiming);
         } catch (Throwable t) {
             GunMod.LOGGER.error("[M65] aim({}) failed", aiming, t);

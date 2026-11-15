@@ -1,0 +1,253 @@
+package com.tacz.guns.client.renderer.scope;
+
+import com.mojang.blaze3d.buffers.Std140Builder;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.tacz.guns.GunMod;
+import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
+import com.tacz.guns.client.resource.pojo.display.attachment.ScopeLensConfig;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.resources.Identifier;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import org.lwjgl.system.MemoryStack;
+
+import java.nio.ByteBuffer;
+import java.util.Optional;
+import java.util.OptionalDouble;
+
+/**
+ * M67：瞄准镜片的 26.3 合成通道（方案 A 的 A1′ + A2）。
+ *
+ * <p>1.21.1 版是在 {@code TextureTarget} 上绑 FBO、用 {@code ShaderInstance} 画一个全屏四边形，
+ * 采样「主目标颜色 + 模板抠出的轮廓」做畸变/暗角/热成像。26.3 把 {@code ShaderInstance}、
+ * {@code bindWrite}、即时 GL 全部移除，改成 {@code RenderPipeline} + {@code RenderPass}，
+ * 因此这里按原版 {@code INTEGRATE_DEPTH} / {@code ENTITY_OUTLINE_BLIT} 的范式重建：
+ *
+ * <ol>
+ *   <li>{@code copyColorFrom(main)} 把当前帧颜色整张拷进自己的 {@link TextureTarget}
+ *       —— <b>必须中转</b>：同一张纹理不能在一个 pass 里同时作为颜色附件和采样源。</li>
+ *   <li>开一个以主目标颜色为附件、{@code load} 不 clear 的 {@link RenderPass}，
+ *       用 {@code core/screenquad} 全屏三角形（无顶点缓冲）采样副本并写回。</li>
+ *   <li>镜头参数走自定义 std140 UBO（{@code ScopeLens}），避免每帧重建 pipeline；
+ *       shader 是 26.3 格式的 GLSL 330 + separate shader objects。</li>
+ * </ol>
+ *
+ * <p><b>当前实现范围（A2）</b>：解析椭圆镜孔（旧 shader 的 {@code ContourReady == 0}
+ * 退化分支）、畸变、色差、暗角、镜片染色、夜视绿/白数字传感器。
+ * <b>尚未实现（A4）</b>：模板轮廓解析、热成像目镜（需要额外的实体重绘 target 与第二个 sampler）、
+ * 多目镜分层合成。这些在 {@code out/scope-lens-composite-M67.md} 里逐条列明。
+ *
+ * <p>激活条件：本帧由 {@code BedrockAttachmentModel} 登记了镜片配置、玩家正在 ADS、
+ * 且 {@code -Dtacz.dev.noLens} 未设置。任何渲染异常只影响镜片，降级为「普通镜筒观感」，
+ * 不会中断渲染帧。
+ */
+@OnlyIn(Dist.CLIENT)
+public final class ScopeLensComposite {
+
+    /** 26.3 shader 路径：{@code assets/tacz/shaders/core/scope_lens_26.fsh}。 */
+    private static final Identifier FRAGMENT_SHADER =
+            Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "core/scope_lens_26");
+
+    /** 自定义 std140 UBO，名字必须与 {@code pass.setUniform("ScopeLens", ...)} 一致。 */
+    public static final BindGroupLayout LENS_INFO = BindGroupLayout.builder()
+            .withUniform("ScopeLens", UniformType.UNIFORM_BUFFER)
+            .build();
+
+    /**
+     * 全屏合成管线。刻意不带 {@code GLOBALS_SNIPPET}：本 shader 不用 {@code Globals}，
+     * 也不调用 {@code RenderSystem.bindDefaultUniforms(pass)}，与原版
+     * {@code RenderPipelines.INTEGRATE_DEPTH} 的形状完全一致。
+     */
+    public static final RenderPipeline LENS_PIPELINE = RenderPipeline.builder()
+            .withLocation("pipeline/tacz_scope_lens")
+            .withVertexShader("core/screenquad")
+            .withFragmentShader(FRAGMENT_SHADER)
+            .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
+            .withBindGroupLayout(LENS_INFO)
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+            .withColorTargetState(ColorTargetState.DEFAULT)
+            .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
+            .build();
+
+    /** 6 个 vec4：Screen / Lens / Tint / Optical / Vision / Time。std140 下每个 vec4 正好 16 字节。 */
+    private static final int UBO_SIZE = 6 * 16;
+    /** 与 {@code GpuDevice#createBuffer} 的 usage 位一致（沿用 {@code GlobalSettingsUniform} 的值）。 */
+    private static final int UBO_USAGE = 136;
+
+    private static TextureTarget sceneCopy;
+    private static GpuBuffer lensUbo;
+    private static ScopeLensConfig active;
+    private static boolean degradeReported;
+    /** 只在 dev 自检下打一次，证明通道真的被激活过。 */
+    private static boolean activationLogged;
+    /** M67 定位用：ADS 期间只打前几条门禁状态，避免每帧刷屏。 */
+    private static boolean activateLogged;
+    private static int aimDiagCount;
+
+    private ScopeLensComposite() {
+    }
+
+    /** 帧开始（{@code RenderFrameEvent.Pre}）：清掉上一帧登记的镜片配置。 */
+    public static void beginFrame() {
+        active = null;
+    }
+
+    /**
+     * 由 {@code BedrockAttachmentModel#submit} 在第一人称镜片段登记时调用。
+     * 只保存引用，真正的激活判定（是否 ADS）留到绘制期。
+     */
+    public static void activate(ScopeLensConfig config) {
+        if (config != null) {
+            active = config;
+            if (Boolean.getBoolean("tacz.dev.scopeSelfTest") && !activateLogged) {
+                activateLogged = true;
+                GunMod.LOGGER.info("[M67] lens config registered from attachment model: distortion={}, vignette={}",
+                        config.getDistortion(), config.getVignetteStrength());
+            }
+        }
+    }
+
+    /** 供 dev 自检查询。 */
+    public static boolean hasActiveLens() {
+        return active != null;
+    }
+
+    /**
+     * 在手部 pass 回放之后执行：把主目标颜色经镜片着色器写回主目标。
+     *
+     * <p>调用点必须满足「主目标已经画完世界 + 手部 + 镜片段、但 2D HUD 还没画」，
+     * 26.3 的 {@code renderItemInHand} RETURN 正好是这个位置。
+     */
+    public static void render() {
+        boolean dev = Boolean.getBoolean("tacz.dev.scopeSelfTest");
+        boolean noLens = Boolean.getBoolean("tacz.dev.noLens");
+        // dev-only 强制通道：ADS 状态机在 26.3 下可能未生效（M67 发现），
+        // 用它把「镜片合成链路」与「ADS 状态机」两件事分开验证。生产恒为 false。
+        boolean forced = Boolean.getBoolean("tacz.dev.forceLens");
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player instanceof LocalPlayer localPlayer ? localPlayer : null;
+        boolean aiming = player != null && IClientPlayerGunOperator.fromLocalPlayer(player).isAim();
+        boolean aimed = forced || aiming;
+        RenderTarget main = minecraft.gameRenderer == null ? null : minecraft.gameRenderer.mainRenderTarget();
+        boolean targetOk = main != null && main.getColorTextureView() != null && main.width > 0 && main.height > 0;
+
+        if (dev && aimed && aimDiagCount++ < 4) {
+            GunMod.LOGGER.info("[M67] lens gate: active={}, aim={}, forced={}, noLens={}, targetOk={}, segments={}",
+                    active != null, aiming, forced, noLens, targetOk, ScopePass.lastExecutedSegments());
+        }
+        if (noLens || active == null || !aimed || !targetOk) {
+            return;
+        }
+
+        if (dev && !activationLogged) {
+            activationLogged = true;
+            GunMod.LOGGER.info("[M67] lens composite active: aim=true, size={}x{}, segments={}, "
+                            + "distortion={}, vignette={}",
+                    main.width, main.height, ScopePass.lastExecutedSegments(),
+                    active.getDistortion(), active.getVignetteStrength());
+        }
+
+        try {
+            renderLens(minecraft, main, active);
+        } catch (Throwable t) {
+            // 一次完整栈 + 后续 debug：任何单帧失败都退化成「没有镜片特效」，
+            // 枪体/镜筒/世界照常可见，绝不让整个渲染帧崩掉。
+            if (!degradeReported) {
+                degradeReported = true;
+                GunMod.LOGGER.error("[M67] scope lens composite failed; degrading to plain scope for "
+                        + "the rest of the session", t);
+            } else {
+                GunMod.LOGGER.debug("[M67] scope lens composite failed again: {}", t.toString());
+            }
+        }
+    }
+
+    private static void renderLens(Minecraft minecraft, RenderTarget main, ScopeLensConfig config) {
+        int width = main.width;
+        int height = main.height;
+        if (sceneCopy == null) {
+            sceneCopy = new TextureTarget("tacz_scope_scene", width, height, GpuFormat.RGBA8_UNORM, null);
+        } else if (sceneCopy.width != width || sceneCopy.height != height) {
+            sceneCopy.resize(width, height);
+        }
+
+        // 同一张纹理不能同时当附件与采样源：先整张拷进自己的 target。
+        sceneCopy.copyColorFrom(main);
+
+        GpuBuffer ubo = ensureUbo();
+        writeUbo(ubo, width, height, config);
+
+        GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        try (RenderPass pass = RenderSystem.getDevice()
+                .createCommandEncoder()
+                .createRenderPass(() -> "tacz:scope_lens",
+                        main.getColorTextureView(), Optional.empty(),
+                        main.getDepthTextureView(), OptionalDouble.empty())) {
+            pass.setUniform("InSampler", sceneCopy.getColorTextureView(), sampler);
+            pass.setUniform("ScopeLens", ubo);
+            pass.setPipeline(RenderSystem.getCompiledPipeline(LENS_PIPELINE));
+            pass.draw(3, 1, 0, 0);
+        }
+    }
+
+    private static GpuBuffer ensureUbo() {
+        if (lensUbo == null) {
+            lensUbo = RenderSystem.getDevice().createBuffer(() -> "TaCZ Scope Lens UBO", UBO_USAGE, UBO_SIZE);
+        }
+        return lensUbo;
+    }
+
+    private static void writeUbo(GpuBuffer ubo, int width, int height, ScopeLensConfig config) {
+        // 屏幕空间的解析椭圆：纵向半径取 0.48，横向按宽高比换算，保证屏幕上是个正圆。
+        float radiusY = 0.48f;
+        float radiusX = radiusY * (float) height / (float) width;
+        int tint = config.getTint();
+        float r = ((tint >> 16) & 0xFF) / 255.0f;
+        float g = ((tint >> 8) & 0xFF) / 255.0f;
+        float b = (tint & 0xFF) / 255.0f;
+        float sensorTime = System.nanoTime() / 1_000_000_000.0f;
+
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            ByteBuffer data = Std140Builder.onStack(stack, UBO_SIZE)
+                    .putVec4(width, height, 1.0f / width, 1.0f / height)
+                    .putVec4(0.5f, 0.5f, radiusX, radiusY)
+                    .putVec4(r, g, b, config.getTintStrength())
+                    .putVec4(config.getDistortion(), config.getAberration(),
+                            config.getEdgeWidth(), config.getVignetteStrength())
+                    .putVec4(config.getVignetteWidth(), config.getVisionMode().ordinal(),
+                            config.getVisionGain(), config.getVisionNoise())
+                    .putVec4(sensorTime, 0.0f, 0.0f, 0.0f)
+                    .get();
+            RenderSystem.getDevice().createCommandEncoder().writeToBuffer(ubo.slice(), data);
+        }
+    }
+
+    /** 客户端关闭 / 换资源时释放 GPU 资源（{@code ClientGunTimeResetEvent} 调用）。 */
+    public static void close() {
+        if (sceneCopy != null) {
+            sceneCopy.destroyBuffers();
+            sceneCopy = null;
+        }
+        if (lensUbo != null) {
+            lensUbo.close();
+            lensUbo = null;
+        }
+        active = null;
+    }
+}
