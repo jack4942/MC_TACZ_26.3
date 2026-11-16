@@ -2,6 +2,7 @@ package com.tacz.guns.client.particle;
 
 import com.github.mcmodderanchor.simplebedrockmodel.v1.common.resource.pojo.ParticleEffectData;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.data.ParticleEffectDefinition;
+import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.firstperson.FirstPersonParticleSystem;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.render.CameraStateCache;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.resource.ParticleDefinitionLoader;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.runtime.ParticleEmitterInstance;
@@ -47,10 +48,13 @@ import java.util.List;
  *   <li>每帧第一人称渲染时 {@link #spawnAndBind} 把发射器变换绑定到
  *       {@code muzzle_flash} 骨骼（含配件偏移与缩放），新发射器立即 {@code tick(0)} 触发瞬时发射。</li>
  * </ul>
- * 粒子系统的 tick / 渲染由 SBM 的 {@code FirstPersonRenderHandler} 统一接管，本类只负责创建与绑定。
+ * M76：第一人称粒子系统由 {@link #PARTICLE_SYSTEM} 持有，{@code FirstPersonParticleTicker}
+ * 每帧驱动 tick，{@code GunItemRendererWrapper} 在枪体提交期调用 {@link #renderParticles}。
  */
 public final class MuzzleParticleManager {
     private static final long FLASH_LIGHT_TIME_MS = 50;
+    /** M76：第一人称局部空间粒子系统（枪焰等）。 */
+    private static final FirstPersonParticleSystem PARTICLE_SYSTEM = new FirstPersonParticleSystem();
     /** 开枪触发的待创建请求（按手）。 */
     private static final EnumMap<InteractionHand, List<PendingShoot>> PENDING = new EnumMap<>(InteractionHand.class);
     /** 已创建发射器 → 定位骨骼名（按手）。 */
@@ -248,7 +252,7 @@ public final class MuzzleParticleManager {
      * @param hand               渲染所在手
      * @param animationParticles 本帧动画 {@code particle_effects} 通道触发的粒子请求（可为 null）
      */
-    public static void spawnAndBind(Object system, PoseStack poseStack,
+    public static void spawnAndBind(FirstPersonParticleSystem system, PoseStack poseStack,
                                     BedrockGunModel model, InteractionHand hand,
                                     @Nullable List<ParticleEffectData> animationParticles) {
         Matrix4f basePose = BASE_POSE.get(hand);
@@ -331,6 +335,45 @@ public final class MuzzleParticleManager {
         bound.removeIf(be -> be.emitter().isFinished());
     }
 
+    // ==================== M76 第一人称粒子系统接线 ====================
+
+    public static FirstPersonParticleSystem getParticleSystem() {
+        return PARTICLE_SYSTEM;
+    }
+
+    /** 每渲染帧推进粒子物理；dt 由 {@code FirstPersonParticleTicker} 传入（秒）。 */
+    public static void tickParticles(float dt) {
+        PARTICLE_SYSTEM.tick(dt);
+    }
+
+    /**
+     * 在枪体的模板窗口内提交粒子几何：使用与发射器绑定时相同的基准 poseStack。
+     */
+    public static void renderParticles(InteractionHand hand, PoseStack poseStack,
+                                       com.tacz.guns.client.model.bedrock.BedrockRenderContext context,
+                                       float partialTick, float cameraPitch, float cameraRoll,
+                                       @Nullable org.joml.Matrix4f cameraRotation) {
+        PARTICLE_SYSTEM.render(hand, poseStack, context, partialTick, cameraPitch, cameraRoll, cameraRotation);
+    }
+
+    /** 世界切换 / 退出登录时丢弃全部第一人称发射器。 */
+    public static void resetParticles() {
+        PARTICLE_SYSTEM.clear();
+        BOUND.clear();
+        BASE_POSE.clear();
+        FirstPersonParticleSystem.devDroppedWorldParticles = 0;
+        com.github.mcmodderanchor.simplebedrockmodel.v1.particle.render.ParticleRenderer.devQuads = 0;
+    }
+
+    /** M76 dev 门禁：区分「没创建发射器」「创建了但没粒子」「粒子提交了但没画」。 */
+    public static String devParticleStats() {
+        return "ticks=" + com.tacz.guns.client.event.FirstPersonParticleTicker.devTicks
+                + ", fp emitters=" + PARTICLE_SYSTEM.getEmitterCount()
+                + ", particles=" + PARTICLE_SYSTEM.getParticleCount()
+                + ", quads=" + com.github.mcmodderanchor.simplebedrockmodel.v1.particle.render.ParticleRenderer.devQuads
+                + ", worldDropped=" + FirstPersonParticleSystem.devDroppedWorldParticles;
+    }
+
     // ==================== 内部实现 ====================
 
     /**
@@ -364,7 +407,7 @@ public final class MuzzleParticleManager {
      * 读到的是枪焰最后写入的值（枪焰的 smokeSize 恒为 0），枪烟尺寸被刷成 0 而不可见。
      * 拆分命名空间后两者互不干扰。
      */
-    private static void createFlashEmitter(Object system, InteractionHand hand,
+    private static void createFlashEmitter(FirstPersonParticleSystem system, InteractionHand hand,
                                            List<BoundEmitter> bound, List<ParticleEmitterInstance> newEmitters,
                                            Identifier definitionId, float scale, String locator,
                                            float offsetBb, float speedScale) {
@@ -373,9 +416,19 @@ public final class MuzzleParticleManager {
             GunMod.LOGGER.warn("Muzzle particle definition {} not found, skipped", definitionId);
             return;
         }
-        ParticleEmitterInstance emitter = null; // M58e: first-person particle layer degraded since M56 (D1-1).
+        // M76：第一人称粒子层恢复，发射器由全局系统持有并按手分组。
+        ParticleEmitterInstance emitter = system.addEmitter(definition, hand);
         // 枪焰尺寸 → v.muzzle_scale
-        emitter.setVariable("muzzle_scale", scale);
+        // M76 dev-only：放大系数用于把 0.45 格的枪焰放大到不可能看漏，做同机位像素取证。
+        float muzzleScale = scale;
+        String devScale = System.getProperty("tacz.dev.fpFlashScale");
+        if (devScale != null) {
+            try {
+                muzzleScale = Float.parseFloat(devScale);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        emitter.setVariable("muzzle_scale", muzzleScale);
         // 枪焰初速度倍率 → v.muzzle_speed
         emitter.setVariable("muzzle_speed", speedScale);
         bound.add(new BoundEmitter(emitter, locator, offsetBb));
@@ -389,7 +442,7 @@ public final class MuzzleParticleManager {
      * @param smokeParticleCount 枪烟粒子数量（0 表示使用粒子定义内置默认值）
      * @param smokeDirection    配件指定的发射方向；null 表示不干预，粒子定义回退到均匀四散
      */
-    private static void createSmokeEmitter(Object system, InteractionHand hand,
+    private static void createSmokeEmitter(FirstPersonParticleSystem system, InteractionHand hand,
                                            List<BoundEmitter> bound, List<ParticleEmitterInstance> newEmitters,
                                            Identifier definitionId, float scale, String locator,
                                            float offsetBb, float speedScale, float smokeSize,
@@ -400,7 +453,8 @@ public final class MuzzleParticleManager {
             GunMod.LOGGER.warn("Muzzle particle definition {} not found, skipped", definitionId);
             return;
         }
-        ParticleEmitterInstance emitter = null; // M58e: first-person particle layer degraded since M56 (D1-1).
+        // M76：第一人称粒子层恢复，发射器由全局系统持有并按手分组。
+        ParticleEmitterInstance emitter = system.addEmitter(definition, hand);
         // 枪烟尺寸倍率 → v.smoke_size
         emitter.setVariable("smoke_size", smokeSize);
         // 枪烟初速度倍率 → v.smoke_vel

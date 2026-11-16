@@ -70,6 +70,11 @@ neoForge {
                 if (project.findProperty("taczDevNoScope")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.noScope", "true")
                 }
+                // M76: jump straight to the first-person particle A/B stages, before any
+                // firing recoil can move the camera.
+                if (project.findProperty("taczFpParticleOnly")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.fpParticleOnly", "true")
+                }
             }
         }
 

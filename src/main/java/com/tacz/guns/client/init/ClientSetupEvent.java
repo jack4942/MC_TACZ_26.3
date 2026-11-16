@@ -1,5 +1,6 @@
 package com.tacz.guns.client.init;
 
+import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.resource.ParticleDefinitionLoader;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.client.other.ThirdPersonManager;
 import com.tacz.guns.client.gui.overlay.*;
@@ -131,6 +132,10 @@ public class ClientSetupEvent {
                 (sharedState, backgroundExecutor, barrier, gameExecutor) ->
                         barrier.wait(Void.TYPE).thenRunAsync(SoundPlayManager::clearSoundResourceCache, gameExecutor));
         ClientAssetsManager.INSTANCE.reloadAndRegister(register);
+        // M76：SBM 的粒子定义加载器在 M10 内联时漏注册 —— 资源一直在枪包里，
+        // 但 `ParticleDefinitionLoader.getInstance().getDefinition()` 永远返回 null，
+        // 于是第一人称枪焰/枪烟请求全部静默跳过（日志里只有 "not found, skipped"）。
+        register.accept(ParticleDefinitionLoader.getInstance());
         if (PlayerAnimatorCompat.isInstalled()) {
             PlayerAnimatorCompat.registerReloadListener(register);
         }

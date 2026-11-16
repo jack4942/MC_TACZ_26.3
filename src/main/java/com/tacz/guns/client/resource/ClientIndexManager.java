@@ -78,7 +78,8 @@ public class ClientIndexManager {
 
             // 自动切一次枪，以便刷新状态机
             IClientPlayerGunOperator.fromLocalPlayer(player).draw(ItemStack.EMPTY);
-            // FIXME: FirstPersonRenderHandler.reset();
+            // M76：第一人称粒子层在资源重载后必须丢弃旧发射器（原 SBM FirstPersonRenderHandler.reset）。
+            com.tacz.guns.client.particle.MuzzleParticleManager.resetParticles();
         }
     }
 

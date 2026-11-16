@@ -282,10 +282,23 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             // 应用持枪姿态变换，如第一人称摄像机定位
             FirstPersonRenderGunEvent.applyFirstPersonGunTransform(player, stack, poseStack, gunModel, partialTick);
 
-            // M56 / D1：SBM 1.21.1 的第一人称粒子渲染层（FirstPersonParticleSystem 与
-            // ParticleRenderer）方法签名全部引用已删除的 MultiBufferSource，26.3 下无法调用。
-            // 模板窗口粒子渲染器因此不再设置：第一人称枪口火光/烟雾粒子暂停显示，
-            // 第三人称世界粒子（WorldEmitterManager）不受影响。恢复需按 26.3 两阶段重写该层。
+            InteractionHand hand = ctx == ItemDisplayContext.FIRST_PERSON_LEFT_HAND
+                    ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+            // M76：挂回第一人称粒子层。基准 pose 必须与发射器绑定时一致，因此先捕获、
+            // 再消费开火/动画粒子请求，最后把绘制登记到枪体的模板窗口内（让粒子被镜内剔除）。
+            // `tacz.dev.noFpParticles` 只用于 M76 的同机位 A/B，不碰产品逻辑。
+            if (!Boolean.getBoolean("tacz.dev.noFpParticles")) {
+                var fpParticles = MuzzleParticleManager.getParticleSystem();
+                updateParticleEmitterTransforms(fpParticles, poseStack, hand);
+                MuzzleParticleManager.spawnAndBind(fpParticles, poseStack, gunModel, hand, pendingParticles);
+                gunModel.setParticleWindowRenderer((particlePose, context) -> {
+                    Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
+                    float pitch = (float) Math.toRadians(camera.xRot());
+                    float roll = com.github.mcmodderanchor.simplebedrockmodel.v1.particle.firstperson.FirstPersonParticleSystem.cameraRollRadians();
+                    MuzzleParticleManager.renderParticles(hand, poseStack, context, partialTick,
+                            pitch, roll, buildCameraRotation(camera, roll));
+                });
+            }
 
             // 开启第一人称弹壳和火焰渲染
             MuzzleFlashRender.isSelf = true;
@@ -295,8 +308,6 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             if (RefitTransform.getOpeningProgress() != 0) {
                 gunModel.setRenderHand(false);
             }
-            InteractionHand hand = ctx == ItemDisplayContext.FIRST_PERSON_LEFT_HAND
-                    ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
             // 调用枪械模型渲染
             RenderType renderType = display.enablesTransparency()
                     ? RenderTypes.entityTranslucent(display.getModelTexture())
@@ -327,15 +338,20 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
         });
     }
     /**
-     * 第一人称粒子由本渲染器在枪体渲染的模板窗口内自行渲染（让粒子被镜内剔除），
-     * SBM 因此跳过事件末尾的自动粒子渲染，避免双重绘制。
-     *
-     * <p>M56：不再实现 {@code IFPGeoItemRenderer}，本方法与
-     * {@link #updateParticleEmitterTransforms} 保留为普通方法，等第一人称粒子渲染层
-     * （SBM 的 {@code FirstPersonParticleSystem} / {@code ParticleRenderer}）移植到 26.3 两阶段后挂回。
+     * 第一人称粒子由本渲染器在枪体渲染的模板窗口内自行渲染（让粒子被镜内剔除）。
+     * M76 已把这套机制挂回：{@code gunModel.setParticleWindowRenderer(...)} 在提交期
+     * 直接向本帧收集器提交粒子几何，不走 1.21.1 的 delegateRender（那会晚一帧）。
      */
     public boolean renderParticlesInModelWindow() {
         return true;
+    }
+
+    /** Minecraft 视图矩阵顺序：pitch → yaw+180 → roll，供 billboard 的朝向模式使用。 */
+    private static Matrix4f buildCameraRotation(Camera camera, float rollRadians) {
+        return new Matrix4f()
+                .rotationX((float) Math.toRadians(camera.xRot()))
+                .rotateY((float) Math.toRadians(camera.yRot() + 180f))
+                .rotateZ(rollRadians);
     }
 
     private static void cacheMuzzlePosition(PoseStack poseStack, BedrockGunModel gunModel) {
@@ -357,7 +373,9 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
     /**
      * SBM 第一人称粒子系统在渲染枪体前调用：捕获当前 pass 的基准矩阵，供粒子绑定变换使用。
      */
-    public void updateParticleEmitterTransforms(Object system, PoseStack poseStack, InteractionHand hand) {
+    public void updateParticleEmitterTransforms(
+            com.github.mcmodderanchor.simplebedrockmodel.v1.particle.firstperson.FirstPersonParticleSystem system,
+            PoseStack poseStack, InteractionHand hand) {
         MuzzleParticleManager.captureBasePose(hand, poseStack.last().pose());
     }
 
