@@ -145,16 +145,12 @@ public class AttachmentRender implements IFunctionalRenderer {
         if (attachmentItem != null && !attachmentItem.isEmpty()) {
             Matrix3f normal = new Matrix3f(poseStack.last().normal());
             Matrix4f pose = new Matrix4f(poseStack.last().pose());
-            //和枪械模型共用顶点缓冲的都需要代理到渲染结束后渲染
-            bedrockGunModel.delegateRender((poseStack1, delegateContext) -> {
-                PoseStack poseStack2 = new PoseStack();
-                poseStack2.last().normal().mul(normal);
-                poseStack2.last().pose().mul(pose);
-                // 渲染配件
-                renderAttachment(attachmentItem, bedrockGunModel.getCurrentGunItem(), type, poseStack2,
-                        delegateContext.transformType(), delegateContext.light(), delegateContext.overlay(),
-                        delegateContext.collector());
-            });
+            // M79：26.3 下不再共用枪体顶点缓冲，提交期直接提交自己的几何节点即可。
+            PoseStack poseStack2 = new PoseStack();
+            poseStack2.last().normal().mul(normal);
+            poseStack2.last().pose().mul(pose);
+            renderAttachment(attachmentItem, bedrockGunModel.getCurrentGunItem(), type, poseStack2,
+                    context.transformType(), context.light(), context.overlay(), context.collector());
         }
     }
 }

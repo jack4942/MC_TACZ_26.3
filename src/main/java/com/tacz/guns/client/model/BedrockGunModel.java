@@ -92,10 +92,9 @@ public class BedrockGunModel extends BedrockAnimatedModel {
         this.magazineNode = Optional.ofNullable(modelMap.get(MAG_NORMAL_NODE)).map(ModelRendererWrapper::getModelRenderer).orElse(null);
         this.additionalMagazineNode = Optional.ofNullable(modelMap.get(MAG_ADDITIONAL_NODE)).map(ModelRendererWrapper::getModelRenderer).orElse(null);
 
-        // 左手手臂
-        this.setFunctionalRenderer(LEFTHAND_POS_NODE, bedrockPart -> new LeftHandRender(this));
-        // 右手手臂
-        this.setFunctionalRenderer(RIGHTHAND_POS_NODE, bedrockPart -> new RightHandRender(this));
+        // M79：手臂改为提交期提交（绘制回调内 delegate 会晚一帧）
+        this.setSubmitPhaseRenderer(LEFTHAND_POS_NODE, bedrockPart -> new LeftHandRender(this), bedrockPart -> null);
+        this.setSubmitPhaseRenderer(RIGHTHAND_POS_NODE, bedrockPart -> new RightHandRender(this), bedrockPart -> null);
         // 枪口火焰
         // M75：不再注册为功能性骨骼 —— 见 muzzleFlashRender 字段注释（改成提交期提交）。
         // 枪管内的子弹，用于闭膛待机枪械
@@ -215,10 +214,12 @@ public class BedrockGunModel extends BedrockAnimatedModel {
             }
             String positionNodeName = type.name().toLowerCase() + ATTACHMENT_POS_SUFFIX;
             String defaultNodeName = type.name().toLowerCase() + DEFAULT_ATTACHMENT_SUFFIX;
-            this.setFunctionalRenderer(positionNodeName, bedrockPart -> {
-                bedrockPart.visible = false;
-                return new AttachmentRender(this, type);
-            });
+            // M79：配件位骨骼保留「隐藏原节点」的副作用，渲染改到提交期。
+            this.setSubmitPhaseRenderer(positionNodeName, bedrockPart -> new AttachmentRender(this, type),
+                    bedrockPart -> {
+                        bedrockPart.visible = false;
+                        return null;
+                    });
             this.setFunctionalRenderer(defaultNodeName, bedrockPart -> {
                 ItemStack attachmentItem = currentAttachmentItem.get(type);
                 if (type == AttachmentType.MUZZLE && checkShowMuzzle(bedrockPart, attachmentItem)) {
@@ -284,11 +285,12 @@ public class BedrockGunModel extends BedrockAnimatedModel {
      * 添加枪械自定义的文本显示
      */
     public void setTextShowList(Map<String, TextShow> textShowList) {
-        textShowList.forEach((name, textShow) -> this.setFunctionalRenderer(name, bedrockPart -> new TextShowRender(this, textShow, currentGunItem)));
+        textShowList.forEach((name, textShow) -> this.setSubmitPhaseRenderer(name,
+                bedrockPart -> new TextShowRender(this, textShow, currentGunItem), bedrockPart -> null));
         boolean hasRangefinder = textShowList.values().stream().anyMatch(textShow -> textShow.getRangefinder() != null);
         if (hasRangefinder && modelMap.containsKey(RANGEFINDER_IMPACT_PREDICTION_NODE)) {
-            this.setFunctionalRenderer(RANGEFINDER_IMPACT_PREDICTION_NODE,
-                    bedrockPart -> new RangefinderImpactPredictionRender(this));
+            this.setSubmitPhaseRenderer(RANGEFINDER_IMPACT_PREDICTION_NODE,
+                    bedrockPart -> new RangefinderImpactPredictionRender(this), bedrockPart -> null);
         }
     }
 

@@ -146,12 +146,13 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
      * 添加枪械自定义的文本显示
      */
     public void setTextShowList(Map<String, TextShow> textShowList) {
-        textShowList.forEach((name, textShow) -> this.setFunctionalRenderer(name,
-                bedrockPart -> new TextShowRender(this, textShow, currentGunItem)));
+        // M79：配件模型上的文字与测距落点同样改为提交期提交。
+        textShowList.forEach((name, textShow) -> this.setSubmitPhaseRenderer(name,
+                bedrockPart -> new TextShowRender(this, textShow, currentGunItem), bedrockPart -> null));
         boolean hasRangefinder = textShowList.values().stream().anyMatch(textShow -> textShow.getRangefinder() != null);
         if (hasRangefinder && modelMap.containsKey(RANGEFINDER_IMPACT_PREDICTION_NODE)) {
-            this.setFunctionalRenderer(RANGEFINDER_IMPACT_PREDICTION_NODE,
-                    bedrockPart -> new RangefinderImpactPredictionRender(this));
+            this.setSubmitPhaseRenderer(RANGEFINDER_IMPACT_PREDICTION_NODE,
+                    bedrockPart -> new RangefinderImpactPredictionRender(this), bedrockPart -> null);
         }
     }
 

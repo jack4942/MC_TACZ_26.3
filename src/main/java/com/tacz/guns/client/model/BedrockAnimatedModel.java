@@ -1,10 +1,12 @@
 package com.tacz.guns.client.model;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.tacz.guns.api.client.animation.AnimationListener;
 import com.tacz.guns.api.client.animation.AnimationListenerSupplier;
 import com.tacz.guns.api.client.animation.ObjectAnimationChannel;
 import com.tacz.guns.client.model.bedrock.BedrockModel;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
+import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
 import com.tacz.guns.client.model.bedrock.ModelRendererWrapper;
 import com.tacz.guns.client.model.listener.camera.CameraAnimationObject;
 import com.tacz.guns.client.model.listener.constraint.ConstraintObject;
@@ -18,6 +20,7 @@ import org.joml.Quaternionf;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -99,6 +102,49 @@ public class BedrockAnimatedModel extends BedrockModel implements AnimationListe
             modelMap.put(node, new ModelRendererWrapper(functionalPart));
         } else if (wrapper.getModelRenderer() instanceof FunctionalBedrockPart functionalPart) {
             functionalPart.functionalRenderer = function;
+        }
+    }
+
+    /**
+     * M79：登记一个「提交期功能渲染器」。骨骼本身只保留占位（绘制期不做事），
+     * 真正的几何由 {@link #submitPhaseRenderers} 在提交期沿骨骼路径算位姿后提交 ——
+     * 这是 M74 抛壳 / M75 枪焰 / M76 粒子共同遵守的硬规则。
+     *
+     * @param drawPlaceholder 绘制期骨骼回调；多数定位骨骼传 {@code part -> null} 即可，
+     *                        若原注册点有可见性副作用则在这里保留。
+     */
+    public void setSubmitPhaseRenderer(String node,
+                                       Function<BedrockPart, IFunctionalRenderer> submitFactory,
+                                       Function<BedrockPart, IFunctionalRenderer> drawPlaceholder) {
+        setFunctionalRenderer(node, drawPlaceholder);
+        submitPhaseRendererList.add(new SubmitPhaseRenderer(node, submitFactory));
+    }
+
+    private record SubmitPhaseRenderer(String node, Function<BedrockPart, IFunctionalRenderer> factory) {
+    }
+
+    private final List<SubmitPhaseRenderer> submitPhaseRendererList = new ArrayList<>();
+
+    @Override
+    protected void submitPhaseRenderers(PoseStack poseStack, BedrockRenderContext context) {
+        for (SubmitPhaseRenderer entry : submitPhaseRendererList) {
+            ModelRendererWrapper wrapper = modelMap.get(entry.node());
+            if (wrapper == null) {
+                continue;
+            }
+            IFunctionalRenderer renderer = entry.factory().apply(wrapper.getModelRenderer());
+            if (renderer == null) {
+                continue;
+            }
+            List<BedrockPart> path = getPath(wrapper);
+            poseStack.pushPose();
+            if (path != null) {
+                for (BedrockPart part : path) {
+                    part.translateAndRotateAndScale(poseStack);
+                }
+            }
+            renderer.submit(poseStack, context);
+            poseStack.popPose();
         }
     }
 

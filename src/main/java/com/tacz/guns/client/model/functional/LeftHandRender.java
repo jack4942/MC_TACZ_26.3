@@ -30,13 +30,11 @@ public class LeftHandRender implements IFunctionalRenderer {
         poseStack.rotate(Axis.ZP.rotationDegrees(180f));
         Matrix3f normal = new Matrix3f(poseStack.last().normal());
         Matrix4f pose = new Matrix4f(poseStack.last().pose());
-        // 手臂与枪体同批绘制：代理到模型委托渲染的时机
-        bedrockGunModel.delegateRender((poseStack1, delegateContext) -> {
-            PoseStack poseStack2 = new PoseStack();
-            poseStack2.last().normal().mul(normal);
-            poseStack2.last().pose().mul(pose);
-            RenderHelper.renderFirstPersonArm(Minecraft.getInstance().player, HumanoidArm.LEFT,
-                    poseStack2, delegateContext.light(), delegateContext.collector());
-        });
+        // M79：提交期直接进本帧收集器（绘制回调里再 delegate 会晚一帧，见 M74/M75）。
+        PoseStack poseStack2 = new PoseStack();
+        poseStack2.last().normal().mul(normal);
+        poseStack2.last().pose().mul(pose);
+        RenderHelper.renderFirstPersonArm(Minecraft.getInstance().player, HumanoidArm.LEFT,
+                poseStack2, context.light(), context.collector());
     }
 }

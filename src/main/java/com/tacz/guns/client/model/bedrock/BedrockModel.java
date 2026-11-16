@@ -382,6 +382,11 @@ public class BedrockModel {
             particleWindowRenderer = null;
         }
 
+        // M79：让子类在**提交期**沿骨骼路径提交自己的功能渲染器（手、配件、文字等）。
+        // 绘制回调里再 `submitCustomGeometry` 会落进已被消费的收集器（M74 实证），
+        // 所以这条 hook 是功能渲染器的唯一正确入口。
+        submitPhaseRenderers(poseStack, context);
+
         // M75：先把待执行的委托换成一个新列表再遍历。
         // 旧写法直接在 `delegateRenderers` 上 for-each，若某个委托在 submit 里再调
         // `delegateRender`（绘制回调内很常见），就会一边遍历一边修改同一个 ArrayList ——
@@ -392,6 +397,10 @@ public class BedrockModel {
         for (IFunctionalRenderer renderer : pending) {
             renderer.submit(poseStack, context);
         }
+    }
+
+    /** M79：提交期功能渲染器钩子，默认无操作；见 {@code BedrockAnimatedModel} 的实现。 */
+    protected void submitPhaseRenderers(PoseStack poseStack, BedrockRenderContext context) {
     }
 
     protected List<BedrockPart> getPath(@Nullable ModelRendererWrapper rendererWrapper) {

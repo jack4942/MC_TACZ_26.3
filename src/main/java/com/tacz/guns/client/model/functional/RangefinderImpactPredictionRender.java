@@ -67,18 +67,17 @@ public class RangefinderImpactPredictionRender implements IFunctionalRenderer {
         Matrix3f normal = new Matrix3f(poseStack.last().normal());
         Matrix4f pose = new Matrix4f(poseStack.last().pose());
 
-        bedrockModel.delegateRender((poseStack1, delegateContext) -> {
-            PoseStack poseStack2 = new PoseStack();
-            poseStack2.last().normal().mul(normal);
-            poseStack2.last().pose().mul(pose);
-            poseStack2.scale(MODEL_TEXT_SCALE, -MODEL_TEXT_SCALE, -MODEL_TEXT_SCALE);
+        // M79：提交期直接提交本帧节点（绘制回调里 delegate 会晚一帧）。
+        PoseStack poseStack2 = new PoseStack();
+        poseStack2.last().normal().mul(normal);
+        poseStack2.last().pose().mul(pose);
+        poseStack2.scale(MODEL_TEXT_SCALE, -MODEL_TEXT_SCALE, -MODEL_TEXT_SCALE);
 
-            float yOffset = getCalibratedYOffset(poseStack2.last().pose());
-            int color = RangefinderManager.getImpactPredictionColor();
-            float scale = RangefinderManager.getImpactPredictionScale();
-            delegateContext.collector().submitCustomGeometry(poseStack2, box(),
-                    (pose1, consumer) -> renderBox(consumer, pose1.pose(), yOffset, color, scale));
-        });
+        float yOffset = getCalibratedYOffset(poseStack2.last().pose());
+        int color = RangefinderManager.getImpactPredictionColor();
+        float scale = RangefinderManager.getImpactPredictionScale();
+        context.collector().submitCustomGeometry(poseStack2, box(),
+                (pose1, consumer) -> renderBox(consumer, pose1.pose(), yOffset, color, scale));
     }
 
     private static float getCalibratedYOffset(Matrix4f pose) {

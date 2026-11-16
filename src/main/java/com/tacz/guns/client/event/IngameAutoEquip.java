@@ -393,6 +393,12 @@ public final class IngameAutoEquip {
                 com.tacz.guns.client.event.FirstPersonParticleTicker.devTicks = 0;
                 GunMod.LOGGER.info("[M76] FP particles ON, static camera");
             }
+            // M79 基线：在任何粒子入队之前，静态机位拍一张「手 + 配件」对照图，
+            // 用于比较功能渲染器从绘制期委托改成提交期提交前后的像素差异。
+            if (stageTicks == 20) {
+                pendingShot = "m79-hands-baseline";
+                GunMod.LOGGER.info("[M79] requesting hands/attachments baseline screenshot");
+            }
             // 枪焰粒子只活 0.02 秒（一帧）：入队与截图必须发生在**同一 tick**，晚一帧就扑空。
             if (stageTicks == 26 || stageTicks == 31 || stageTicks == 36) {
                 com.tacz.guns.client.particle.MuzzleParticleManager.onShoot(minecraft.player.getMainHandItem());
