@@ -17,8 +17,16 @@ import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.data.ParticleDes
 import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.data.ParticleEffectDefinition;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.runtime.ParticleEmitterInstance;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.runtime.ParticleInstance;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.SingleQuadParticle;
@@ -43,14 +51,42 @@ public class SnowStormParticle extends SingleQuadParticle {
             true, AtlasIds.PARTICLES,
             RenderPipelines.TRANSLUCENT_PARTICLE, RenderPipelines.OIT_PARTICLE);
 
+    /**
+     * M78：26.3 的 vanilla RenderPipelines 没有加法粒子管线，自己按 PARTICLE_SNIPPET
+     * 的结构建一条，只把混合方程换成上游 `particles_add` 用的 `SRC_ALPHA, ONE`
+     * （等于 {@link BlendFunction#LIGHTNING}），深度写关闭。
+     */
+    private static final RenderPipeline ADDITIVE_PARTICLE_PIPELINE = RenderPipeline.builder(
+                    RenderPipeline.builder()
+                            .withBindGroupLayout(BindGroupLayouts.GLOBALS)
+                            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+                            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+                            .withBindGroupLayout(BindGroupLayouts.FOG)
+                            .withBindGroupLayout(BindGroupLayouts.SAMPLER0_SAMPLER2)
+                            .withVertexShader("core/particle")
+                            .withFragmentShader("core/particle")
+                            .withVertexBinding(0, DefaultVertexFormat.PARTICLE)
+                            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                            .withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING))
+                            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
+                            .withCull(false)
+                            .buildSnippet())
+            .withLocation(Identifier.fromNamespaceAndPath("tacz", "pipeline/particle_additive"))
+            .build();
+
+    private static final Layer ADDITIVE_PARTICLE_LAYER = new Layer(
+            true, AtlasIds.PARTICLES, ADDITIVE_PARTICLE_PIPELINE);
+
     private final ParticleInstance data;
     private final ParticleEmitterInstance emitter;
+    private final ParticleDescription.Material material;
 
     public SnowStormParticle(ClientLevel level, ParticleInstance particleData,
                              ParticleEffectDefinition definition, ParticleEmitterInstance emitter) {
         super(level, particleData.x, particleData.y, particleData.z, resolveSprite(definition));
         this.data = particleData;
         this.emitter = emitter;
+        this.material = definition.getDescription().getMaterial();
 
         // blocks/second -> blocks/tick（ParticleInstance 的速度单位是秒）
         this.xd = particleData.vx / 20.0F;
@@ -117,7 +153,10 @@ public class SnowStormParticle extends SingleQuadParticle {
 
     @Override
     protected Layer getLayer() {
-        return TRANSLUCENT_PARTICLE_LAYER;
+        return switch (material) {
+            case PARTICLES_ADD, ENERGY_SWIRL, PARTICLES_EMISSIVE -> ADDITIVE_PARTICLE_LAYER;
+            default -> TRANSLUCENT_PARTICLE_LAYER;
+        };
     }
 
     @Override
