@@ -64,8 +64,9 @@ import java.io.File;
  *       {@code m74-6-fire-shell}）—— 弹壳初速 5 格/秒、只活 1 秒，晚一点采样就已经飞出画面；</li>
  *   <li>stage 57（M75）：把同一把枪用 {@code setFireMode(AUTO)} 重装一次，按住 16 tick，
  *       打印 {@code doShoot / fired / popCalls / added} —— 验证「发射数 N → 抛壳 N 次 → 入队 2N」；</li>
- *   <li>stage 59/60（M76）：不开火、手动喂 {@code onShoot(stack)}，同 tick 入队与截图，
- *       一开一关 A/B 验证 renew 枪焰粒子（{@code -PtaczFpParticleOnly=true} 可跳过前序开火）。</li>
+ *   <li>stage 59/60（M76/M77）：不开火、手动喂 {@code onShoot(stack)}，同 tick 入队与截图，
+ *       一开一关 A/B 验证 renew 枪焰粒子（{@code -PtaczFpParticleOnly=true} 可跳过前序开火），
+ *       {@code -PtaczSmokeOnly=true} 则关枪焰、放大枪烟验证世界粒子投递。</li>
  *   <li>stage 6（M73）：只把标志位复位时序切回迁移前（{@code tacz.dev.legacyFpFlags}），
  *       同一连发脚本再跑一遍，{@code m73-3-fire-legacy} / {@code m73-4-fire-legacy}，
  *       同一次运行的因果对照。</li>
@@ -380,7 +381,12 @@ public final class IngameAutoEquip {
             // 相邻帧 A/B 只差「画不画粒子」。计数 `quads` 区分「没生成粒子」与「生成但没画」。
             if (stageTicks == 1) {
                 System.clearProperty("tacz.dev.noFpParticles");
-                System.setProperty("tacz.dev.fpFlashScale", "12");
+                if (Boolean.getBoolean("tacz.dev.fpSmokeOnly")) {
+                    System.setProperty("tacz.dev.fpFlashScale", "0");
+                    System.setProperty("tacz.dev.fpSmokeScale", "8");
+                } else {
+                    System.setProperty("tacz.dev.fpFlashScale", "12");
+                }
                 minecraft.player.setXRot(0.0F);
                 minecraft.player.setYRot(180.0F);
                 com.tacz.guns.client.particle.MuzzleParticleManager.resetParticles();
@@ -390,7 +396,8 @@ public final class IngameAutoEquip {
             // 枪焰粒子只活 0.02 秒（一帧）：入队与截图必须发生在**同一 tick**，晚一帧就扑空。
             if (stageTicks == 26 || stageTicks == 31 || stageTicks == 36) {
                 com.tacz.guns.client.particle.MuzzleParticleManager.onShoot(minecraft.player.getMainHandItem());
-                pendingShot = "m76-1-fp-flash-on";
+                pendingShot = Boolean.getBoolean("tacz.dev.fpSmokeOnly")
+                        ? "m77-1-smoke-on" : "m76-1-fp-flash-on";
                 GunMod.LOGGER.info("[M76] requesting FP-flash screenshot (on) @{}", stageTicks);
             } else if (stageTicks == 45) {
                 GunMod.LOGGER.info("[M76] FP particles on: {}",
@@ -402,7 +409,12 @@ public final class IngameAutoEquip {
             // M76 对照：同一机位、同一入队脚本，只把第一人称粒子层整体关掉。
             if (stageTicks == 1) {
                 System.setProperty("tacz.dev.noFpParticles", "true");
-                System.setProperty("tacz.dev.fpFlashScale", "12");
+                if (Boolean.getBoolean("tacz.dev.fpSmokeOnly")) {
+                    System.setProperty("tacz.dev.fpFlashScale", "0");
+                    System.setProperty("tacz.dev.fpSmokeScale", "8");
+                } else {
+                    System.setProperty("tacz.dev.fpFlashScale", "12");
+                }
                 minecraft.player.setXRot(0.0F);
                 minecraft.player.setYRot(180.0F);
                 com.tacz.guns.client.particle.MuzzleParticleManager.resetParticles();
@@ -411,13 +423,15 @@ public final class IngameAutoEquip {
             }
             if (stageTicks == 26 || stageTicks == 31 || stageTicks == 36) {
                 com.tacz.guns.client.particle.MuzzleParticleManager.onShoot(minecraft.player.getMainHandItem());
-                pendingShot = "m76-2-fp-flash-off";
+                pendingShot = Boolean.getBoolean("tacz.dev.fpSmokeOnly")
+                        ? "m77-2-smoke-off" : "m76-2-fp-flash-off";
                 GunMod.LOGGER.info("[M76] requesting FP-flash screenshot (off) @{}", stageTicks);
             } else if (stageTicks == 45) {
                 GunMod.LOGGER.info("[M76] FP particles off: {}",
                         com.tacz.guns.client.particle.MuzzleParticleManager.devParticleStats());
                 System.clearProperty("tacz.dev.noFpParticles");
                 System.clearProperty("tacz.dev.fpFlashScale");
+                System.clearProperty("tacz.dev.fpSmokeScale");
                 stage = 6;
                 stageTicks = 0;
             }

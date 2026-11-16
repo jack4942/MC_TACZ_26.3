@@ -1,17 +1,17 @@
 /*
  * Inlined from SimpleBedrockModel (MCModderAnchor/SimpleBedrockModel),
  * branch 1.21.1-dev, commit 1f1e59a. Upstream license: LGPL-3.0.
- * Modified for the TaCZ Minecraft 26.3 port (M76):
+ * Modified for the TaCZ Minecraft 26.3 port (M76/M77):
  *   - MultiBufferSource -> BedrockRenderContext / SubmitNodeCollector
- *   - world-space delivery is counted but dropped for now: SnowStormParticle
- *     still extends the removed TextureSheetParticle and needs the M36-style
- *     SingleQuadParticle + extract(...) rewrite (next batch).
+ *   - world-space delivery restored in M77 through the 26.3 SnowStormParticle
+ *     (SingleQuadParticle + two-phase extract(QuadParticleRenderState, ...)).
  */
 package com.github.mcmodderanchor.simplebedrockmodel.v1.particle.firstperson;
 
 import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.data.ParticleEffectDefinition;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.render.CameraStateCache;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.render.ParticleRenderer;
+import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.world.SnowStormParticle;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.runtime.ParticleEmitterInstance;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.runtime.ParticleInstance;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.runtime.ParticleMolangEnvironment;
@@ -40,8 +40,8 @@ public class FirstPersonParticleSystem {
     private float cameraVx, cameraVy, cameraVz;
     private boolean hasPrevCam = false;
 
-    /** M76 dev：本应投递到原版 ParticleEngine、但世界粒子层尚未移植而被丢弃的数量。 */
-    public static int devDroppedWorldParticles;
+    /** M77 dev：第一人称发射器投递到原版 ParticleEngine 的世界粒子数量。 */
+    public static int devWorldParticles;
 
     private List<ParticleEmitterInstance> emittersFor(InteractionHand hand) {
         return hand == InteractionHand.OFF_HAND ? offEmitters : mainEmitters;
@@ -56,7 +56,7 @@ public class FirstPersonParticleSystem {
         emitter.setFovCompensatedWorldParticles(true);
         emitter.enableFPMode();
         emitter.setWorldSpaceParticleCallback(particle -> {
-            devDroppedWorldParticles++;
+            devWorldParticles++;
             deliverWorldSpaceParticle(particle, emitter);
         });
         emittersFor(hand).add(emitter);
@@ -64,9 +64,9 @@ public class FirstPersonParticleSystem {
     }
 
     /**
-     * 世界空间粒子的临时实现：记录原始世界坐标与速度后丢弃。
-     * M76 只恢复局部空间的枪焰；枪烟需要等 SnowStormParticle 按 26.3 的
-     * SingleQuadParticle + extract(...) 重写后才能投递到 ParticleEngine。
+     * 将世界空间粒子投递到原版 ParticleEngine（M77 恢复）。
+     * 第一人称粒子坐标在「以摄像机为原点的世界对齐空间」中，需叠加摄像机世界位置；
+     * {@code emitter_local_space.velocity=true} 时还要叠加摄像机速度。
      */
     private void deliverWorldSpaceParticle(ParticleInstance particle, ParticleEmitterInstance emitter) {
         Minecraft mc = Minecraft.getInstance();
@@ -83,6 +83,7 @@ public class FirstPersonParticleSystem {
             particle.vy += cameraVy;
             particle.vz += cameraVz;
         }
+        mc.particleEngine.add(new SnowStormParticle(mc.level, particle, emitter.getDefinition(), emitter));
     }
 
     public void tick(float dt) {

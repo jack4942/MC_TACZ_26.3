@@ -75,6 +75,10 @@ neoForge {
                 if (project.findProperty("taczFpParticleOnly")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.fpParticleOnly", "true")
                 }
+                // M77: hide the flash and enlarge the smoke for the world-particle A/B.
+                if (project.findProperty("taczSmokeOnly")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.fpSmokeOnly", "true")
+                }
             }
         }
 

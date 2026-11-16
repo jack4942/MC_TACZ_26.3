@@ -361,7 +361,8 @@ public final class MuzzleParticleManager {
         PARTICLE_SYSTEM.clear();
         BOUND.clear();
         BASE_POSE.clear();
-        FirstPersonParticleSystem.devDroppedWorldParticles = 0;
+        FirstPersonParticleSystem.devWorldParticles = 0;
+        com.github.mcmodderanchor.simplebedrockmodel.v1.particle.world.SnowStormParticle.devSpawned = 0;
         com.github.mcmodderanchor.simplebedrockmodel.v1.particle.render.ParticleRenderer.devQuads = 0;
     }
 
@@ -371,7 +372,8 @@ public final class MuzzleParticleManager {
                 + ", fp emitters=" + PARTICLE_SYSTEM.getEmitterCount()
                 + ", particles=" + PARTICLE_SYSTEM.getParticleCount()
                 + ", quads=" + com.github.mcmodderanchor.simplebedrockmodel.v1.particle.render.ParticleRenderer.devQuads
-                + ", worldDropped=" + FirstPersonParticleSystem.devDroppedWorldParticles;
+                + ", worldParticles=" + FirstPersonParticleSystem.devWorldParticles
+                + ", worldEngine=" + com.github.mcmodderanchor.simplebedrockmodel.v1.particle.world.SnowStormParticle.devSpawned;
     }
 
     // ==================== 内部实现 ====================
@@ -456,7 +458,16 @@ public final class MuzzleParticleManager {
         // M76：第一人称粒子层恢复，发射器由全局系统持有并按手分组。
         ParticleEmitterInstance emitter = system.addEmitter(definition, hand);
         // 枪烟尺寸倍率 → v.smoke_size
-        emitter.setVariable("smoke_size", smokeSize);
+        // M77 dev-only：放大枪烟做像素取证（默认路径不受影响）。
+        float finalSmokeSize = smokeSize;
+        String devSmoke = System.getProperty("tacz.dev.fpSmokeScale");
+        if (devSmoke != null) {
+            try {
+                finalSmokeSize = Float.parseFloat(devSmoke);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        emitter.setVariable("smoke_size", finalSmokeSize);
         // 枪烟初速度倍率 → v.smoke_vel
         emitter.setVariable("smoke_vel", speedScale);
         // 枪烟粒子数量 → v.smoke_count

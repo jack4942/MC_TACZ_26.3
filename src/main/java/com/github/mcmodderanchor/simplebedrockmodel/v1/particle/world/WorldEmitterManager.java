@@ -146,11 +146,9 @@ public class WorldEmitterManager {
     /**
      * 将发射器产出的粒子投递到 ParticleEngine。
      *
-     * <p>M58 降级：26.3 已删除 {@code TextureSheetParticle}（改为 {@code SingleQuadParticle}
-     * + 两阶段 {@code extract(QuadParticleRenderState, ...)}），SBM 的 SnowStormParticle
-     * 仍继承旧父类，无法投递到原版 {@code ParticleEngine}。此处不再构造世界粒子；
-     * 发射器的生成 / tick / 锚点记账全部保留，仅视觉粒子暂缺。
-     * 恢复需先按提交式粒子管线重写 SnowStormParticle（参照 M36 的 BulletHoleParticle）。
+     * <p>M77：SnowStormParticle 已按 26.3 的 {@code SingleQuadParticle} +
+     * 两阶段 {@code extract(QuadParticleRenderState, ...)} 重写（参照 M36 的 BulletHoleParticle），
+     * 世界粒子重新投递到原版 {@code ParticleEngine}。
      */
     private void deliverParticle(ActiveWorldEmitter active, ParticleInstance particle) {
         Minecraft mc = Minecraft.getInstance();
@@ -185,11 +183,10 @@ public class WorldEmitterManager {
         particle.y = (float) py;
         particle.z = (float) pz;
 
-        // M58: explicit degradation — see the class javadoc above. The emitter
-        // bookkeeping (spawn, velocity, world-space conversion) stays identical.
-        // SnowStormParticle worldParticle = new SnowStormParticle(active.level, particle,
-        //         active.definition, active.emitter);
-        // mc.particleEngine.add(worldParticle);
+        // M77：世界粒子已按 26.3 SingleQuadParticle + extract(...) 重写，恢复投递。
+        SnowStormParticle worldParticle = new SnowStormParticle(active.level, particle,
+                active.definition, active.emitter);
+        mc.particleEngine.add(worldParticle);
     }
 
     private void updateEmitterTransform(ActiveWorldEmitter active) {
