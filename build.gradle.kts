@@ -75,6 +75,10 @@ neoForge {
                 if (project.findProperty("taczFpParticleOnly")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.fpParticleOnly", "true")
                 }
+                // M80: enlarge gun text for the TextShow pixel probe.
+                if (project.findProperty("taczTextShowScale")?.toString()?.toFloatOrNull() != null) {
+                    systemProperty("tacz.dev.textShowScale", project.property("taczTextShowScale").toString())
+                }
                 // M77: hide the flash and enlarge the smoke for the world-particle A/B.
                 if (project.findProperty("taczSmokeOnly")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.fpSmokeOnly", "true")

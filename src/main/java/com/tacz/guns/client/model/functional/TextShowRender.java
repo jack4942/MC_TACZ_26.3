@@ -20,6 +20,12 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 public class TextShowRender implements IFunctionalRenderer {
+    /** M80 dev 门禁：进入 submit / 文本非空 / 真正 submitText 的次数。 */
+    public static int devSubmits;
+    public static int devTexts;
+    public static int devSubmitted;
+    public static String devLastText = "";
+
     private final BedrockModel bedrockModel;
     private final TextShow textShow;
     private final ItemStack gunStack;
@@ -32,6 +38,11 @@ public class TextShowRender implements IFunctionalRenderer {
 
     @Override
     public void submit(PoseStack poseStack, BedrockRenderContext context) {
+        devSubmits++;
+        // M80 dev-only：同机位 A/B 时整体关闭文本显示。
+        if (Boolean.getBoolean("tacz.dev.noTextShow")) {
+            return;
+        }
         if (!context.transformType().firstPerson()) {
             return;
         }
@@ -45,6 +56,8 @@ public class TextShowRender implements IFunctionalRenderer {
         if (StringUtils.isBlank(text)) {
             return;
         }
+        devTexts++;
+        devLastText = text;
         poseStack.rotate(Axis.ZP.rotationDegrees(180f));
         Matrix3f normal = new Matrix3f(poseStack.last().normal());
         Matrix4f pose = new Matrix4f(poseStack.last().pose());
@@ -66,10 +79,24 @@ public class TextShowRender implements IFunctionalRenderer {
         PoseStack poseStack2 = new PoseStack();
         poseStack2.last().normal().mul(normal);
         poseStack2.last().pose().mul(pose);
-        poseStack2.scale(2 / 300f * scale, -2 / 300f * scale, -2 / 300f);
+        // M80 dev-only：放大枪身文本做像素取证（默认路径不受影响）。
+        float devScale = 1.0F;
+        String prop = System.getProperty("tacz.dev.textShowScale");
+        if (prop != null) {
+            try {
+                devScale = Float.parseFloat(prop);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        poseStack2.scale(2 / 300f * scale * devScale, -2 / 300f * scale * devScale, -2 / 300f * devScale);
         // 26.3 文本也是提交式的：submitText 取代 Font#drawInBatch
         FormattedCharSequence sequence = Component.literal(text).getVisualOrderText();
+        devSubmitted++;
+        // M80：`ColorHex#colorTextToRbgInt` 产出的是 RGB（alpha=0），而 26.3 的 submitText
+        // 收 ARGB —— vanilla 自己传的是 `textOpacity << 24 | 0xFFFFFF`。
+        // 直接用 RGB 会让文本全透明、链路计数一切正常但屏幕上什么都不显示。
+        int argb = 0xFF000000 | (color & 0x00FFFFFF);
         context.collector().submitText(poseStack2, -xOffset, -font.lineHeight / 2f, sequence,
-                shadow, Font.DisplayMode.NORMAL, packLight, color, 0, 0);
+                shadow, Font.DisplayMode.NORMAL, packLight, argb, 0, 0);
     }
 }

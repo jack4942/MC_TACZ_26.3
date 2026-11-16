@@ -381,6 +381,7 @@ public final class IngameAutoEquip {
             // 相邻帧 A/B 只差「画不画粒子」。计数 `quads` 区分「没生成粒子」与「生成但没画」。
             if (stageTicks == 1) {
                 System.clearProperty("tacz.dev.noFpParticles");
+                System.clearProperty("tacz.dev.noTextShow");
                 if (Boolean.getBoolean("tacz.dev.fpSmokeOnly")) {
                     System.setProperty("tacz.dev.fpFlashScale", "0");
                     System.setProperty("tacz.dev.fpSmokeScale", "8");
@@ -396,8 +397,19 @@ public final class IngameAutoEquip {
             // M79 基线：在任何粒子入队之前，静态机位拍一张「手 + 配件」对照图，
             // 用于比较功能渲染器从绘制期委托改成提交期提交前后的像素差异。
             if (stageTicks == 20) {
-                pendingShot = "m79-hands-baseline";
+                pendingShot = "m80-text-on";
+                com.tacz.guns.client.model.BedrockAnimatedModel.devSubmitPhaseCalls = 0;
+                com.tacz.guns.client.model.functional.TextShowRender.devSubmits = 0;
+                com.tacz.guns.client.model.functional.TextShowRender.devTexts = 0;
+                com.tacz.guns.client.model.functional.TextShowRender.devSubmitted = 0;
                 GunMod.LOGGER.info("[M79] requesting hands/attachments baseline screenshot");
+            } else if (stageTicks == 21) {
+                GunMod.LOGGER.info("[M80] submitPhase={}, textShow submit={} text={} submitted={} last='{}'",
+                        com.tacz.guns.client.model.BedrockAnimatedModel.devSubmitPhaseCalls,
+                        com.tacz.guns.client.model.functional.TextShowRender.devSubmits,
+                        com.tacz.guns.client.model.functional.TextShowRender.devTexts,
+                        com.tacz.guns.client.model.functional.TextShowRender.devSubmitted,
+                        com.tacz.guns.client.model.functional.TextShowRender.devLastText);
             }
             // 枪焰粒子只活 0.02 秒（一帧）：入队与截图必须发生在**同一 tick**，晚一帧就扑空。
             if (stageTicks == 26 || stageTicks == 31 || stageTicks == 36) {
@@ -415,6 +427,7 @@ public final class IngameAutoEquip {
             // M76 对照：同一机位、同一入队脚本，只把第一人称粒子层整体关掉。
             if (stageTicks == 1) {
                 System.setProperty("tacz.dev.noFpParticles", "true");
+                System.setProperty("tacz.dev.noTextShow", "true");
                 if (Boolean.getBoolean("tacz.dev.fpSmokeOnly")) {
                     System.setProperty("tacz.dev.fpFlashScale", "0");
                     System.setProperty("tacz.dev.fpSmokeScale", "8");
@@ -427,6 +440,10 @@ public final class IngameAutoEquip {
                 com.tacz.guns.client.event.FirstPersonParticleTicker.devTicks = 0;
                 GunMod.LOGGER.info("[M76] FP particles OFF, static camera");
             }
+            if (stageTicks == 20) {
+                pendingShot = "m80-text-off";
+                GunMod.LOGGER.info("[M80] requesting text-off screenshot");
+            }
             if (stageTicks == 26 || stageTicks == 31 || stageTicks == 36) {
                 com.tacz.guns.client.particle.MuzzleParticleManager.onShoot(minecraft.player.getMainHandItem());
                 pendingShot = Boolean.getBoolean("tacz.dev.fpSmokeOnly")
@@ -436,6 +453,7 @@ public final class IngameAutoEquip {
                 GunMod.LOGGER.info("[M76] FP particles off: {}",
                         com.tacz.guns.client.particle.MuzzleParticleManager.devParticleStats());
                 System.clearProperty("tacz.dev.noFpParticles");
+                System.clearProperty("tacz.dev.noTextShow");
                 System.clearProperty("tacz.dev.fpFlashScale");
                 System.clearProperty("tacz.dev.fpSmokeScale");
                 stage = 6;

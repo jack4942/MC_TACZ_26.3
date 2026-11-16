@@ -124,6 +124,8 @@ public class BedrockAnimatedModel extends BedrockModel implements AnimationListe
     }
 
     private final List<SubmitPhaseRenderer> submitPhaseRendererList = new ArrayList<>();
+    /** M80 dev：提交期钩子实际执行的功能渲染器次数（所有 BedrockAnimatedModel 实例共享）。 */
+    public static int devSubmitPhaseCalls;
 
     @Override
     protected void submitPhaseRenderers(PoseStack poseStack, BedrockRenderContext context) {
@@ -143,6 +145,7 @@ public class BedrockAnimatedModel extends BedrockModel implements AnimationListe
                     part.translateAndRotateAndScale(poseStack);
                 }
             }
+            devSubmitPhaseCalls++;
             renderer.submit(poseStack, context);
             poseStack.popPose();
         }
