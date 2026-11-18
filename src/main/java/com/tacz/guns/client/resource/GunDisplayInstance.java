@@ -459,6 +459,10 @@ public class GunDisplayInstance {
             if (StringUtils.isNoneBlank(key)) {
                 int color = ColorHex.colorTextToRbgInt(value.getColorText());
                 value.setColorInt(color);
+                // M81 dev-only：默认枪包没有 rangefinder 配置，注入夹具做落点框像素取证。
+                if (Boolean.getBoolean("tacz.dev.rangefinderFixture") && value.getRangefinder() == null) {
+                    value.setRangefinder(com.tacz.guns.client.resource.pojo.display.gun.Rangefinder.devFixture());
+                }
                 textShowMap.put(key, value);
             }
         });

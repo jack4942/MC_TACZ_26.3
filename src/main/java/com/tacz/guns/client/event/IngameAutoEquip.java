@@ -226,6 +226,19 @@ public final class IngameAutoEquip {
             if (stageTicks == 2) {
                 pendingShot = "m70-4-ads-lens";
                 GunMod.LOGGER.info("[M70] requesting lens-on + fov-on screenshot (real ADS path, fixed cleanup)");
+            } else if (stageTicks == 10 && Boolean.getBoolean("tacz.dev.rangefinderFixture")) {
+                System.clearProperty("tacz.dev.noRangefinder");
+                pendingShot = "m81-rangefinder-on";
+                GunMod.LOGGER.info("[M81] requesting impact-prediction screenshot (on)");
+            } else if (stageTicks == 11 && Boolean.getBoolean("tacz.dev.rangefinderFixture")) {
+                System.setProperty("tacz.dev.noRangefinder", "true");
+                pendingShot = "m81-rangefinder-off";
+                GunMod.LOGGER.info("[M81] requesting impact-prediction screenshot (off)");
+            } else if (stageTicks == 12) {
+                GunMod.LOGGER.info("[M81] {}", com.tacz.guns.client.model.functional.RangefinderImpactPredictionRender.devStats());
+                com.tacz.guns.client.model.functional.RangefinderImpactPredictionRender.devSubmits = 0;
+                com.tacz.guns.client.model.functional.RangefinderImpactPredictionRender.devRendered = 0;
+                System.clearProperty("tacz.dev.noRangefinder");
             } else if (stageTicks == 8) {
                 System.setProperty("tacz.dev.noLens", "true");
             } else if (stageTicks == 28) {

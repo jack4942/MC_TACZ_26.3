@@ -43,4 +43,15 @@ public class Rangefinder {
     public float getImpactPredictionScale() {
         return impactPredictionScale <= 0.0f ? 1.0f : impactPredictionScale;
     }
+
+    /** M81 dev-only：默认枪包没有 rangefinder，造一个放大的落点预测夹具。 */
+    public static Rangefinder devFixture() {
+        Rangefinder fixture = new Rangefinder();
+        fixture.showImpactPrediction = true;
+        fixture.impactPredictionColor = "#FF2020";
+        fixture.impactPredictionScale = 6.0f;
+        fixture.maxDistance = 512.0f;
+        fixture.refreshTick = 2;
+        return fixture;
+    }
 }

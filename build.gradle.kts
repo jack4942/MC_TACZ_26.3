@@ -75,6 +75,11 @@ neoForge {
                 if (project.findProperty("taczFpParticleOnly")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.fpParticleOnly", "true")
                 }
+                // M81: inject a rangefinder fixture for the impact-prediction probe.
+                if (project.findProperty("taczRangefinderFixture")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.rangefinderFixture", "true")
+                    systemProperty("tacz.dev.rangefinderForceHit", "true")
+                }
                 // M80: enlarge gun text for the TextShow pixel probe.
                 if (project.findProperty("taczTextShowScale")?.toString()?.toFloatOrNull() != null) {
                     systemProperty("tacz.dev.textShowScale", project.property("taczTextShowScale").toString())

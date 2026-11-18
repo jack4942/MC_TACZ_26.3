@@ -112,6 +112,11 @@ public final class RangefinderManager {
         return true;
     }
 
+    /** M81 dev-only：暴露内部状态给门禁计数。 */
+    public static boolean isShowImpactPredictionForDev() {
+        return showImpactPrediction;
+    }
+
     public static float getImpactProjectionY() {
         return impactProjectionY;
     }
@@ -137,6 +142,12 @@ public final class RangefinderManager {
         }
 
         float maxDistance = config.getMaxDistance();
+        // M81 dev-only：测试世界前方没有实体，强制一个命中距离以驱动落点预测。
+        if (Boolean.getBoolean("tacz.dev.rangefinderForceHit")) {
+            setDistanceText(20.0, true, maxDistance);
+            updateImpactPrediction(player, stack, iGun, config, 20.0);
+            return;
+        }
         Vec3 start = player.getEyePosition(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true));
         Vec3 look = player.getViewVector(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true));
         Vec3 end = start.add(look.scale(maxDistance));

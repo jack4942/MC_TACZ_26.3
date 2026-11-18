@@ -55,6 +55,11 @@ public class TextShow {
         return rangefinder;
     }
 
+    /** M81 dev-only：注入测距夹具，默认枪包没有 rangefinder 配置。 */
+    public void setRangefinder(Rangefinder rangefinder) {
+        this.rangefinder = rangefinder;
+    }
+
     public int getColorInt() {
         return colorInt;
     }

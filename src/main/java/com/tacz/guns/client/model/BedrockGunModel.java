@@ -288,7 +288,9 @@ public class BedrockGunModel extends BedrockAnimatedModel {
         textShowList.forEach((name, textShow) -> this.setSubmitPhaseRenderer(name,
                 bedrockPart -> new TextShowRender(this, textShow, currentGunItem), bedrockPart -> null));
         boolean hasRangefinder = textShowList.values().stream().anyMatch(textShow -> textShow.getRangefinder() != null);
-        if (hasRangefinder && modelMap.containsKey(RANGEFINDER_IMPACT_PREDICTION_NODE)) {
+        // M81 dev-only：夹具模式下即使枪模型没有定位骨骼也注册（会创建合成节点）。
+        if ((hasRangefinder && modelMap.containsKey(RANGEFINDER_IMPACT_PREDICTION_NODE))
+                || Boolean.getBoolean("tacz.dev.rangefinderFixture")) {
             this.setSubmitPhaseRenderer(RANGEFINDER_IMPACT_PREDICTION_NODE,
                     bedrockPart -> new RangefinderImpactPredictionRender(this), bedrockPart -> null);
         }

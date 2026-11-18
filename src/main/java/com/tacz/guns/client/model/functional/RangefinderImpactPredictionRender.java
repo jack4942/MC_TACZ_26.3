@@ -22,6 +22,14 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 public class RangefinderImpactPredictionRender implements IFunctionalRenderer {
+    /** M81 dev：进入 submit / 通过门禁 / 真正提交几何的次数。 */
+    public static int devSubmits;
+    public static int devRendered;
+    public static String devStats() {
+        return "rf submit=" + devSubmits + ", rendered=" + devRendered
+                + ", showImpact=" + RangefinderManager.isShowImpactPredictionForDev()
+                + ", projY=" + RangefinderManager.getImpactProjectionY();
+    }
     private static final float MODEL_TEXT_SCALE = 2.0f / 300.0f;
     private static final float FALLBACK_MODEL_PROJECTION_HALF_HEIGHT = 80.0f;
     private static final float HALF_SIZE = 3.0f;
@@ -59,6 +67,10 @@ public class RangefinderImpactPredictionRender implements IFunctionalRenderer {
 
     @Override
     public void submit(PoseStack poseStack, BedrockRenderContext context) {
+        devSubmits++;
+        if (Boolean.getBoolean("tacz.dev.noRangefinder")) {
+            return;
+        }
         if (!context.transformType().firstPerson() || !RangefinderManager.shouldRenderImpactPrediction()) {
             return;
         }
@@ -76,6 +88,7 @@ public class RangefinderImpactPredictionRender implements IFunctionalRenderer {
         float yOffset = getCalibratedYOffset(poseStack2.last().pose());
         int color = RangefinderManager.getImpactPredictionColor();
         float scale = RangefinderManager.getImpactPredictionScale();
+        devRendered++;
         context.collector().submitCustomGeometry(poseStack2, box(),
                 (pose1, consumer) -> renderBox(consumer, pose1.pose(), yOffset, color, scale));
     }

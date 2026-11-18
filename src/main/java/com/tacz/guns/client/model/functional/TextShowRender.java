@@ -49,6 +49,11 @@ public class TextShowRender implements IFunctionalRenderer {
         String text;
         try {
             RangefinderManager.setCurrentConfig(textShow.getRangefinder());
+            // M81 dev-only：ak47 文本不含 %rangefinder% 占位符，PapiManager 不会调用
+            // RangefinderManager#getText，落点预测状态永远不更新；夹具模式下显式触发。
+            if (Boolean.getBoolean("tacz.dev.rangefinderFixture") && textShow.getRangefinder() != null) {
+                com.tacz.guns.client.resource.pojo.display.gun.RangefinderManager.getText(gunStack);
+            }
             text = PapiManager.getTextShow(textShow.getTextKey(), gunStack);
         } finally {
             RangefinderManager.clearCurrentConfig();
