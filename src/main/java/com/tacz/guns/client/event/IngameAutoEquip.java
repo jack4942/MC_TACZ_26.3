@@ -395,6 +395,7 @@ public final class IngameAutoEquip {
             if (stageTicks == 1) {
                 System.clearProperty("tacz.dev.noFpParticles");
                 System.clearProperty("tacz.dev.noTextShow");
+                if (Boolean.getBoolean("tacz.dev.ammoBoxModels")) placeAmmoBoxes(minecraft, true);
                 if (Boolean.getBoolean("tacz.dev.pegboardTint")) placePegboard(minecraft, true);
                 if (Boolean.getBoolean("tacz.dev.fpSmokeOnly")) {
                     System.setProperty("tacz.dev.fpFlashScale", "0");
@@ -411,7 +412,8 @@ public final class IngameAutoEquip {
             // M79 基线：在任何粒子入队之前，静态机位拍一张「手 + 配件」对照图，
             // 用于比较功能渲染器从绘制期委托改成提交期提交前后的像素差异。
             if (stageTicks == 20) {
-                pendingShot = Boolean.getBoolean("tacz.dev.pegboardTint") ? "m82-tint-on" : "m80-text-on";
+                pendingShot = Boolean.getBoolean("tacz.dev.ammoBoxModels") ? "m83-ammo-on"
+                        : Boolean.getBoolean("tacz.dev.pegboardTint") ? "m82-tint-on" : "m80-text-on";
                 com.tacz.guns.client.model.BedrockAnimatedModel.devSubmitPhaseCalls = 0;
                 com.tacz.guns.client.model.functional.TextShowRender.devSubmits = 0;
                 com.tacz.guns.client.model.functional.TextShowRender.devTexts = 0;
@@ -442,6 +444,7 @@ public final class IngameAutoEquip {
             if (stageTicks == 1) {
                 System.setProperty("tacz.dev.noFpParticles", "true");
                 System.setProperty("tacz.dev.noTextShow", "true");
+                if (Boolean.getBoolean("tacz.dev.ammoBoxModels")) placeAmmoBoxes(minecraft, false);
                 if (Boolean.getBoolean("tacz.dev.pegboardTint")) placePegboard(minecraft, false);
                 if (Boolean.getBoolean("tacz.dev.fpSmokeOnly")) {
                     System.setProperty("tacz.dev.fpFlashScale", "0");
@@ -456,7 +459,8 @@ public final class IngameAutoEquip {
                 GunMod.LOGGER.info("[M76] FP particles OFF, static camera");
             }
             if (stageTicks == 20) {
-                pendingShot = Boolean.getBoolean("tacz.dev.pegboardTint") ? "m82-tint-off" : "m80-text-off";
+                pendingShot = Boolean.getBoolean("tacz.dev.ammoBoxModels") ? "m83-ammo-off"
+                        : Boolean.getBoolean("tacz.dev.pegboardTint") ? "m82-tint-off" : "m80-text-off";
                 GunMod.LOGGER.info("[M80] requesting text-off screenshot");
             }
             if (stageTicks == 26 || stageTicks == 31 || stageTicks == 36) {
@@ -576,6 +580,41 @@ public final class IngameAutoEquip {
         } catch (Throwable t) {
             GunMod.LOGGER.error("[M65] aim({}) failed", aiming, t);
         }
+    }
+
+    /** M83 dev：在热栏放铁/金/钻/创造/染色弹药箱，验证 range_dispatch + tint。 */
+    private static void placeAmmoBoxes(Minecraft minecraft, boolean populated) {
+        IntegratedServer server = minecraft.getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+            if (player == null) return;
+            int base = (player.getInventory().getSelectedSlot() + 1) % 9;
+            for (int i = 0; i < 5; i++) {
+                ItemStack box = populated
+                        ? new ItemStack(com.tacz.guns.init.ModItems.AMMO_BOX.get())
+                        : ItemStack.EMPTY;
+                if (populated) {
+                    com.tacz.guns.api.item.IAmmoBox api = box.getItem() instanceof com.tacz.guns.api.item.IAmmoBox boxApi ? boxApi : null;
+                    if (api != null) {
+                        if (i == 1 || i == 2) {
+                            api.setAmmoId(box, net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "probe_ammo"));
+                            api.setAmmoCount(box, 30);
+                        }
+                        if (i == 1) box = api.setAmmoLevel(box, 1);
+                        if (i == 2) box = api.setAmmoLevel(box, 2);
+                        if (i == 3) box = api.setCreative(box, true);
+                        if (i == 4) {
+                            box.set(net.minecraft.core.component.DataComponents.DYED_COLOR,
+                                    new net.minecraft.world.item.component.DyedItemColor(0xFF20D0A0));
+                        }
+                    }
+                }
+                player.getInventory().setItem((base + i) % 9, box);
+            }
+            player.inventoryMenu.broadcastChanges();
+            GunMod.LOGGER.info("[M83] ammo box fixture populated={}", populated);
+        });
     }
 
     /** M82 dev：在相邻热栏槽放一个染色 / 未染色挂板，验证物品图标 tint。 */

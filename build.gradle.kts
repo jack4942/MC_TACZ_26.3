@@ -75,6 +75,10 @@ neoForge {
                 if (project.findProperty("taczFpParticleOnly")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.fpParticleOnly", "true")
                 }
+                // M83: put ammo boxes in several states in the hotbar for the model probe.
+                if (project.findProperty("taczAmmoBoxModels")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.ammoBoxModels", "true")
+                }
                 // M82: put a dyed pegboard in the hotbar for the item-tint pixel probe.
                 if (project.findProperty("taczPegboardTint")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.pegboardTint", "true")
