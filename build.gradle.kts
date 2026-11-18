@@ -75,6 +75,10 @@ neoForge {
                 if (project.findProperty("taczFpParticleOnly")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.fpParticleOnly", "true")
                 }
+                // M82: put a dyed pegboard in the hotbar for the item-tint pixel probe.
+                if (project.findProperty("taczPegboardTint")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.pegboardTint", "true")
+                }
                 // M81: inject a rangefinder fixture for the impact-prediction probe.
                 if (project.findProperty("taczRangefinderFixture")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.rangefinderFixture", "true")

@@ -41,13 +41,13 @@ public final class GunPegboardColors {
     }
 
     /**
-     * 物品侧染色在 26.3 是「注册 tint 类型 + 在 {@code assets/<ns>/items/<item>.json} 里引用」，
-     * 旧的 {@code ItemProperties#register} 谓词与 {@code RegisterColorHandlersEvent.Item} 均已删除。
-     *
-     * <p>TaCZ 目前没有 items JSON（物品渲染仍走自建替代路径），因此物品图标染色先停用；
-     * 待数据驱动物品模型（D1 后半）落地时，随 items JSON 的 {@code tints} 字段一起接回。
-     * 方块侧（世界中的挂板）染色不受影响。
+     * M82：物品侧染色注册。26.3 的写法是「注册 tint type + 在 items JSON 里引用」，
+     * 旧的 {@code ItemColors} / {@code ItemProperties} 整类删除。
+     * tint source 本体见 {@link PegboardItemTint}，颜色直接读 DYED_COLOR 组件。
      */
-    public static void itemColors() {
+    @SubscribeEvent
+    public static void itemColors(RegisterColorHandlersEvent.ItemTintSources event) {
+        event.register(net.minecraft.resources.Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "pegboard_color"),
+                PegboardItemTint.CODEC);
     }
 }

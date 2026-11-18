@@ -395,6 +395,7 @@ public final class IngameAutoEquip {
             if (stageTicks == 1) {
                 System.clearProperty("tacz.dev.noFpParticles");
                 System.clearProperty("tacz.dev.noTextShow");
+                if (Boolean.getBoolean("tacz.dev.pegboardTint")) placePegboard(minecraft, true);
                 if (Boolean.getBoolean("tacz.dev.fpSmokeOnly")) {
                     System.setProperty("tacz.dev.fpFlashScale", "0");
                     System.setProperty("tacz.dev.fpSmokeScale", "8");
@@ -410,7 +411,7 @@ public final class IngameAutoEquip {
             // M79 基线：在任何粒子入队之前，静态机位拍一张「手 + 配件」对照图，
             // 用于比较功能渲染器从绘制期委托改成提交期提交前后的像素差异。
             if (stageTicks == 20) {
-                pendingShot = "m80-text-on";
+                pendingShot = Boolean.getBoolean("tacz.dev.pegboardTint") ? "m82-tint-on" : "m80-text-on";
                 com.tacz.guns.client.model.BedrockAnimatedModel.devSubmitPhaseCalls = 0;
                 com.tacz.guns.client.model.functional.TextShowRender.devSubmits = 0;
                 com.tacz.guns.client.model.functional.TextShowRender.devTexts = 0;
@@ -441,6 +442,7 @@ public final class IngameAutoEquip {
             if (stageTicks == 1) {
                 System.setProperty("tacz.dev.noFpParticles", "true");
                 System.setProperty("tacz.dev.noTextShow", "true");
+                if (Boolean.getBoolean("tacz.dev.pegboardTint")) placePegboard(minecraft, false);
                 if (Boolean.getBoolean("tacz.dev.fpSmokeOnly")) {
                     System.setProperty("tacz.dev.fpFlashScale", "0");
                     System.setProperty("tacz.dev.fpSmokeScale", "8");
@@ -454,7 +456,7 @@ public final class IngameAutoEquip {
                 GunMod.LOGGER.info("[M76] FP particles OFF, static camera");
             }
             if (stageTicks == 20) {
-                pendingShot = "m80-text-off";
+                pendingShot = Boolean.getBoolean("tacz.dev.pegboardTint") ? "m82-tint-off" : "m80-text-off";
                 GunMod.LOGGER.info("[M80] requesting text-off screenshot");
             }
             if (stageTicks == 26 || stageTicks == 31 || stageTicks == 36) {
@@ -574,6 +576,24 @@ public final class IngameAutoEquip {
         } catch (Throwable t) {
             GunMod.LOGGER.error("[M65] aim({}) failed", aiming, t);
         }
+    }
+
+    /** M82 dev：在相邻热栏槽放一个染色 / 未染色挂板，验证物品图标 tint。 */
+    private static void placePegboard(Minecraft minecraft, boolean dyed) {
+        IntegratedServer server = minecraft.getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+            if (player == null) return;
+            ItemStack board = new ItemStack(com.tacz.guns.init.ModItems.GUN_PEGBOARD.get());
+            if (dyed) {
+                com.tacz.guns.item.GunPegboardItem.setColor(board, 0xFF30D0FF);
+            }
+            int slot = (player.getInventory().getSelectedSlot() + 1) % 9;
+            player.getInventory().setItem(slot, board);
+            player.inventoryMenu.broadcastChanges();
+            GunMod.LOGGER.info("[M82] pegboard in hotbar slot {}: dyed={}", slot, dyed);
+        });
     }
 
     private static void equip(Minecraft minecraft) {

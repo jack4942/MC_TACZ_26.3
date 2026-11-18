@@ -1,6 +1,7 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "tacz:item/glow_gun_pegboard"
+    "model": "tacz:block/glow_gun_pegboard_dyed",
+    "tints": [ { "type": "tacz:pegboard_color" } ]
   }
 }
