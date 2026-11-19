@@ -100,6 +100,14 @@ neoForge {
                     systemProperty("tacz.dev.tpGunSolid", "true")
                     systemProperty("tacz.dev.keepAlive", "true")
                 }
+                if (project.findProperty("taczTpGunCutoutCull")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.tpGunCutoutCull", "true")
+                    systemProperty("tacz.dev.keepAlive", "true")
+                }
+                if (project.findProperty("taczTpGunTranslucent")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.tpGunTranslucent", "true")
+                    systemProperty("tacz.dev.keepAlive", "true")
+                }
                 if (project.findProperty("taczTpGunCube")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.tpGunCube", "true")
                     systemProperty("tacz.dev.keepAlive", "true")

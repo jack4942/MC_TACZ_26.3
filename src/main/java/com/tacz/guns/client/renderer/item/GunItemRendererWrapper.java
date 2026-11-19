@@ -494,6 +494,20 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
                 // 说明顶点/位姿都对，问题纯粹是 UV 采样到了 alpha=0 的贴图区域。
                 renderType = RenderTypes.entitySolid(gunTexture);
             }
+            if (Boolean.getBoolean("tacz.dev.tpGunCutoutCull")
+                    && (transformType == THIRD_PERSON_RIGHT_HAND || transformType == THIRD_PERSON_LEFT_HAND)) {
+                // M92 dev-only：entityCutoutCull 与 entityCutout 的唯一差别是
+                // **没有 PER_FACE_LIGHTING define**（两者都有 ALPHA_CUTOUT=0.1）。
+                // 若这档可见而默认 cutout 不可见 → 根因是逐面光照把顶点色算黑；
+                // 若这档也不可见 → 根因是 alpha 测试丢弃。
+                renderType = RenderTypes.entityCutoutCull(gunTexture);
+            }
+            if (Boolean.getBoolean("tacz.dev.tpGunTranslucent")
+                    && (transformType == THIRD_PERSON_RIGHT_HAND || transformType == THIRD_PERSON_LEFT_HAND)) {
+                // M92 dev-only：entityTranslucent 不做 alpha 丢弃，但保留贴图与光照，
+                // 用来区分「alpha 测试」与「管线/sampler 绑定」。
+                renderType = RenderTypes.entityTranslucent(gunTexture);
+            }
             if (Boolean.getBoolean("tacz.dev.tpGunRt")
                     && (transformType == THIRD_PERSON_RIGHT_HAND || transformType == THIRD_PERSON_LEFT_HAND)) {
                 // M90 dev-only：把第三人称枪体的 RenderType 换成必定可见的无贴图类型。
