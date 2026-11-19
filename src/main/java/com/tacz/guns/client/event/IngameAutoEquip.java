@@ -843,9 +843,10 @@ public final class IngameAutoEquip {
         server.execute(() -> {
             try {
                 HolderLookup.Provider provider = server.registryAccess();
+                int ammoCount = Integer.getInteger("tacz.dev.equipAmmo", 60);
                 GunItemBuilder builder = GunItemBuilder.create()
                         .setId(GUN_ID)
-                        .setAmmoCount(60);
+                        .setAmmoCount(ammoCount);
                 if (fireMode != null) {
                     builder.setFireMode(fireMode);
                 }

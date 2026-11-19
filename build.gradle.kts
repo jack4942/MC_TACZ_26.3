@@ -128,6 +128,11 @@ neoForge {
                 if (project.findProperty("taczUserBugDiag")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.userBugDiag", "true")
                 }
+                // M94: override the auto-equipped gun's ammo count (default 60) to test
+                // canReload with a partially-empty magazine.
+                project.findProperty("taczEquipAmmo")?.let {
+                    systemProperty("tacz.dev.equipAmmo", it.toString())
+                }
                 if (project.findProperty("taczAmmoBoxModels")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.ammoBoxModels", "true")
                 }
