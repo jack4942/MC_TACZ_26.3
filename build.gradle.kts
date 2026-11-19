@@ -76,6 +76,13 @@ neoForge {
                     systemProperty("tacz.dev.fpParticleOnly", "true")
                 }
                 // M83: put ammo boxes in several states in the hotbar for the model probe.
+                // M88: skip the third-person item transform and blow the gun up, for the pose probe.
+                if (project.findProperty("taczTpGunBoost")?.toString()?.toFloatOrNull() != null) {
+                    systemProperty("tacz.dev.tpGunBoost", project.property("taczTpGunBoost").toString())
+                }
+                if (project.findProperty("taczTpGunCalib")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.tpGunCalib", "true")
+                }
                 // M87: diagnose the three user-reported in-game issues.
                 if (project.findProperty("taczUserBugDiag")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.userBugDiag", "true")

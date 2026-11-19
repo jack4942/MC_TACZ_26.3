@@ -399,6 +399,9 @@ public final class IngameAutoEquip {
                 // 连发才能测出后坐力累积：默认 ak47 是 SEMI，按住只打一发。
                 equip(minecraft, FireMode.AUTO);
                 System.setProperty("tacz.dev.inputDiag", "true");
+                if (Boolean.getBoolean("tacz.dev.tpGunCalib")) {
+                    GunMod.LOGGER.info("[M88] third-person gun calibration armed");
+                }
                 com.tacz.guns.client.event.CameraSetupEvent.devRecoilCallsTotal = 0;
                 com.tacz.guns.client.event.CameraSetupEvent.devRecoilApplied = 0;
                 com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadEnter = 0;
@@ -480,6 +483,49 @@ public final class IngameAutoEquip {
             } else if (stageTicks == 44) {
                 pendingShot = "m87-tp-idle";
                 GunMod.LOGGER.info("[M87] third-person idle screenshot");
+            } else if (stageTicks >= 56 && stageTicks <= 73 && Boolean.getBoolean("tacz.dev.tpGunCalib")) {
+                if (minecraft.player.getHealth() < minecraft.player.getMaxHealth()) {
+                    minecraft.player.setHealth(minecraft.player.getMaxHealth());
+                }
+                if (stageTicks == 56) {
+                    // M88：后段截图曾拍到 You Died，导致标定帧全部作废。这里让测试角色无敌并回满血。
+                    minecraft.player.setHealth(minecraft.player.getMaxHealth());
+                    GunMod.LOGGER.info("[M88] player invulnerable, hp={}, alive={}",
+                            minecraft.player.getHealth(), minecraft.player.isAlive());
+                } else if (stageTicks == 57) {
+                    // M88 基线：给副手放一根木棍，验证 26.3 第三人称手持物品本身能否正常渲染。
+                    minecraft.player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,
+                            new ItemStack(net.minecraft.world.item.Items.STICK));
+                    GunMod.LOGGER.info("[M88] offhand stick placed: {}",
+                            minecraft.player.getOffhandItem());
+                } else if (stageTicks == 58) {
+                    minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+                    GunMod.LOGGER.info("[M88] calib camera -> front: {}", minecraft.options.getCameraType());
+                } else if (stageTicks >= 60 && stageTicks <= 69) {
+                    int i = (stageTicks - 60) / 2;
+                    String[] offs = {"0,0,0", "0.5,0,0.5", "-0.5,0,-0.5", "0,0,1", "0,0.5,0"};
+                    if ((stageTicks - 60) % 2 == 0) {
+                        System.setProperty("tacz.dev.tpGunOffset", offs[i]);
+                        System.setProperty("tacz.dev.tpGunBoost", "3");
+                    } else {
+                        pendingShot = "m88-calib-" + i;
+                        GunMod.LOGGER.info("[M88] calib {} offset={}", i, offs[i]);
+                    }
+                } else if (stageTicks == 71) {
+                    minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                    System.clearProperty("tacz.dev.tpGunOffset");
+                    System.clearProperty("tacz.dev.tpGunBoost");
+                }
+            } else if (stageTicks == 41) {
+                System.clearProperty("tacz.dev.tpGunSkip");
+                pendingShot = "m88-tp-gun-on";
+                GunMod.LOGGER.info("[M88] tp A/B: gun on");
+            } else if (stageTicks == 42) {
+                System.setProperty("tacz.dev.tpGunSkip", "true");
+                pendingShot = "m88-tp-gun-off";
+                GunMod.LOGGER.info("[M88] tp A/B: gun off");
+            } else if (stageTicks == 43) {
+                System.clearProperty("tacz.dev.tpGunSkip");
             } else if (stageTicks >= 45 && stageTicks <= 50) {
                 ShootKey.shootControllerTick(true);
                 if (stageTicks == 46 || stageTicks == 48) {
@@ -488,12 +534,25 @@ public final class IngameAutoEquip {
                 }
             } else if (stageTicks == 51) {
                 ShootKey.shootControllerTick(false);
-            } else if (stageTicks == 55) {
+            } else if (stageTicks == 72) {
                 var stack = minecraft.player.getMainHandItem();
                 var renderer = com.tacz.guns.client.renderer.item.ItemAnimationRendererRegistry.get(stack);
                 var machine = renderer == null ? null : renderer.getStateMachine(stack);
                 var model = renderer == null ? null : renderer.getModel(stack);
                 var root = model == null ? null : model.getRootNode();
+                GunMod.LOGGER.info("[M88] wrapper: calls={}, tpModel={}, tpSlotTex={}, displayMissing={}, lastTpScale={}",
+                        com.tacz.guns.client.renderer.item.GunItemRendererWrapper.devWrapperCalls,
+                        com.tacz.guns.client.renderer.item.GunItemRendererWrapper.devWrapperTpModel,
+                        com.tacz.guns.client.renderer.item.GunItemRendererWrapper.devWrapperTpSlotTex,
+                        com.tacz.guns.client.renderer.item.GunItemRendererWrapper.devWrapperDisplayMissing,
+                        com.tacz.guns.client.renderer.item.GunItemRendererWrapper.devLastTpScale);
+                GunMod.LOGGER.info("[M88] item model: update={} (tp={}, last={}), submit={} (tp={}), registryNull={}",
+                        com.tacz.guns.client.renderer.item.TaczBedrockItemModel.devUpdateTotal,
+                        com.tacz.guns.client.renderer.item.TaczBedrockItemModel.devUpdateThirdPerson,
+                        com.tacz.guns.client.renderer.item.TaczBedrockItemModel.devLastUpdateCtx,
+                        com.tacz.guns.client.renderer.item.TaczBedrockItemModel.devSubmitTotal,
+                        com.tacz.guns.client.renderer.item.TaczBedrockItemModel.devSubmitThirdPerson,
+                        com.tacz.guns.client.renderer.item.TaczBedrockItemModel.devRegistryNull);
                 GunMod.LOGGER.info("[M87] tp render probes: renderByItem={}, nullModel={}, lastCtx={}",
                         com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer.devRenderByItemCalls,
                         com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer.devRenderByItemNullModel,

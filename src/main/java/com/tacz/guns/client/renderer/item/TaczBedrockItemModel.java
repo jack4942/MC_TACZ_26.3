@@ -56,6 +56,14 @@ import java.util.function.Supplier;
 public final class TaczBedrockItemModel {
     public static final String TYPE_NAME = "bedrock";
 
+    /** M88 dev：物品模型两阶段探针（update = 提取，submit = 绘制）。 */
+    public static int devUpdateTotal;
+    public static int devUpdateThirdPerson;
+    public static int devSubmitTotal;
+    public static int devSubmitThirdPerson;
+    public static int devRegistryNull;
+    public static String devLastUpdateCtx = "";
+
     private TaczBedrockItemModel() {
     }
 
@@ -116,10 +124,20 @@ public final class TaczBedrockItemModel {
             }
             ItemStack stack = argument.stack();
             ItemDisplayContext context = argument.context();
+            if (Boolean.getBoolean("tacz.dev.inputDiag")) {
+                devSubmitTotal++;
+                if (context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+                        || context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND) {
+                    devSubmitThirdPerson++;
+                }
+            }
             switch (this.kind) {
                 case GUN -> {
                     // 第一人称与第三人称副手在 renderByItem 内自行让位，交由 FirstPersonRenderEvent。
                     AnimateGeoItemRenderer<?, ?> renderer = ItemAnimationRendererRegistry.get(stack);
+                    if (renderer == null && Boolean.getBoolean("tacz.dev.inputDiag")) {
+                        devRegistryNull++;
+                    }
                     if (renderer != null) {
                         renderer.renderByItem(stack, context, poseStack, collector, lightCoords, overlayCoords);
                     }
@@ -172,6 +190,14 @@ public final class TaczBedrockItemModel {
         public void update(ItemStackRenderState output, ItemStack item, ItemModelResolver resolver,
                            ItemDisplayContext displayContext, @Nullable ClientLevel level,
                            @Nullable ItemOwner owner, int seed) {
+            if (Boolean.getBoolean("tacz.dev.inputDiag")) {
+                devUpdateTotal++;
+                devLastUpdateCtx = String.valueOf(displayContext);
+                if (displayContext == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+                        || displayContext == ItemDisplayContext.THIRD_PERSON_LEFT_HAND) {
+                    devUpdateThirdPerson++;
+                }
+            }
             output.appendModelIdentityElement(this);
             ItemStackRenderState.LayerRenderState layer = output.newLayer();
             if (item.hasFoil()) {
