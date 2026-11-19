@@ -503,7 +503,7 @@ public final class IngameAutoEquip {
                     // M89：背后视角 + 把枪抬高 2 格，判定 1 倍缩放下枪到底有没有画出来。
                     System.setProperty("tacz.dev.tpGunOffset", "0,2,0");
                 }
-                pendingShot = "m89-lift-on";
+                pendingShot = Boolean.getBoolean("tacz.dev.tpGunCube") ? "m90-cube" : "m89-lift-on";
                 GunMod.LOGGER.info("[M89] tp A/B: gun on, offset={}", System.getProperty("tacz.dev.tpGunOffset"));
             } else if (stageTicks == 42) {
                 System.setProperty("tacz.dev.tpGunSkip", "true");

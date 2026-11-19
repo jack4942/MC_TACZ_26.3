@@ -84,6 +84,18 @@ neoForge {
                     systemProperty("tacz.dev.tpGunCalib", "true")
                     systemProperty("tacz.dev.keepAlive", "true")
                 }
+                if (project.findProperty("taczTpNoLod")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.tpNoLod", "true")
+                    systemProperty("tacz.dev.keepAlive", "true")
+                }
+                if (project.findProperty("taczTpGunRt")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.tpGunRt", "true")
+                    systemProperty("tacz.dev.keepAlive", "true")
+                }
+                if (project.findProperty("taczTpGunCube")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.tpGunCube", "true")
+                    systemProperty("tacz.dev.keepAlive", "true")
+                }
                 if (project.findProperty("taczTpGunLift")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.tpGunLift", "true")
                     systemProperty("tacz.dev.keepAlive", "true")

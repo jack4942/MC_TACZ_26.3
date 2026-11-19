@@ -344,6 +344,22 @@ public class BedrockModel {
         return (float) (degree * Math.PI / 180);
     }
 
+    /** M90 dev：统计整棵骨骼树里的立方体数量与根节点数，用于判定「模型是不是空的」。 */
+    public String devModelStats() {
+        int cubes = 0;
+        int visibleRoots = 0;
+        java.util.Deque<BedrockPart> queue = new java.util.ArrayDeque<>(shouldRender);
+        while (!queue.isEmpty()) {
+            BedrockPart part = queue.poll();
+            cubes += part.cubes.size();
+            if (part.visible) {
+                visibleRoots++;
+            }
+            queue.addAll(part.children);
+        }
+        return "roots=" + shouldRender.size() + ", cubes=" + cubes + ", visibleRoots=" + visibleRoots;
+    }
+
     public BedrockPart getNode(String nodeName) {
         ModelRendererWrapper rendererWrapper = modelMap.get(nodeName);
         if (rendererWrapper != null) {

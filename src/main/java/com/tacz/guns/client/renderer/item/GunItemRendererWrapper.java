@@ -387,6 +387,8 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
     public static String devLastTpScale = "";
     private static final java.util.concurrent.atomic.AtomicBoolean devLiftLogged =
             new java.util.concurrent.atomic.AtomicBoolean();
+    private static final java.util.concurrent.atomic.AtomicBoolean devModelLogged =
+            new java.util.concurrent.atomic.AtomicBoolean();
 
     @Override
     public void renderByItem(@Nonnull ItemStack stack, @Nonnull ItemDisplayContext transformType, @Nonnull PoseStack poseStack, @Nonnull SubmitNodeCollector collector,
@@ -420,7 +422,8 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             BedrockGunModel gunModel;
             Identifier gunTexture;
             Pair<BedrockGunModel, Identifier> lodModel = gunIndex.getLodModel();
-            boolean useLod = lodModel != null && outsideHighPolyDistance;
+            boolean useLod = lodModel != null && outsideHighPolyDistance
+                    && !Boolean.getBoolean("tacz.dev.tpNoLod");
             if (!useLod) {
                 gunModel = gunIndex.getGunModel();
                 gunTexture = gunIndex.getModelTexture();
@@ -464,13 +467,41 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
                     }
                 }
             }
+            // M90 dev-only：在**同一个收集器、同一个位姿、同一个 RenderType** 下提交一个已知立方体。
+            // 它出现 = 通道正常、问题在模型顶点；它不出现 = 这个 pass 不为该收集器产生像素。
+            if (Boolean.getBoolean("tacz.dev.tpGunCube")
+                    && (transformType == THIRD_PERSON_RIGHT_HAND || transformType == THIRD_PERSON_LEFT_HAND)) {
+                RenderType cubeType = RenderTypes.debugFilledBox();
+                collector.submitCustomGeometry(poseStack, cubeType, (pose1, consumer) -> {
+                    org.joml.Matrix4f m = pose1.pose();
+                    float h = 0.5F;
+                    // 六个面，品红，全亮
+                    quad(consumer, m, -h, -h, h, h, -h);   // -Z
+                    quad(consumer, m, -h, -h, h, h, h);    // +Z
+                    quadX(consumer, m, -h, -h, h, h, -h);  // -X
+                    quadX(consumer, m, -h, -h, h, h, h);   // +X
+                    quadY(consumer, m, -h, -h, h, h, -h);  // -Y
+                    quadY(consumer, m, -h, -h, h, h, h);   // +Y
+                });
+            }
+
             // 渲染枪械模型
             float alpha = ItemPreviewRenderContext.alpha();
             RenderType renderType = ItemPreviewRenderContext.isPreview() ? RenderTypes.entityTranslucent(gunTexture) : RenderTypes.entityCutout(gunTexture);
+            if (Boolean.getBoolean("tacz.dev.tpGunRt")
+                    && (transformType == THIRD_PERSON_RIGHT_HAND || transformType == THIRD_PERSON_LEFT_HAND)) {
+                // M90 dev-only：把第三人称枪体的 RenderType 换成必定可见的无贴图类型。
+                renderType = RenderTypes.debugFilledBox();
+            }
             
             if (diag && transformType == THIRD_PERSON_RIGHT_HAND) {
                 devWrapperTpModel++;
                 devLastTpScale = String.valueOf(gunIndex.getTransform().getScale());
+            }
+            if (Boolean.getBoolean("tacz.dev.inputDiag") && transformType == THIRD_PERSON_RIGHT_HAND
+                    && devModelLogged.compareAndSet(false, true)) {
+                com.tacz.guns.GunMod.LOGGER.info("[M90] tp model: lod={}, {}, tex={}",
+                        useLod, gunModel.devModelStats(), gunTexture);
             }
             if (Boolean.getBoolean("tacz.dev.tpGunLift") && transformType == THIRD_PERSON_RIGHT_HAND
                     && System.getProperty("tacz.dev.tpGunOffset") != null
@@ -505,6 +536,33 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
     }
 
     // 捕获实际的世界位置
+    /** M90 dev：品红立方体（-Z/+Z 面）。 */
+    private static void quad(com.mojang.blaze3d.vertex.VertexConsumer consumer, org.joml.Matrix4f m,
+                             float x0, float y0, float x1, float y1, float z) {
+        consumer.addVertex(m, x0, y0, z).setColor(255, 0, 255, 255);
+        consumer.addVertex(m, x0, y1, z).setColor(255, 0, 255, 255);
+        consumer.addVertex(m, x1, y1, z).setColor(255, 0, 255, 255);
+        consumer.addVertex(m, x1, y0, z).setColor(255, 0, 255, 255);
+    }
+
+    /** M90 dev：品红立方体（±X 面）。 */
+    private static void quadX(com.mojang.blaze3d.vertex.VertexConsumer consumer, org.joml.Matrix4f m,
+                              float y0, float z0, float y1, float z1, float x) {
+        consumer.addVertex(m, x, y0, z0).setColor(255, 0, 255, 255);
+        consumer.addVertex(m, x, y0, z1).setColor(255, 0, 255, 255);
+        consumer.addVertex(m, x, y1, z1).setColor(255, 0, 255, 255);
+        consumer.addVertex(m, x, y1, z0).setColor(255, 0, 255, 255);
+    }
+
+    /** M90 dev：品红立方体（±Y 面）。 */
+    private static void quadY(com.mojang.blaze3d.vertex.VertexConsumer consumer, org.joml.Matrix4f m,
+                              float x0, float z0, float x1, float z1, float y) {
+        consumer.addVertex(m, x0, y, z0).setColor(255, 0, 255, 255);
+        consumer.addVertex(m, x1, y, z0).setColor(255, 0, 255, 255);
+        consumer.addVertex(m, x1, y, z1).setColor(255, 0, 255, 255);
+        consumer.addVertex(m, x0, y, z1).setColor(255, 0, 255, 255);
+    }
+
     public static void captureThirdPersonMuzzle(PoseStack poseStack, BedrockGunModel gunModel) {
         if (currentEntity == null) return;
         List<BedrockPart> muzzlePath = gunModel.getMuzzleFlashPosPath();
