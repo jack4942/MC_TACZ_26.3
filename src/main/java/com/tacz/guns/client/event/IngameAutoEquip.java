@@ -516,6 +516,8 @@ public final class IngameAutoEquip {
                 GunMod.LOGGER.info("[M89] playerPos=({},{},{}), camPos={}",
                         minecraft.player.getX(), minecraft.player.getY(), minecraft.player.getZ(),
                         minecraft.gameRenderer.mainCamera().position());
+                GunMod.LOGGER.info("[M91] vertex samples: {}",
+                        com.tacz.guns.client.model.bedrock.VertexProbe.SAMPLES);
                 GunMod.LOGGER.info("[M89] tp draw samples: {}",
                         com.tacz.guns.client.model.bedrock.BedrockRenderContext.devSamples);
                 GunMod.LOGGER.info("[M89] geometry: submit={}, drawCallbacks={} (fp={}, tp={})",

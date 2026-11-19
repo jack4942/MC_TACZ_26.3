@@ -53,7 +53,15 @@ public record BedrockRenderContext(ItemDisplayContext transformType, RenderType 
         if (Boolean.getBoolean("tacz.dev.inputDiag")) {
             devSubmitCalls++;
         }
+        // M91：tag 必须在**绘制回调内**设置 —— 提交与绘制是两阶段，
+        // 在提交处设静态字段会被后续提交覆盖，导致样本全被标成同一个上下文。
+        final String probeTag = !Boolean.getBoolean("tacz.dev.vertexProbe") ? ""
+                : transformType.firstPerson() ? "FP"
+                : (transformType == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+                    || transformType == ItemDisplayContext.THIRD_PERSON_LEFT_HAND) ? "TP" : "";
         collector.submitCustomGeometry(poseStack, renderType, (pose, builder) -> {
+            VertexProbe.tag = probeTag;
+            VertexProbe.renderTypeDesc = String.valueOf(renderType);
             if (Boolean.getBoolean("tacz.dev.inputDiag")) {
                 devDrawCallbacks++;
                 if (transformType.firstPerson()) {

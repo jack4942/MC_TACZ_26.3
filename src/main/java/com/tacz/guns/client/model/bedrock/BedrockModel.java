@@ -387,7 +387,29 @@ public class BedrockModel {
     public void submit(PoseStack poseStack, ItemDisplayContext transformType, RenderType renderType, int light, int overlay,
                        float red, float green, float blue, float alpha, SubmitNodeCollector collector) {
         BedrockRenderContext context = new BedrockRenderContext(transformType, renderType, light, overlay, red, green, blue, alpha, collector);
+        if (Boolean.getBoolean("tacz.dev.vertexProbe") && !transformType.firstPerson()
+                && com.tacz.guns.client.model.bedrock.VertexProbe.tpSubmitLogged2.compareAndSet(false, true)) {
+            com.tacz.guns.GunMod.LOGGER.info("[M91] body submit: type={}, roots={}, renderType={}",
+                    transformType, shouldRender.size(), renderType);
+        }
         context.submitGeometry(poseStack, (stack, builder) -> {
+            if (Boolean.getBoolean("tacz.dev.vertexProbe")
+                    && com.tacz.guns.client.model.bedrock.VertexProbe.tag.startsWith("T")
+                    && com.tacz.guns.client.model.bedrock.VertexProbe.tpSubmitLogged.compareAndSet(false, true)) {
+                int parts = 0;
+                int drawable = 0;
+                java.util.Deque<BedrockPart> q = new java.util.ArrayDeque<>(shouldRender);
+                while (!q.isEmpty()) {
+                    BedrockPart part = q.poll();
+                    parts++;
+                    if (part.visible && (!part.cubes.isEmpty() || !part.children.isEmpty())) {
+                        drawable++;
+                    }
+                    q.addAll(part.children);
+                }
+                com.tacz.guns.GunMod.LOGGER.info("[M91] tp body: parts={}, drawable={}, roots={}",
+                        parts, drawable, shouldRender.size());
+            }
             for (BedrockPart model : shouldRender) {
                 model.render(stack, builder, context);
             }

@@ -92,6 +92,9 @@ public class BedrockCubeBox implements BedrockCube {
                 float z = vertex.pos.z() / 16.0F;
                 Vector4f vector4f = new Vector4f(x, y, z, 1.0F);
                 vector4f.mul(matrix4f);
+                if (VertexProbe.active()) {
+                    VertexProbe.record(matrix4f, vector4f, x, y, z, vertex.u, vertex.v);
+                }
                 consumer.addVertex(vector4f.x(), vector4f.y(), vector4f.z(), ARGB.colorFromFloat(alpha, red, green, blue), vertex.u, vertex.v, overlay, light, nx, ny, nz);
             }
         }

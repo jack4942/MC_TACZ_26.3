@@ -488,6 +488,12 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             // 渲染枪械模型
             float alpha = ItemPreviewRenderContext.alpha();
             RenderType renderType = ItemPreviewRenderContext.isPreview() ? RenderTypes.entityTranslucent(gunTexture) : RenderTypes.entityCutout(gunTexture);
+            if (Boolean.getBoolean("tacz.dev.tpGunSolid")
+                    && (transformType == THIRD_PERSON_RIGHT_HAND || transformType == THIRD_PERSON_LEFT_HAND)) {
+                // M91 dev-only：不做 alpha 测试的实体类型 —— 若此时能看到枪的轮廓，
+                // 说明顶点/位姿都对，问题纯粹是 UV 采样到了 alpha=0 的贴图区域。
+                renderType = RenderTypes.entitySolid(gunTexture);
+            }
             if (Boolean.getBoolean("tacz.dev.tpGunRt")
                     && (transformType == THIRD_PERSON_RIGHT_HAND || transformType == THIRD_PERSON_LEFT_HAND)) {
                 // M90 dev-only：把第三人称枪体的 RenderType 换成必定可见的无贴图类型。
