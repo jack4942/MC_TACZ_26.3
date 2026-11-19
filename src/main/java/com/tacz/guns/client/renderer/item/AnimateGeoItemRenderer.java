@@ -266,10 +266,22 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
     }
 
     @ParametersAreNonnullByDefault
+    /** M87 dev：第三人称物品渲染探针。 */
+    public static int devRenderByItemCalls;
+    public static int devRenderByItemNullModel;
+    public static String devLastCtx = "";
+
     public void renderByItem(ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, SubmitNodeCollector collector,
                              int light, int overlay) {
+        if (Boolean.getBoolean("tacz.dev.inputDiag")) {
+            devRenderByItemCalls++;
+            devLastCtx = String.valueOf(ctx);
+        }
         if (ctx.firstPerson()) return;
         M model = getModel(stack);
+        if (model == null && Boolean.getBoolean("tacz.dev.inputDiag")) {
+            devRenderByItemNullModel++;
+        }
         if (model != null) {
             poseStack.pushPose();
             // 从渲染原点 (0, 24, 0) 移动到模型原点 (0, 0, 0)

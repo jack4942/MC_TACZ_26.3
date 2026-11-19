@@ -52,32 +52,49 @@ public class LocalPlayerReload {
         });
     }
 
+    /** M87 dev：换弹各早退点的计数。 */
+    public static int devReloadEnter, devReloadNoGun, devReloadNoData, devReloadInventoryAmmo,
+            devReloadLocked, devReloadShootRecent, devReloadNoAmmo, devReloadOk;
+    public static String devReloadLastReason = "";
+
+    private static void diag(String reason) {
+        devReloadLastReason = reason;
+    }
+
     public void reload() {
+        boolean diag = Boolean.getBoolean("tacz.dev.inputDiag");
         // 暂定只有主手可以装弹
         ItemStack mainHandItem = player.getMainHandItem();
         if (!(mainHandItem.getItem() instanceof AbstractGunItem gunItem)) {
+            if (diag) { devReloadEnter++; devReloadNoGun++; diag("no-gun"); }
             return;
         }
+        if (diag) devReloadEnter++;
         Identifier gunId = gunItem.getGunId(mainHandItem);
         GunData gunData = TimelessAPI.getClientGunIndex(gunId).map(ClientGunIndex::getGunData).orElse(null);
         if (gunData == null) {
+            if (diag) { devReloadNoData++; diag("no-gundata"); }
             return;
         }
         TimelessAPI.getGunDisplay(mainHandItem).ifPresent(display -> {
             // 检查是否为背包直读
             if (gunItem.useInventoryAmmo(mainHandItem)) {
+                if (diag) { devReloadInventoryAmmo++; diag("inventory-ammo"); }
                 return;
             }
             // 蓄力期间不接受换弹，避免重置蓄力或覆盖蓄力动画
             if (data.clientStateLock || data.isCharging) {
+                if (diag) { devReloadLocked++; diag("state-lock"); }
                 return;
             }
             if (GunTime.isWithin(data.clientShootTimestamp, 100)) {
+                if (diag) { devReloadShootRecent++; diag("shoot-recent"); }
                 return;
             }
             // 弹药简单检查
             boolean canReload = gunItem.canReload(player, mainHandItem);
             if (IGunOperator.fromLivingEntity(player).needCheckAmmo() && !canReload) {
+                if (diag) { devReloadNoAmmo++; diag("no-ammo"); }
                 return;
             }
             // 锁上状态锁
@@ -95,6 +112,7 @@ public class LocalPlayerReload {
                 IClientPlayerGunOperator.fromLocalPlayer(player).aim(false);
             }
             // 执行客户端 reload 相关内容
+            if (diag) { devReloadOk++; diag("ok"); }
             this.doReload(gunItem, display, gunData, mainHandItem);
         });
     }

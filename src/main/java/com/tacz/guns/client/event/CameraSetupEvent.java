@@ -268,9 +268,27 @@ public class CameraSetupEvent {
             pitchSplineFunction = gunData.getRecoil().genPitchSplineFunction((float) attachmentRecoilModifier.left().eval(aimingRecoilModifier));
             yawSplineFunction = gunData.getRecoil().genYawSplineFunction((float) attachmentRecoilModifier.right().eval(aimingRecoilModifier));
             shootTimeStamp = GunTime.nowMillis();
-            xRotO = 0;
-            yRotO = 0;
+            // M87：**不要**把 xRotO/yRotO 归零。
+            // 归零会让新曲线（起点 value=0）把 `value - yRotO` 算成整段偏移，
+            // 于是每一发都在玩家已经偏转的朝向上再叠一次 —— 连发时表现为
+            // 「镜头慢慢往左倾斜」。保留上一发的残留后，新曲线第一帧的
+            // `0 - 旧值` 正好把上一发未回正的部分还回去，净偏移不再累积。
         }
+    }
+
+    /** M87 dev：每帧 ComputeCameraAngles 的调用次数（>1 说明后坐力会被重复应用）。 */
+    public static int devRecoilCallsPerFrame;
+    public static int devRecoilCallsTotal;
+    public static int devRecoilApplied;
+    public static final StringBuilder devYawTrace = new StringBuilder();
+
+    /** 上一帧 ComputeCameraAngles 的实际调用次数。 */
+    public static int devRecoilCallsLastFrame;
+
+    @SubscribeEvent
+    public static void resetRecoilFrameCounter(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
+        devRecoilCallsLastFrame = devRecoilCallsPerFrame;
+        devRecoilCallsPerFrame = 0;
     }
 
     @SubscribeEvent
@@ -278,6 +296,10 @@ public class CameraSetupEvent {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
             return;
+        }
+        if (Boolean.getBoolean("tacz.dev.inputDiag")) {
+            devRecoilCallsPerFrame++;
+            devRecoilCallsTotal++;
         }
         long timeTotal = GunTime.nowMillis() - shootTimeStamp;
         if (shootTimeStamp >= 0 && timeTotal >= 0 && pitchSplineFunction != null && pitchSplineFunction.isValidPoint(timeTotal)) {
@@ -291,6 +313,13 @@ public class CameraSetupEvent {
             // M7: optional Shoulder Surfing camera path disabled (26.3 API change).
             player.setYRot(player.getYRot() - (float) (value - yRotO));
             yRotO = value;
+            if (Boolean.getBoolean("tacz.dev.inputDiag")) {
+                devRecoilApplied++;
+                devYawTrace.append(String.format("%.3f(%.3f) ", value, player.getYRot()));
+                if (devYawTrace.length() > 1200) {
+                    devYawTrace.setLength(0);
+                }
+            }
         }
     }
 

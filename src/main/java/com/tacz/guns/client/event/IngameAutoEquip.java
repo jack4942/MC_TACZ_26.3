@@ -129,6 +129,11 @@ public final class IngameAutoEquip {
         if (stage == 1) {
             // M76 dev：只跑第一人称粒子 A/B —— 在任何开火后坐发生之前直达 stage 59，
             // 保证两帧截图机位完全一致（用 -PtaczFpParticleOnly=true 启用）。
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.userBugDiag")) {
+                stage = 62;
+                stageTicks = 0;
+                return;
+            }
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.fpParticleOnly")) {
                 stage = 59;
                 stageTicks = 0;
@@ -284,7 +289,7 @@ public final class IngameAutoEquip {
             } else if (stageTicks == 10) {
                 pendingShot = "m73-2-fire";
                 GunMod.LOGGER.info("[M73] requesting fire screenshot #2");
-            } else if (stageTicks == 16) {
+            } else if (stageTicks == 36) {
                 ShootKey.shootControllerTick(false);
             } else if (stageTicks == 20) {
                 GunMod.LOGGER.info("[M73] fixed burst: {}", ShellRender.devStats());
@@ -385,6 +390,122 @@ public final class IngameAutoEquip {
             } else if (stageTicks == 20) {
                 GunMod.LOGGER.info("[M75] legacy flash static test: {}", MuzzleFlashRender.devStats());
                 System.clearProperty("tacz.dev.legacyMuzzleFlash");
+                stage = 59;
+                stageTicks = 0;
+            }
+        } else if (stage == 62) {
+            // M87：用户报的三个问题诊断。
+            if (stageTicks == 1) {
+                // 连发才能测出后坐力累积：默认 ak47 是 SEMI，按住只打一发。
+                equip(minecraft, FireMode.AUTO);
+                System.setProperty("tacz.dev.inputDiag", "true");
+                com.tacz.guns.client.event.CameraSetupEvent.devRecoilCallsTotal = 0;
+                com.tacz.guns.client.event.CameraSetupEvent.devRecoilApplied = 0;
+                com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadEnter = 0;
+                com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadNoGun = 0;
+                com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadNoData = 0;
+                com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadInventoryAmmo = 0;
+                com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadLocked = 0;
+                com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadShootRecent = 0;
+                com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadNoAmmo = 0;
+                com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadOk = 0;
+                GunMod.LOGGER.info("[M87] diag armed");
+            } else if (stageTicks == 2) {
+                // 给背包补 ak47 用的 7.62x39 备弹，排除「测试环境没子弹」的干扰。
+                var server = minecraft.getSingleplayerServer();
+                if (server != null) {
+                    server.execute(() -> {
+                        var sp = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+                        if (sp == null) return;
+                        for (int i = 0; i < 3; i++) {
+                            ItemStack ammo = new ItemStack(com.tacz.guns.init.ModItems.AMMO.get(), 64);
+                            if (ammo.getItem() instanceof com.tacz.guns.api.item.IAmmo iAmmo) {
+                                iAmmo.setAmmoId(ammo, net.minecraft.resources.Identifier.fromNamespaceAndPath("tacz", "762x39"));
+                            }
+                            sp.getInventory().add(ammo);
+                        }
+                        sp.inventoryMenu.broadcastChanges();
+                        GunMod.LOGGER.info("[M87] ammo granted");
+                    });
+                }
+            }
+            if (stageTicks == 25) {
+                GunMod.LOGGER.info("[M87] recoil: callsPerFrame={}, total={}, applied={}",
+                        com.tacz.guns.client.event.CameraSetupEvent.devRecoilCallsLastFrame,
+                        com.tacz.guns.client.event.CameraSetupEvent.devRecoilCallsTotal,
+                        com.tacz.guns.client.event.CameraSetupEvent.devRecoilApplied);
+                GunMod.LOGGER.info("[M87] yaw trace: {}",
+                        com.tacz.guns.client.event.CameraSetupEvent.devYawTrace);
+                GunMod.LOGGER.info("[M87] yRot now={} (baseline 180.0, drift={})",
+                        minecraft.player.getYRot(), minecraft.player.getYRot() - 180.0F);
+            } else if (stageTicks >= 5 && stageTicks <= 24) {
+                ShootKey.shootControllerTick(true);
+            } else if (stageTicks == 25) {
+                ShootKey.shootControllerTick(false);
+                GunMod.LOGGER.info("[M87] recoil: callsPerFrame={}, total={}, applied={}",
+                        com.tacz.guns.client.event.CameraSetupEvent.devRecoilCallsLastFrame,
+                        com.tacz.guns.client.event.CameraSetupEvent.devRecoilCallsTotal,
+                        com.tacz.guns.client.event.CameraSetupEvent.devRecoilApplied);
+                GunMod.LOGGER.info("[M87] yRot now={} (baseline 180.0, drift={})",
+                        minecraft.player.getYRot(), minecraft.player.getYRot() - 180.0F);
+            } else if (stageTicks == 30) {
+                com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator
+                        .fromLocalPlayer(minecraft.player).reload();
+            } else if (stageTicks == 32) {
+                GunMod.LOGGER.info("[M87] lockBlock={}, clientStateLock={}",
+                        com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator
+                                .fromLocalPlayer(minecraft.player).getDataHolder().devLockBlock,
+                        com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator
+                                .fromLocalPlayer(minecraft.player).getDataHolder().clientStateLock);
+                GunMod.LOGGER.info("[M87] reload: enter={}, noGun={}, noData={}, invAmmo={}, locked={}, "
+                                + "shootRecent={}, noAmmo={}, ok={}, last={}",
+                        com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadEnter,
+                        com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadNoGun,
+                        com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadNoData,
+                        com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadInventoryAmmo,
+                        com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadLocked,
+                        com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadShootRecent,
+                        com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadNoAmmo,
+                        com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadOk,
+                        com.tacz.guns.client.gameplay.LocalPlayerReload.devReloadLastReason);
+            } else if (stageTicks == 40) {
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                GunMod.LOGGER.info("[M87] switched to third person: {}", minecraft.options.getCameraType());
+            } else if (stageTicks == 44) {
+                pendingShot = "m87-tp-idle";
+                GunMod.LOGGER.info("[M87] third-person idle screenshot");
+            } else if (stageTicks >= 45 && stageTicks <= 50) {
+                ShootKey.shootControllerTick(true);
+                if (stageTicks == 46 || stageTicks == 48) {
+                    pendingShot = "m87-tp-fire-" + stageTicks;
+                    GunMod.LOGGER.info("[M87] third-person fire screenshot @{}", stageTicks);
+                }
+            } else if (stageTicks == 51) {
+                ShootKey.shootControllerTick(false);
+            } else if (stageTicks == 55) {
+                var stack = minecraft.player.getMainHandItem();
+                var renderer = com.tacz.guns.client.renderer.item.ItemAnimationRendererRegistry.get(stack);
+                var machine = renderer == null ? null : renderer.getStateMachine(stack);
+                var model = renderer == null ? null : renderer.getModel(stack);
+                var root = model == null ? null : model.getRootNode();
+                GunMod.LOGGER.info("[M87] tp render probes: renderByItem={}, nullModel={}, lastCtx={}",
+                        com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer.devRenderByItemCalls,
+                        com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer.devRenderByItemNullModel,
+                        com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer.devLastCtx);
+                GunMod.LOGGER.info("[M87] third person: renderer={}, machine={}, initialized={}, camera={}, "
+                                + "rootOffset=({}, {}, {}), rootRot=({}, {}, {})",
+                        renderer == null ? "null" : renderer.getClass().getSimpleName(),
+                        machine == null ? "null" : "present",
+                        machine == null ? "n/a" : machine.isInitialized(),
+                        minecraft.options.getCameraType(),
+                        root == null ? "n/a" : root.offsetX,
+                        root == null ? "n/a" : root.offsetY,
+                        root == null ? "n/a" : root.offsetZ,
+                        root == null ? "n/a" : root.xRot,
+                        root == null ? "n/a" : root.yRot,
+                        root == null ? "n/a" : root.zRot);
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                System.clearProperty("tacz.dev.inputDiag");
                 stage = 59;
                 stageTicks = 0;
             }

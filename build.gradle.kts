@@ -76,6 +76,10 @@ neoForge {
                     systemProperty("tacz.dev.fpParticleOnly", "true")
                 }
                 // M83: put ammo boxes in several states in the hotbar for the model probe.
+                // M87: diagnose the three user-reported in-game issues.
+                if (project.findProperty("taczUserBugDiag")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.userBugDiag", "true")
+                }
                 if (project.findProperty("taczAmmoBoxModels")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.ammoBoxModels", "true")
                 }

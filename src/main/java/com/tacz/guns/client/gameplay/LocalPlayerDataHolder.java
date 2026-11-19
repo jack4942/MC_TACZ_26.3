@@ -144,6 +144,9 @@ public class LocalPlayerDataHolder {
     }
 
     /** 射击、蓄力等允许绕过普通状态锁的入口仍需遵守此限时锁。 */
+    /** M87 dev：状态锁被哪个条件挡住。 */
+    public String devLockBlock = "";
+
     public boolean isTimedStateLocked() {
         return clientStateLock && lockedCondition == TIMED_LOCKED_CONDITION;
     }
@@ -168,16 +171,31 @@ public class LocalPlayerDataHolder {
         }
         long shootCoolDown = gunOperator.getSynShootCoolDown();
         if (shootCoolDown > 0) {
+            if (Boolean.getBoolean("tacz.dev.inputDiag")) {
+                devLockBlock = "shootCooldown=" + shootCoolDown;
+            }
             return;
         }
         if (gunOperator.getSynDrawCoolDown() > 0) {
+            if (Boolean.getBoolean("tacz.dev.inputDiag")) {
+                devLockBlock = "drawCooldown=" + gunOperator.getSynDrawCoolDown();
+            }
             return;
         }
         if (gunOperator.getSynIsBolting()) {
+            if (Boolean.getBoolean("tacz.dev.inputDiag")) {
+                devLockBlock = "bolting";
+            }
             return;
         }
         if (gunOperator.getSynMeleeCoolDown() > 0) {
+            if (Boolean.getBoolean("tacz.dev.inputDiag")) {
+                devLockBlock = "meleeCooldown=" + gunOperator.getSynMeleeCoolDown();
+            }
             return;
+        }
+        if (Boolean.getBoolean("tacz.dev.inputDiag")) {
+            devLockBlock = "released";
         }
         // 释放状态锁
         clientStateLock = false;
