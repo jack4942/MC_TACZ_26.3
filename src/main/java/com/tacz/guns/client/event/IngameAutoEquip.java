@@ -449,9 +449,15 @@ public final class IngameAutoEquip {
                 GunMod.LOGGER.info("[M87] yRot now={} (baseline 180.0, drift={})",
                         minecraft.player.getYRot(), minecraft.player.getYRot() - 180.0F);
             } else if (stageTicks == 30) {
+                GunMod.LOGGER.info("[M87] lock at 250ms after ceasefire: clientStateLock={}, block={}",
+                        com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator
+                                .fromLocalPlayer(minecraft.player).getDataHolder().clientStateLock,
+                        com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator
+                                .fromLocalPlayer(minecraft.player).getDataHolder().devLockBlock);
+            } else if (stageTicks == 35) {
                 com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator
                         .fromLocalPlayer(minecraft.player).reload();
-            } else if (stageTicks == 32) {
+            } else if (stageTicks == 37) {
                 GunMod.LOGGER.info("[M87] lockBlock={}, clientStateLock={}",
                         com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator
                                 .fromLocalPlayer(minecraft.player).getDataHolder().devLockBlock,
