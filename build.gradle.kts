@@ -120,6 +120,10 @@ neoForge {
                     systemProperty("tacz.dev.tpGunTint", "true")
                     systemProperty("tacz.dev.keepAlive", "true")
                 }
+                // M93: third-person fire animation A/B (LOD vs high-poly model).
+                if (project.findProperty("taczTpFireDiag")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.tpFireDiag", "true")
+                }
                 // M87: diagnose the three user-reported in-game issues.
                 if (project.findProperty("taczUserBugDiag")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.userBugDiag", "true")

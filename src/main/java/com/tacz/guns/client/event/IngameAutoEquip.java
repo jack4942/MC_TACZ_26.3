@@ -512,6 +512,29 @@ public final class IngameAutoEquip {
             } else if (stageTicks == 43) {
                 System.clearProperty("tacz.dev.tpGunSkip");
                 System.clearProperty("tacz.dev.tpGunOffset");
+                // M93：第三人称开火动画诊断 —— 抬枪露出 + 连发 + 逐帧截图。
+                // 对照组：默认(LOD 模型, lod=true) vs -PtaczTpNoLod(高模)。
+                if (Boolean.getBoolean("tacz.dev.tpFireDiag")) {
+                    System.setProperty("tacz.dev.tpGunOffset", "0,1.5,0");
+                    GunMod.LOGGER.info("[M93] tpFireDiag armed: lodDisabled={}",
+                            Boolean.getBoolean("tacz.dev.tpNoLod"));
+                }
+            } else if (Boolean.getBoolean("tacz.dev.tpFireDiag") && stageTicks >= 44 && stageTicks <= 47) {
+                if (stageTicks == 44) {
+                    com.tacz.guns.client.gameplay.LocalPlayerShoot.devResetShootCounters();
+                    ShootKey.shootControllerTick(true);
+                    pendingShot = "m93-tp-fire-44";
+                    GunMod.LOGGER.info("[M93] tp fire start @44");
+                } else if (stageTicks == 45) {
+                    pendingShot = "m93-tp-fire-45";
+                } else if (stageTicks == 46) {
+                    pendingShot = "m93-tp-fire-46";
+                } else if (stageTicks == 47) {
+                    ShootKey.shootControllerTick(false);
+                    pendingShot = "m93-tp-fire-47";
+                    GunMod.LOGGER.info("[M93] tp fire stop @47 stats={}",
+                            com.tacz.guns.client.gameplay.LocalPlayerShoot.devShootStats());
+                }
             } else if (stageTicks == 50) {
                 GunMod.LOGGER.info("[M89] playerPos=({},{},{}), camPos={}",
                         minecraft.player.getX(), minecraft.player.getY(), minecraft.player.getZ(),
@@ -545,6 +568,16 @@ public final class IngameAutoEquip {
                 System.clearProperty("tacz.dev.tpGunSkip");
                 stage = 59;
                 stageTicks = 0;
+            }
+            // M93: 停火后逐 tick 对比同步 cooldown 与本地真实间隔，定位 R 换弹状态锁残值来源。
+            if (Boolean.getBoolean("tacz.dev.inputDiag") && stageTicks >= 31 && stageTicks <= 48) {
+                var dh = IClientPlayerGunOperator.fromLocalPlayer(minecraft.player).getDataHolder();
+                long syn = com.tacz.guns.api.entity.IGunOperator.fromLivingEntity(minecraft.player).getSynShootCoolDown();
+                GunMod.LOGGER.info("[M93] dt={}t syn={} localElapsed={} clientBaseTs={} shootTs={} lock={} block={}",
+                        stageTicks - 31, syn,
+                        GunTime.nowMillis() - dh.clientShootTimestamp,
+                        dh.clientBaseTimestamp, dh.clientShootTimestamp,
+                        dh.clientStateLock, dh.devLockBlock);
             }
         } else if (stage == 59) {
             // M76：renew 枪械的第一人称枪焰粒子。同样**不开火**，每 tick 手动调用

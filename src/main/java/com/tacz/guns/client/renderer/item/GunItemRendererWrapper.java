@@ -424,6 +424,16 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             Pair<BedrockGunModel, Identifier> lodModel = gunIndex.getLodModel();
             boolean useLod = lodModel != null && outsideHighPolyDistance
                     && !Boolean.getBoolean("tacz.dev.tpNoLod");
+            // M93: 第三人称手持枪必须用高模 —— 动画状态机只绑定高模（GunDisplayInstance#checkAnimation
+            // 里 createControllerFromBedrock(..., gunModel)），LOD 模型是独立 bake 的、且骨骼名完全不同
+            // （高模 root/camera/bolt vs LOD base/Barrels/Bolt），没有任何动画控制器绑定其上。
+            // 26.3 把第三人称手持渲染改成世界坐标 poseStack，距离判定恒为 LOD（配置默认 0 = 总是 LOD），
+            // 导致第三人称开火/换弹动画全部丢失。对 THIRD_PERSON context 强制高模以恢复动画。
+            boolean thirdPersonHand = transformType == THIRD_PERSON_RIGHT_HAND
+                    || transformType == THIRD_PERSON_LEFT_HAND;
+            if (thirdPersonHand && useLod) {
+                useLod = false;
+            }
             if (!useLod) {
                 gunModel = gunIndex.getGunModel();
                 gunTexture = gunIndex.getModelTexture();
