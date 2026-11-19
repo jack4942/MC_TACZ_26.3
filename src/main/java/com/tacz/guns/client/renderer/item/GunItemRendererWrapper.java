@@ -385,6 +385,8 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
     public static int devWrapperTpSlotTex;
     public static int devWrapperDisplayMissing;
     public static String devLastTpScale = "";
+    private static final java.util.concurrent.atomic.AtomicBoolean devLiftLogged =
+            new java.util.concurrent.atomic.AtomicBoolean();
 
     @Override
     public void renderByItem(@Nonnull ItemStack stack, @Nonnull ItemDisplayContext transformType, @Nonnull PoseStack poseStack, @Nonnull SubmitNodeCollector collector,
@@ -462,17 +464,6 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
                     }
                 }
             }
-            if (transformType == THIRD_PERSON_RIGHT_HAND || transformType == THIRD_PERSON_LEFT_HAND) {
-                // M88 dev-only：可选放大，用于把「看不见」区分成「位置错」还是「太小/被遮挡」。
-                String boost = System.getProperty("tacz.dev.tpGunBoost");
-                if (boost != null) {
-                    try {
-                        float f = Float.parseFloat(boost);
-                        poseStack.scale(f, f, f);
-                    } catch (NumberFormatException ignored) {
-                    }
-                }
-            }
             // 渲染枪械模型
             float alpha = ItemPreviewRenderContext.alpha();
             RenderType renderType = ItemPreviewRenderContext.isPreview() ? RenderTypes.entityTranslucent(gunTexture) : RenderTypes.entityCutout(gunTexture);
@@ -481,7 +472,22 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
                 devWrapperTpModel++;
                 devLastTpScale = String.valueOf(gunIndex.getTransform().getScale());
             }
-            gunModel.submit(poseStack, stack, transformType, renderType, pPackedLight, pPackedOverlay, 1.0F, 1.0F, 1.0F, alpha, collector);
+            if (Boolean.getBoolean("tacz.dev.tpGunLift") && transformType == THIRD_PERSON_RIGHT_HAND
+                    && System.getProperty("tacz.dev.tpGunOffset") != null
+                    && devLiftLogged.compareAndSet(false, true)) {
+                org.joml.Vector3f p0 = poseStack.last().pose().getTranslation(new org.joml.Vector3f());
+                com.tacz.guns.GunMod.LOGGER.info("[M89] lift applied? final pose=({},{},{})", p0.x, p0.y, p0.z);
+            }
+            // M89 dev-only：把第三人称枪体染成品红，任何品红像素就一定是这把枪。
+            boolean tpDebugTint = Boolean.getBoolean("tacz.dev.tpGunTint")
+                    && (transformType == THIRD_PERSON_RIGHT_HAND || transformType == THIRD_PERSON_LEFT_HAND);
+            if (tpDebugTint) {
+                gunModel.submit(poseStack, stack, transformType, renderType, pPackedLight, pPackedOverlay,
+                        1.0F, 0.0F, 1.0F, alpha, collector);
+            } else {
+                gunModel.submit(poseStack, stack, transformType, renderType, pPackedLight, pPackedOverlay,
+                        1.0F, 1.0F, 1.0F, alpha, collector);
+            }
 
             // 第三人称持枪渲染：捕获枪口世界坐标，触发第三人称枪口粒子
             if (transformType == THIRD_PERSON_RIGHT_HAND) {

@@ -40,8 +40,38 @@ public record BedrockRenderContext(ItemDisplayContext transformType, RenderType 
      * 目标 {@link RenderType} 就是本上下文的渲染类型，所以同一模型的各段几何体会
      * 按提交顺序进入同一个批次，z-order 与旧版一致。
      */
+    /** M89 dev：提交次数 / 引擎真正回调绘制次数（两者不等说明节点被丢弃）。 */
+    public static int devSubmitCalls;
+    public static int devDrawCallbacks;
+    public static int devDrawFirstPerson;
+    public static int devDrawThirdPerson;
+    public static int devLogged;
+    public static String devLastDraw = "";
+    public static final java.util.List<String> devSamples = new java.util.ArrayList<>();
+
     public void submitGeometry(PoseStack poseStack, BiConsumer<PoseStack, VertexConsumer> body) {
+        if (Boolean.getBoolean("tacz.dev.inputDiag")) {
+            devSubmitCalls++;
+        }
         collector.submitCustomGeometry(poseStack, renderType, (pose, builder) -> {
+            if (Boolean.getBoolean("tacz.dev.inputDiag")) {
+                devDrawCallbacks++;
+                if (transformType.firstPerson()) {
+                    devDrawFirstPerson++;
+                } else if (transformType == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+                        || transformType == ItemDisplayContext.THIRD_PERSON_LEFT_HAND) {
+                    devDrawThirdPerson++;
+                    if (devSamples.size() < 6) {
+                        org.joml.Vector3f tr = pose.pose().getTranslation(new org.joml.Vector3f());
+                        org.joml.Vector3f sc = pose.pose().getScale(new org.joml.Vector3f());
+                        String tex = String.valueOf(renderType);
+                        int ti = tex.indexOf("location=");
+                        String shortTex = ti >= 0 ? tex.substring(ti, Math.min(tex.length(), ti + 60)) : tex;
+                        devSamples.add(String.format("pos=(%.2f,%.2f,%.2f) scale=(%.2f,%.2f,%.2f) %s",
+                                tr.x, tr.y, tr.z, sc.x, sc.y, sc.z, shortTex));
+                    }
+                }
+            }
             PoseStack inner = newStack(pose);
             body.accept(inner, builder);
         });
