@@ -103,6 +103,11 @@ public final class IngameAutoEquip {
     private static int stage;
     private static int stageTicks;
     private static String pendingShot;
+    /** M101 dev：资源重载验证的异步句柄与完成 tick（-1 未完成）。 */
+    private static java.util.concurrent.CompletableFuture<Void> m101ReloadFuture;
+    private static int m101ReloadDoneTick = -1;
+    /** M101 dev：重载后 stateLock 解除、重新 ADS 发出的 tick（-1 未发出）。 */
+    private static int m101AimSentTick = -1;
 
     private IngameAutoEquip() {
     }
@@ -234,6 +239,54 @@ public final class IngameAutoEquip {
                 stageTicks = 0;
             }
         } else if (stage == 4) {
+            // M101: 资源重载缓存 bug 验证。ADS 镜片稳定后截图 → 触发完整资源重载 →
+            // 轮询完成 → 重新 ADS → 再截图，证明重载后镜片合成仍正常、旧 AtlasManager
+            // 引用被 close 释放并重建。与 thermalScope 分支互斥，各自独立 dev 开关。
+            if (Boolean.getBoolean("tacz.dev.reloadScope")) {
+                if (stageTicks == 2) {
+                    pendingShot = "m101-reload-before";
+                    GunMod.LOGGER.info("[M101] requesting before-reload lens screenshot");
+                } else if (stageTicks == 8) {
+                    m101ReloadFuture = minecraft.reloadResourcePacks();
+                    GunMod.LOGGER.info("[M101] resource reload requested (reloadResourcePacks)");
+                } else if (m101ReloadDoneTick < 0 && m101ReloadFuture != null && m101ReloadFuture.isDone()) {
+                    m101ReloadDoneTick = stageTicks;
+                    m101ReloadFuture.join();
+                    GunMod.LOGGER.info("[M101] resource reload finished at tick {}", stageTicks);
+                    // 不在这里 aim：资源重载会把枪械状态机重新上锁（stateLock=true），
+                    // 此刻 aim 会在下一 tick 被清掉。等状态锁自然解除后再走真实 ADS。
+                } else if (m101ReloadDoneTick > 0 && m101AimSentTick < 0 && minecraft.player != null) {
+                    // 轮询等 stateLock 解除；重载后 draw 动画需要若干 tick 才走完。
+                    LocalPlayerDataHolder dh = IClientPlayerGunOperator
+                            .fromLocalPlayer(minecraft.player).getDataHolder();
+                    if (!dh.clientStateLock && !dh.isTimedStateLocked()) {
+                        aim(minecraft, true);
+                        m101AimSentTick = stageTicks;
+                        GunMod.LOGGER.info("[M101] stateLock cleared at tick {}, re-ADS sent", stageTicks);
+                    }
+                } else if (m101ReloadDoneTick > 0 && m101AimSentTick < 0
+                        && stageTicks >= m101ReloadDoneTick + 200) {
+                    // 超时兜底：stateLock 若因异常一直不解除，不能让 dev harness 卡死。
+                    GunMod.LOGGER.warn("[M101] stateLock never cleared after reload; skipping after-reload ADS");
+                    aim(minecraft, false);
+                    stage = 5;
+                    stageTicks = 0;
+                } else if (m101AimSentTick > 0 && stageTicks == m101AimSentTick + AIM_DELAY_TICKS) {
+                    probe(minecraft, "after-reload-aim");
+                } else if (m101AimSentTick > 0
+                        && stageTicks == m101AimSentTick + AIM_DELAY_TICKS + ADS_SETTLE_TICKS) {
+                    pendingShot = "m101-reload-after";
+                    GunMod.LOGGER.info("[M101] requesting after-reload lens screenshot");
+                } else if (m101AimSentTick > 0
+                        && stageTicks >= m101AimSentTick + AIM_DELAY_TICKS + ADS_SETTLE_TICKS + 12) {
+                    probe(minecraft, "after-reload-done");
+                    aim(minecraft, false);
+                    stage = 5;
+                    stageTicks = 0;
+                    GunMod.LOGGER.info("[M101] reload verification sequence finished");
+                }
+                return;
+            }
             // M68: ADS 已走真实路径生效，forceLens 兜底彻底移除；镜片由生产门禁
             // ScopeLensComposite#isAim() 自动激活。
             // M69: 同一机位截三张，分离「镜片遮罩」与「倍镜 FOV 放大」两个效果：

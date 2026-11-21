@@ -133,6 +133,11 @@ neoForge {
                 if (project.findProperty("taczThermalScope")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.thermalScope", "true")
                 }
+                // M101: trigger a full resource reload while ADS, then re-ADS and screenshot,
+                // verifying the scope dispatcher's cached AtlasManager is rebuilt, not stale.
+                if (project.findProperty("taczReloadScope")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.reloadScope", "true")
+                }
                 // M94: override the auto-equipped gun's ammo count (default 60) to test
                 // canReload with a partially-empty magazine.
                 project.findProperty("taczEquipAmmo")?.let {
