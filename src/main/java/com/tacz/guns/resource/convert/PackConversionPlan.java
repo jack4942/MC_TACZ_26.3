@@ -8,7 +8,7 @@ import java.util.TreeSet;
 /** Serializable report. Game validation is explicitly separate from format validation. */
 public final class PackConversionPlan {
     public final String sourceVersion = "1.20.1";
-    public final List<String> targetVersions = List.of("1.20.1", "1.21.1");
+    public final List<String> targetVersions;
     public final String source;
     public int baseFiles;
     public int overlayFiles;
@@ -31,7 +31,12 @@ public final class PackConversionPlan {
     private transient int fileChangeStart;
 
     public PackConversionPlan(String source) {
+        this(source, List.of("1.20.1", "1.21.1"));
+    }
+
+    public PackConversionPlan(String source, List<String> targetVersions) {
         this.source = source;
+        this.targetVersions = List.copyOf(targetVersions);
     }
 
     public void error(String file, String path, String code, String message) {

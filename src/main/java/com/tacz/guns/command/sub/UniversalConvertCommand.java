@@ -33,11 +33,20 @@ public final class UniversalConvertCommand {
     private UniversalConvertCommand() { }
 
     public static LiteralArgumentBuilder<CommandSourceStack> get() {
-        return Commands.literal("universal")
+        return build(UniversalPackConverter.ConversionTarget.V1_21_1);
+    }
+
+    /** 26.3 target: writes converted data directly into the base data/ path of a standalone pack. */
+    public static LiteralArgumentBuilder<CommandSourceStack> get263() {
+        return build(UniversalPackConverter.ConversionTarget.V26_3);
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> build(UniversalPackConverter.ConversionTarget conversionTarget) {
+        return Commands.literal(conversionTarget == UniversalPackConverter.ConversionTarget.V26_3 ? "universal263" : "universal")
             .then(Commands.literal("all")
-                .executes(context -> convert(context, false, true))
-                .then(Commands.literal("check").executes(context -> convert(context, false, true)))
-                .then(Commands.literal("export").executes(context -> convert(context, true, true))))
+                .executes(context -> convert(context, false, true, conversionTarget))
+                .then(Commands.literal("check").executes(context -> convert(context, false, true, conversionTarget)))
+                .then(Commands.literal("export").executes(context -> convert(context, true, true, conversionTarget))))
             .then(Commands.argument("pack", StringArgumentType.string())
                 .suggests((context, builder) -> {
                     Path root = FMLPaths.GAMEDIR.get().resolve("tacz");
@@ -51,12 +60,13 @@ public final class UniversalConvertCommand {
                     }
                     return builder.buildFuture();
                 })
-                .executes(context -> convert(context, false, false))
-                .then(Commands.literal("check").executes(context -> convert(context, false, false)))
-                .then(Commands.literal("export").executes(context -> convert(context, true, false))));
+                .executes(context -> convert(context, false, false, conversionTarget))
+                .then(Commands.literal("check").executes(context -> convert(context, false, false, conversionTarget)))
+                .then(Commands.literal("export").executes(context -> convert(context, true, false, conversionTarget))));
     }
 
-    private static int convert(CommandContext<CommandSourceStack> context, boolean export, boolean all) {
+    private static int convert(CommandContext<CommandSourceStack> context, boolean export, boolean all,
+                               UniversalPackConverter.ConversionTarget conversionTarget) {
         CommandSourceStack source = context.getSource();
         String name = all ? "all" : StringArgumentType.getString(context, "pack");
         List<Path> inputs;
@@ -83,7 +93,7 @@ public final class UniversalConvertCommand {
             WORKER.execute(() -> {
                 try {
                     var rules = PackConversionRules.load(FMLPaths.CONFIGDIR.get().resolve("tacz/gunpack-conversion-rules.json"));
-                    var converter = new UniversalPackConverter(registries, versions, rules);
+                    var converter = new UniversalPackConverter(registries, versions, rules, conversionTarget);
                     var summary = GunPackConversionBatch.convert(inputs, converter, output, export, outcome -> {
                         if (outcome.failure() != null) GunMod.LOGGER.error("Gun pack conversion failed for {}", outcome.source(), outcome.failure());
                         source.getServer().execute(() -> report(source, outcome, export));

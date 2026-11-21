@@ -36,6 +36,12 @@ import java.util.zip.ZipOutputStream;
 
 public final class UniversalPackConverter {
     public static final String OVERLAY = "compat_1_21_1";
+
+    /** Conversion output shape. V1_21_1 writes a compat overlay with singular paths and c: tags;
+     *  V26_3 writes the equivalent of the 26.3 default gun pack data (plural paths, forge: tags,
+     *  legacy TaCZ shapes such as recipe_id) directly into the base data/ path. */
+    public enum ConversionTarget { V1_21_1, V26_3 }
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final int MAX_JSON_BYTES = 16 * 1024 * 1024;
     private static final Map<String, String> DIRECTORIES = Map.ofEntries(
@@ -59,15 +65,21 @@ public final class UniversalPackConverter {
     private final LegacyItemStackUpgrader items;
     private final Map<String, String> installedVersions;
     private final PackConversionRules rules;
+    private final ConversionTarget target;
 
     public UniversalPackConverter(HolderLookup.Provider registries, Map<String, String> installedVersions) {
-        this(registries, installedVersions, PackConversionRules.defaults());
+        this(registries, installedVersions, PackConversionRules.defaults(), ConversionTarget.V1_21_1);
     }
 
     public UniversalPackConverter(HolderLookup.Provider registries, Map<String, String> installedVersions, PackConversionRules rules) {
+        this(registries, installedVersions, rules, ConversionTarget.V1_21_1);
+    }
+
+    public UniversalPackConverter(HolderLookup.Provider registries, Map<String, String> installedVersions, PackConversionRules rules, ConversionTarget target) {
         items = new LegacyItemStackUpgrader(registries);
         this.installedVersions = Map.copyOf(installedVersions);
         this.rules = rules;
+        this.target = Objects.requireNonNull(target, "target");
     }
 
     public record Result(PackConversionPlan report, Path reportPath, Path packPath) { }
@@ -77,7 +89,9 @@ public final class UniversalPackConverter {
         if (Files.isDirectory(realSource) && outputDirectory.toAbsolutePath().normalize().startsWith(realSource)) {
             throw new IOException("Conversion output must be outside the source gun pack");
         }
-        PackConversionPlan plan = new PackConversionPlan(source.getFileName().toString());
+        List<String> reportTargets = target == ConversionTarget.V26_3
+            ? List.of("26.3") : List.of("1.20.1", "1.21.1");
+        PackConversionPlan plan = new PackConversionPlan(source.getFileName().toString(), reportTargets);
         plan.rulesSource = rules.source();
         Map<String, byte[]> generated = new TreeMap<>();
         String stem = source.getFileName().toString().replaceFirst("(?i)\\.zip$", "");
@@ -85,8 +99,9 @@ public final class UniversalPackConverter {
         if (Files.isDirectory(realSource) && outputDirectory.toRealPath().startsWith(realSource)) {
             throw new IOException("Conversion output resolves inside the source gun pack");
         }
-        Path reportPath = outputDirectory.resolve(stem + "-universal.report.json");
-        Path packPath = outputDirectory.resolve(stem + "-universal.zip");
+        String suffix = target == ConversionTarget.V26_3 ? "-universal-26.3" : "-universal";
+        Path reportPath = outputDirectory.resolve(stem + suffix + ".report.json");
+        Path packPath = outputDirectory.resolve(stem + suffix + ".zip");
         if (export && Files.exists(packPath)) {
             plan.error("", "$", "OUTPUT_EXISTS", "Output already exists: " + packPath.getFileName());
             return finish(plan, reportPath, null);
@@ -95,19 +110,23 @@ public final class UniversalPackConverter {
             plan.baseFiles = input.files.size();
             JsonObject meta = readObject(required(input, "gunpack.meta.json"));
             Set<String> existingOverlays = prepareMetadata(meta, input, plan);
+            boolean replaceBase = target == ConversionTarget.V26_3;
             if (!plan.hasErrors()) {
                 for (var entry : input.files.entrySet()) {
                     String name = entry.getKey();
                     if (name.equals("gunpack.meta.json") || existingOverlays.contains(name.split("/", 2)[0])) continue;
-                    if (name.startsWith(OVERLAY + "/")) {
+                    if (!replaceBase && name.startsWith(OVERLAY + "/")) {
                         plan.error(name, "$", "OVERLAY_CONFLICT", "Target overlay directory already exists");
                         continue;
                     }
+                    // 26.3 replaces files in place: skip any pre-existing 26.3 output overlay,
+                    // but never skip base assets/data that need conversion.
+                    if (replaceBase && name.startsWith(OVERLAY + "/")) continue;
                     try {
                         plan.beginFile(name);
-                        String target = targetPath(name);
-                        if (!target.equals(name) && input.files.containsKey(target)) {
-                            throw fail("$", "OUTPUT_COLLISION", "Both old and new resource paths exist: " + target);
+                        String dest = pathFor(name);
+                        if (!dest.equals(name) && input.files.containsKey(dest)) {
+                            throw fail("$", "OUTPUT_COLLISION", "Both old and new resource paths exist: " + dest);
                         }
                         convertFile(name, entry.getValue(), generated, plan);
                         if (isLegacyRecipe(name)) plan.convertedRecipes++;
@@ -120,7 +139,7 @@ public final class UniversalPackConverter {
                     }
                 }
             }
-            if (generated.isEmpty() && !plan.hasErrors()) {
+            if (!replaceBase && generated.isEmpty() && !plan.hasErrors()) {
                 JsonObject overlays = meta.getAsJsonObject("overlays");
                 JsonArray entries = overlays.getAsJsonArray("entries");
                 entries.remove(entries.size() - 1);
@@ -154,12 +173,13 @@ public final class UniversalPackConverter {
             GunPackOverlayResolver.resolve(parsed, "1.20.1");
             for (var overlay : parsed.getOverlays().entries()) {
                 existing.add(overlay.directory());
-                if (overlay.directory().equals(OVERLAY) || GunPackOverlayResolver.matches(overlay.minecraft(), "1.21.1")) {
+                if (target == ConversionTarget.V1_21_1
+                        && (overlay.directory().equals(OVERLAY) || GunPackOverlayResolver.matches(overlay.minecraft(), "1.21.1"))) {
                     plan.error("gunpack.meta.json", "$.overlays", "OVERLAY_CONFLICT", "Pack already has a 1.21.1 overlay; refusing to overwrite it");
                 }
             }
         }
-        if (input.files.keySet().stream().anyMatch(name -> name.startsWith(OVERLAY + "/"))) {
+        if (target == ConversionTarget.V1_21_1 && input.files.keySet().stream().anyMatch(name -> name.startsWith(OVERLAY + "/"))) {
             plan.error("gunpack.meta.json", "$.overlays", "OVERLAY_CONFLICT", "Target overlay directory already exists");
         }
         // A source-version overlay would have to be flattened before converting the effective old pack.
@@ -180,24 +200,29 @@ public final class UniversalPackConverter {
             String installed = installedVersions.get(dependency.getKey());
             VersionRange range = VersionRange.createFromVersionSpec(dependency.getValue().getAsString());
             if (installed == null || !range.containsVersion(new DefaultArtifactVersion(installed))) {
-                plan.error("gunpack.meta.json", "$.dependencies." + dependency.getKey(), "DEPENDENCY", "Dependency is unavailable or incompatible on 1.21.1");
+                plan.error("gunpack.meta.json", "$.dependencies." + dependency.getKey(), "DEPENDENCY", "Dependency is unavailable or incompatible on the target version");
             }
         }
-        dependencies.addProperty("minecraft", "[1.20.1],[1.21.1]");
+        dependencies.addProperty("minecraft", target == ConversionTarget.V26_3 ? "[26.3,27)" : "[1.20.1],[1.21.1]");
         meta.add("dependencies", dependencies);
-        JsonObject overlays = meta.has("overlays") ? meta.getAsJsonObject("overlays") : new JsonObject();
-        JsonArray entries = overlays.has("entries") ? overlays.getAsJsonArray("entries") : new JsonArray();
-        JsonObject entry = new JsonObject();
-        entry.addProperty("directory", OVERLAY);
-        entry.addProperty("minecraft", "[1.21.1]");
-        entries.add(entry);
-        overlays.add("entries", entries);
-        meta.add("overlays", overlays);
+        // V26_3 writes converted data directly into the base data/ path, so no overlay entry is
+        // needed (an overlay would be picked up by vanilla's registry loader and reparse legacy
+        // shapes as 26.3 registries -- exactly the M71b failure). V1_21_1 keeps its compat overlay.
+        if (target == ConversionTarget.V1_21_1) {
+            JsonObject overlays = meta.has("overlays") ? meta.getAsJsonObject("overlays") : new JsonObject();
+            JsonArray entries = overlays.has("entries") ? overlays.getAsJsonArray("entries") : new JsonArray();
+            JsonObject entry = new JsonObject();
+            entry.addProperty("directory", OVERLAY);
+            entry.addProperty("minecraft", "[1.21.1]");
+            entries.add(entry);
+            overlays.add("entries", entries);
+            meta.add("overlays", overlays);
+        }
         return existing;
     }
 
     private void convertFile(String name, GunPackInput.Opener source, Map<String, byte[]> generated, PackConversionPlan plan) throws IOException {
-        String target = targetPath(name);
+        String dest = pathFor(name);
         if (!name.endsWith(".json")) {
             if (name.endsWith(".lua") || name.endsWith(".js")) {
                 String script = new String(readLimited(source), StandardCharsets.UTF_8);
@@ -206,13 +231,13 @@ public final class UniversalPackConverter {
                 }
                 plan.warn(name, "$", "SCRIPT_PRESERVED", "Script copied unchanged; review cross-version API compatibility in game");
             }
-            if (!target.equals(name)) {
+            if (!dest.equals(name)) {
                 byte[] bytes = readLimited(source);
                 String text = new String(bytes, StandardCharsets.UTF_8);
                 if (Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+\\{|\\b(tag|SelectedItem)\\s*:\\s*\\{").matcher(text).find()) {
                     throw fail("$", "COMMAND_SYNTAX", "Old item NBT command syntax requires manual migration");
                 }
-                putGenerated(generated, target, bytes);
+                putGenerated(generated, dest, bytes);
             }
             return;
         }
@@ -238,32 +263,27 @@ public final class UniversalPackConverter {
             } else if (local.startsWith("data/blocks/")) {
                 convertTabs(converted.getAsJsonObject(), plan);
             } else if (segments[2].equals("loot_tables") || segments[2].equals("tacz_loot_injectors")) {
-                convertOldPredicates(converted, "$", plan);
+                convertLegacyPredicatesIfNeeded(converted, plan);
                 convertLoot(converted, null, "$", plan);
-                ConversionValidation.validate(LootTable.DIRECT_CODEC, items.ops(), converted, plan, "$");
+                validateTarget(LootTable.DIRECT_CODEC, converted, plan, "$");
             } else if (segments[2].equals("tags")) {
                 convertTagFile(converted.getAsJsonObject(), plan);
             } else if (segments[2].equals("advancements")) {
-                JsonObject advancement = converted.getAsJsonObject();
-                if (advancement.has("display") && advancement.getAsJsonObject("display").has("icon")) {
-                    JsonObject display = advancement.getAsJsonObject("display");
-                    display.add("icon", items.upgrade(display.getAsJsonObject("icon"), plan, "$.display.icon"));
-                    plan.converted("$.display.icon", "upgrade_item_stack");
-                }
-                convertOldPredicates(converted, "$", plan);
-                ConversionValidation.validate(Advancement.CODEC, items.ops(), converted, plan, "$");
+                upgradeAdvancementIcon(converted.getAsJsonObject(), plan);
+                convertLegacyPredicatesIfNeeded(converted, plan);
+                validateTarget(Advancement.CODEC, converted, plan, "$");
             } else if (segments[2].equals("predicates")) {
-                convertOldPredicates(converted, "$", plan);
-                ConversionValidation.validate(LootItemCondition.DIRECT_CODEC, items.ops(), converted, plan, "$");
+                convertLegacyPredicatesIfNeeded(converted, plan);
+                validateTarget(LootItemCondition.DIRECT_CODEC, converted, plan, "$");
             } else if (segments[2].equals("item_modifiers")) {
-                convertOldPredicates(converted, "$", plan);
+                convertLegacyPredicatesIfNeeded(converted, plan);
                 JsonObject wrapper = new JsonObject();
                 JsonArray functions = converted.isJsonArray() ? converted.getAsJsonArray() : new JsonArray();
                 if (!converted.isJsonArray()) functions.add(converted);
                 wrapper.add("functions", functions);
                 convertLoot(wrapper, null, "$", plan);
                 converted = wrapper.get("functions");
-                ConversionValidation.validate(LootItemFunctions.DIRECT_CODEC, items.ops(), converted, plan, "$");
+                validateTarget(LootItemFunctions.DIRECT_CODEC, converted, plan, "$");
             }
             if (converted.isJsonObject()) convertConditions(converted.getAsJsonObject(), "$", plan);
             rejectUnconvertedForge(converted, "$");
@@ -273,8 +293,26 @@ public final class UniversalPackConverter {
                 throw fail("$", "CLIENT_ITEM_ADAPTER", "Client resource contains NBT; its field requires a schema-specific adapter");
             }
         }
-        if (!target.equals(name) || !converted.equals(original)) {
-            putGenerated(generated, target, GSON.toJson(converted).getBytes(StandardCharsets.UTF_8));
+        if (!dest.equals(name) || !converted.equals(original)) {
+            putGenerated(generated, dest, GSON.toJson(converted).getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    /** V26_3 output keeps TaCZ legacy shapes (recipe_id, entity.type, tag predicates) that TaCZ's
+     *  own loader reads; vanilla 26.3 codecs would reject them, so shape validation is skipped.
+     *  Item/component upgrades are still validated by LegacyItemStackUpgrader itself. */
+    private <T> void validateTarget(com.mojang.serialization.Codec<T> codec, JsonElement json,
+                                    PackConversionPlan plan, String path) {
+        if (target == ConversionTarget.V1_21_1) ConversionValidation.validate(codec, items.ops(), json, plan, path);
+    }
+
+    /** Upgrade advancement display icons from item/nbt to components for both targets; the 26.3
+     *  default gun pack stores icons in component form, so this conversion is shared. */
+    private void upgradeAdvancementIcon(JsonObject advancement, PackConversionPlan plan) {
+        if (advancement.has("display") && advancement.getAsJsonObject("display").has("icon")) {
+            JsonObject display = advancement.getAsJsonObject("display");
+            display.add("icon", items.upgrade(display.getAsJsonObject("icon"), plan, "$.display.icon"));
+            plan.converted("$.display.icon", "upgrade_item_stack");
         }
     }
 
@@ -311,7 +349,7 @@ public final class UniversalPackConverter {
                     plan.converted("$.result.components", "upgrade_typed_result_components");
                 }
             } else throw fail("$.result.type", "RESULT_TYPE", "Unknown TACZ recipe result type: " + resultType);
-            ConversionValidation.validate(TableRecipe.CODEC.codec(), items.ops(), recipe, plan, "$");
+            validateTarget(TableRecipe.CODEC.codec(), recipe, plan, "$");
         } else if (VANILLA_RECIPES.contains(type) || type.startsWith("minecraft:crafting_special_")) {
             if (recipe.has("key")) {
                 JsonObject key = recipe.getAsJsonObject("key");
@@ -331,7 +369,7 @@ public final class UniversalPackConverter {
                 recipe.add("result", items.upgrade(oldItem, plan, "$.result"));
                 plan.converted("$.result", "upgrade_item_stack");
             }
-            ConversionValidation.validate(Recipe.CODEC, items.ops(), recipe, plan, "$");
+            validateTarget(Recipe.CODEC, recipe, plan, "$");
         } else throw fail("$.type", "RECIPE_ADAPTER", "Recipe serializer requires an adapter: " + type);
     }
 
@@ -368,7 +406,9 @@ public final class UniversalPackConverter {
         } else if (!type.equals("minecraft:item")) {
             throw fail(path + ".type", "INGREDIENT_ADAPTER", "Ingredient requires an adapter: " + type);
         }
-        if (object.has("tag")) {
+        // V26_3 keeps forge: tags verbatim (both the 1.20.1 source and 26.3 default gun pack use
+        // forge:), so the 1.20.1->1.21.1 c: tag rule table must not be applied.
+        if (object.has("tag") && target == ConversionTarget.V1_21_1) {
             String before = object.get("tag").getAsString();
             PackConversionRules.Rule rule = rule(before, path + ".tag", plan);
             if (rule != null) {
@@ -391,7 +431,7 @@ public final class UniversalPackConverter {
                 plan.converted(path + ".tag", "apply_item_tag_rule");
             }
         }
-        ConversionValidation.validate(Ingredient.CODEC, items.ops(), object, plan, path);
+        validateTarget(Ingredient.CODEC, object, plan, path);
         return object;
     }
 
@@ -526,6 +566,8 @@ public final class UniversalPackConverter {
 
     private PackConversionRules.Rule rule(String id, String path, PackConversionPlan plan) {
         Identifier.parse(id);
+        // V26_3 keeps forge: tags as-is; the c: rule table targets 1.21.1 only.
+        if (target == ConversionTarget.V26_3) return null;
         PackConversionRules.Rule rule = rules.get(id);
         if (rule == null && id.startsWith("forge:")) {
             plan.warn("", path, "UNMAPPED_TAG", "Preserved tag without a mapping; it may be supplied by an optional mod or datapack: " + id);
@@ -551,6 +593,18 @@ public final class UniversalPackConverter {
             if (parts[2].equals("tags") && parts.length == 5) parts[3] = TAG_DIRECTORIES.getOrDefault(parts[3], parts[3]);
         }
         return String.join("/", parts);
+    }
+
+    /** 26.3 keeps plural vanilla-shaped paths (advancements/, recipes/); V1_21_1 flattens to singular. */
+    private String pathFor(String source) {
+        return target == ConversionTarget.V26_3 ? source : targetPath(source);
+    }
+
+    /** 26.3's TaCZ loader still reads the legacy item-predicate shape. A/B evidence:
+     *  the default 26.3 gun pack contains the same `nbt` predicates and zero `predicates`
+     *  wrappers, so rewriting them would break the target contract. */
+    private void convertLegacyPredicatesIfNeeded(JsonElement json, PackConversionPlan plan) {
+        if (target == ConversionTarget.V1_21_1) convertOldPredicates(json, "$", plan);
     }
 
     private static void convertOldPredicates(JsonElement json, String path, PackConversionPlan plan) {
@@ -640,9 +694,10 @@ public final class UniversalPackConverter {
         return false;
     }
 
-    private static void putGenerated(Map<String, byte[]> generated, String target, byte[] bytes) {
-        if (generated.putIfAbsent(OVERLAY + "/" + target, bytes) != null) {
-            throw fail("$", "OUTPUT_COLLISION", "Multiple source files map to " + target);
+    private void putGenerated(Map<String, byte[]> generated, String dest, byte[] bytes) {
+        String key = target == ConversionTarget.V26_3 ? dest : OVERLAY + "/" + dest;
+        if (generated.putIfAbsent(key, bytes) != null) {
+            throw fail("$", "OUTPUT_COLLISION", "Multiple source files map to " + dest);
         }
     }
 
@@ -666,25 +721,43 @@ public final class UniversalPackConverter {
         return bytes;
     }
 
-    private static void writePack(GunPackInput input, JsonObject meta, Map<String, byte[]> generated, Path output) throws IOException {
-        for (String name : generated.keySet()) if (input.files.containsKey(name)) throw new IOException("Generated file conflicts with source: " + name);
+    private void writePack(GunPackInput input, JsonObject meta, Map<String, byte[]> generated, Path output) throws IOException {
+        boolean replaceBase = target == ConversionTarget.V26_3;
+        if (!replaceBase) {
+            for (String name : generated.keySet()) if (input.files.containsKey(name)) throw new IOException("Generated file conflicts with source: " + name);
+        }
         Path temporary = Files.createTempFile(output.getParent(), ".universal-", ".zip.tmp");
         try {
             try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(temporary))) {
+                Set<String> emitted = new HashSet<>();
                 for (var entry : input.files.entrySet()) {
-                    ZipEntry file = new ZipEntry(entry.getKey());
+                    String name = entry.getKey();
+                    // V26_3: converted output replaces the original file at the same path.
+                    if (replaceBase && generated.containsKey(name)) {
+                        ZipEntry file = new ZipEntry(name);
+                        file.setTime(0);
+                        zip.putNextEntry(file);
+                        zip.write(generated.get(name));
+                        zip.closeEntry();
+                        emitted.add(name);
+                        continue;
+                    }
+                    ZipEntry file = new ZipEntry(name);
                     file.setTime(0);
                     zip.putNextEntry(file);
-                    if (entry.getKey().equals("gunpack.meta.json")) zip.write(GSON.toJson(meta).getBytes(StandardCharsets.UTF_8));
+                    emitted.add(name);
+                    if (name.equals("gunpack.meta.json")) zip.write(GSON.toJson(meta).getBytes(StandardCharsets.UTF_8));
                     else try (InputStream stream = entry.getValue().open()) { stream.transferTo(zip); }
                     zip.closeEntry();
                 }
                 for (var entry : generated.entrySet()) {
+                    if (emitted.contains(entry.getKey())) continue;
                     ZipEntry file = new ZipEntry(entry.getKey());
                     file.setTime(0);
                     zip.putNextEntry(file);
                     zip.write(entry.getValue());
                     zip.closeEntry();
+                    emitted.add(entry.getKey());
                 }
             }
             // No REPLACE_EXISTING: an output created concurrently must also remain untouched.

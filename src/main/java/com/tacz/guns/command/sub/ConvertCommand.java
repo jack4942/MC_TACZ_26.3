@@ -16,6 +16,7 @@ public class ConvertCommand {
         LiteralArgumentBuilder<CommandSourceStack> reload = Commands.literal(CONVERT_NAME);
         reload.executes(ConvertCommand::convert);
         reload.then(UniversalConvertCommand.get());
+        reload.then(UniversalConvertCommand.get263());
         return reload;
     }
 
