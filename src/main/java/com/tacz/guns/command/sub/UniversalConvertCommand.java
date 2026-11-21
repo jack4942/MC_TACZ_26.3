@@ -88,7 +88,10 @@ public final class UniversalConvertCommand {
         Path output = FMLPaths.GAMEDIR.get().resolve("tacz-converted");
         var versions = new HashMap<String, String>();
         ModList.get().getMods().forEach(mod -> versions.put(mod.getModId(), mod.getVersion().toString()));
-        var registries = source.registryAccess();
+        // M108: recipe/advancement 属于 RegistryDataLoader.RELOADABLE_REGISTRIES，
+        // registryAccess()（compositeAccess）里查不到 recipe —— 那样「引用了 26.3 已删除配方」
+        // 的进度条件就查不出来，导出的包会在加载期被整包拒绝。
+        var registries = source.getServer() == null ? source.registryAccess() : source.getServer().reloadableRegistries().lookup();
         try {
             WORKER.execute(() -> {
                 try {

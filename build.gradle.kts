@@ -248,6 +248,20 @@ neoForge {
             project.findProperty("taczOnlineProbeTicks")?.let {
                 systemProperty("tacz.dev.onlineProbeTicks", it.toString())
             }
+            // M108: run the 26.3 gun-pack converter on <pack> right after the server starts,
+            // then decode every converted advancement with the real 26.3 codec -- a file that
+            // does not decode rejects the whole data pack at load time.
+            project.findProperty("taczConvertProbe")?.toString()?.takeIf { it.isNotBlank() }?.let {
+                systemProperty("tacz.dev.convertProbe", it)
+            }
+            if (project.findProperty("taczConvertProbeExit")?.toString()?.toBoolean() == true) {
+                systemProperty("tacz.dev.convertProbeExit", "true")
+            }
+            // M108: does the converted custom_data predicate actually match a gun with
+            // attachments installed? A/B against the legacy `tag` shape.
+            if (project.findProperty("taczPredicateProbe")?.toString()?.toBoolean() == true) {
+                systemProperty("tacz.dev.predicateProbe", "true")
+            }
         }
 
         create("data") {

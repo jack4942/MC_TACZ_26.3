@@ -10,8 +10,10 @@ import com.tacz.guns.resource.PackMeta;
 import com.tacz.guns.resource.pojo.data.recipe.TableRecipe;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -66,6 +68,7 @@ public final class UniversalPackConverter {
         "minecraft:smelting", "minecraft:blasting", "minecraft:smoking", "minecraft:campfire_cooking",
         "minecraft:stonecutting", "minecraft:smithing_transform", "minecraft:smithing_trim");
     private final LegacyItemStackUpgrader items;
+    private final HolderLookup.Provider registries;
     private final Map<String, String> installedVersions;
     private final PackConversionRules rules;
     private final ConversionTarget target;
@@ -80,6 +83,7 @@ public final class UniversalPackConverter {
 
     public UniversalPackConverter(HolderLookup.Provider registries, Map<String, String> installedVersions, PackConversionRules rules, ConversionTarget target) {
         items = new LegacyItemStackUpgrader(registries);
+        this.registries = registries;
         this.installedVersions = Map.copyOf(installedVersions);
         this.rules = rules;
         this.target = Objects.requireNonNull(target, "target");
@@ -114,6 +118,7 @@ public final class UniversalPackConverter {
             JsonObject meta = readObject(required(input, "gunpack.meta.json"));
             Set<String> existingOverlays = prepareMetadata(meta, input, plan);
             boolean replaceBase = target == ConversionTarget.V26_3;
+            AdvancementConverter263 advancements = advancementConverter(packRecipes(input.files.keySet()), plan);
             if (!plan.hasErrors()) {
                 for (var entry : input.files.entrySet()) {
                     String name = entry.getKey();
@@ -131,7 +136,7 @@ public final class UniversalPackConverter {
                         if (!dest.equals(name) && input.files.containsKey(dest)) {
                             throw fail("$", "OUTPUT_COLLISION", "Both old and new resource paths exist: " + dest);
                         }
-                        convertFile(name, entry.getValue(), generated, plan);
+                        convertFile(name, entry.getValue(), generated, plan, advancements);
                         if (isLegacyRecipe(name)) plan.convertedRecipes++;
                     } catch (MigrationException e) {
                         if (isLegacyRecipe(name) && !e.code.equals("OUTPUT_COLLISION")) plan.skipRecipe(name, e.path, e.code, e.getMessage());
@@ -224,7 +229,8 @@ public final class UniversalPackConverter {
         return existing;
     }
 
-    private void convertFile(String name, GunPackInput.Opener source, Map<String, byte[]> generated, PackConversionPlan plan) throws IOException {
+    private void convertFile(String name, GunPackInput.Opener source, Map<String, byte[]> generated,
+                             PackConversionPlan plan, AdvancementConverter263 advancements) throws IOException {
         String dest = pathFor(name);
         if (!name.endsWith(".json")) {
             if (name.endsWith(".lua") || name.endsWith(".js")) {
@@ -272,7 +278,12 @@ public final class UniversalPackConverter {
             } else if (segments[2].equals("tags")) {
                 convertTagFile(converted.getAsJsonObject(), plan);
             } else if (segments[2].equals("advancements")) {
-                upgradeAdvancementIcon(converted.getAsJsonObject(), plan);
+                if (target == ConversionTarget.V26_3) {
+                    // 26.3 的 advancement 是注册表元素，走 vanilla codec；旧形状必须整形成 26.3 形状。
+                    advancements.convert(converted.getAsJsonObject(), plan);
+                } else {
+                    upgradeAdvancementIcon(converted.getAsJsonObject(), plan);
+                }
                 convertLegacyPredicatesIfNeeded(converted, plan);
                 validateTarget(Advancement.CODEC, converted, plan, "$");
             } else if (segments[2].equals("predicates")) {
@@ -599,6 +610,34 @@ public final class UniversalPackConverter {
         return name.matches("data/[^/]+/recipes/.+\\.json");
     }
 
+    private AdvancementConverter263 advancementConverter(Set<String> packRecipes, PackConversionPlan plan) {
+        return new AdvancementConverter263(items, id -> packRecipes.contains(id) || recipeInstalled(id),
+            (reference, path) -> tagReference(reference, path, plan));
+    }
+
+    /** 引用 26.3 已删除的配方（如 {@code minecraft:armor_dye}）会让注册表出现 unbound value，
+     *  整份数据包被拒。转换保持配方 id 不变，所以「包内自带」与「当前环境已注册」都算可解析；
+     *  注册表拿不到时放行，避免在专用服务器之外误删条件。 */
+    private boolean recipeInstalled(String id) {
+        Identifier key = Identifier.tryParse(id);
+        if (key == null) return false;
+        return registries.lookup(Registries.RECIPE)
+            .map(lookup -> lookup.get(ResourceKey.create(Registries.RECIPE, key)).isPresent())
+            .orElse(true);
+    }
+
+    /** 枪包自带的配方 id：1.20.1 的 {@code recipes/} 与 26.3 的 {@code recipe/} 都算。 */
+    private static Set<String> packRecipes(Set<String> files) {
+        Set<String> ids = new HashSet<>();
+        for (String name : files) {
+            if (!name.startsWith("data/") || !name.endsWith(".json")) continue;
+            String[] parts = name.split("/", 4);
+            if (parts.length < 4 || !parts[2].equals("recipes") && !parts[2].equals("recipe")) continue;
+            ids.add(parts[1] + ":" + parts[3].substring(0, parts[3].length() - ".json".length()));
+        }
+        return ids;
+    }
+
     public static String targetPath(String source) {
         String[] parts = source.split("/", 5);
         if (parts.length >= 4 && parts[0].equals("data")) {
@@ -647,7 +686,7 @@ public final class UniversalPackConverter {
     }
 
     /** Rewrite only specified attachment fields; full-stack DFU would introduce extra predicate constraints. */
-    private static CompoundTag upgradeCustomPredicate(CompoundTag input, String path, int depth) {
+    static CompoundTag upgradeCustomPredicate(CompoundTag input, String path, int depth) {
         if (depth > 16) throw fail(path, "NBT_PREDICATE", "Embedded predicate nesting exceeds 16 levels");
         CompoundTag output = input.copy();
         for (String key : input.keySet()) {
@@ -792,7 +831,7 @@ public final class UniversalPackConverter {
 
     private static String message(Exception e) { return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(); }
     private static MigrationException fail(String path, String code, String message) { return new MigrationException(path, code, message); }
-    private static final class MigrationException extends IllegalArgumentException {
+    static final class MigrationException extends IllegalArgumentException {
         final String path;
         final String code;
         MigrationException(String path, String code, String message) { super(message); this.path = path; this.code = code; }

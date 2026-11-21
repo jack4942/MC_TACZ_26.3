@@ -29,7 +29,7 @@
               "mainhand": {
                 "items": "tacz:modern_kinetic_gun",
                 "predicates": {
-                  "minecraft:custom_data": "{GunId:\"tacz:hk_mk23\", AttachmentMUZZLE: {tag: {AttachmentId:\"tacz:muzzle_silencer_wraith\"}}, AttachmentLASER: {tag: {AttachmentId:\"tacz:laser_peq6\"}}}"
+                  "minecraft:custom_data": "{AttachmentLASER:{components:{\"minecraft:custom_data\":{AttachmentId:\"tacz:laser_peq6\"}}},AttachmentMUZZLE:{components:{\"minecraft:custom_data\":{AttachmentId:\"tacz:muzzle_silencer_wraith\"}}},GunId:\"tacz:hk_mk23\"}"
                 }
               }
             }

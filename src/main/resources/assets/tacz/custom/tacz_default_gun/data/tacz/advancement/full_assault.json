@@ -25,7 +25,7 @@
           {
             "items": "tacz:modern_kinetic_gun",
             "predicates": {
-              "minecraft:custom_data": "{AttachmentSCOPE: {tag: {}}, AttachmentMUZZLE: {tag: {}}, AttachmentSTOCK: {tag: {}}, AttachmentGRIP: {tag: {}}, AttachmentLASER: {tag: {}}, AttachmentEXTENDED_MAG: {tag: {}}}"
+              "minecraft:custom_data": "{AttachmentEXTENDED_MAG:{components:{\"minecraft:custom_data\":{}}},AttachmentGRIP:{components:{\"minecraft:custom_data\":{}}},AttachmentLASER:{components:{\"minecraft:custom_data\":{}}},AttachmentMUZZLE:{components:{\"minecraft:custom_data\":{}}},AttachmentSCOPE:{components:{\"minecraft:custom_data\":{}}},AttachmentSTOCK:{components:{\"minecraft:custom_data\":{}}}}"
             }
           }
         ]
