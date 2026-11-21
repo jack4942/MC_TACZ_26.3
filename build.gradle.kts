@@ -184,6 +184,16 @@ neoForge {
                     systemProperty("tacz.dev.fpSmokeOnly", "true")
                 }
             }
+            // M105: join a running dedicated server (host:port) for the online-chain probe.
+            // Singleplayer shares the JVM, so the "client rebuilds its gun-pack cache from
+            // the network snapshot" branch never runs there.
+            val quickPlayServer = project.findProperty("taczQuickPlayServer")?.toString()?.takeIf { it.isNotBlank() }
+            if (quickPlayWorld == null && quickPlayServer != null) {
+                programArguments = listOf("--quickPlayMultiplayer", quickPlayServer)
+                systemProperty("tacz.dev.scopeSelfTest", "true")
+                systemProperty("tacz.dev.autoExit", "true")
+                systemProperty("tacz.dev.onlineProbe", "true")
+            }
         }
 
         create("client2") {
@@ -201,6 +211,16 @@ neoForge {
             // 外层 timeout 杀掉（exit 143 / BUILD FAILED），尽管服务端已完整关服。
             // headless 是专用服务器的正确语义，也避免 WToolkit 拉起原生事件循环。
             jvmArguments.add("-Djava.awt.headless=true")
+            // M105: dedicated-server side of the online-chain probe (equip a gun, log the
+            // recipe counts that go into the gun-pack sync, observe authoritative ammo).
+            if (project.findProperty("taczOnlineProbe")?.toString()?.toBoolean() == true) {
+                systemProperty("tacz.dev.onlineProbe", "true")
+            }
+            // Probe window in server ticks; the server keeps ticking while empty
+            // (pause-when-empty-seconds=0), so leave enough time for the client to boot.
+            project.findProperty("taczOnlineProbeTicks")?.let {
+                systemProperty("tacz.dev.onlineProbeTicks", it.toString())
+            }
         }
 
         create("data") {

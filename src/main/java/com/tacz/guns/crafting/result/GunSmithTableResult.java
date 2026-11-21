@@ -125,6 +125,19 @@ public class GunSmithTableResult {
     @Nullable
     private RawGunTableResult raw = null;
 
+    /**
+     * M105: 物化 gun/ammo/attachment 结果需要的注册表视图。
+     *
+     * <p>26.3 把配方提前到 registry 加载阶段，{@code TagsUpdatedEvent.ServerDataLoad} 触发时
+     * 物品的默认组件还没绑定，{@code new ItemStack(...)} 会抛
+     * {@code NullPointerException: Components not bound yet}。旧实现直接让这个异常冒到
+     * {@code EventBus}，服务端会以「Failed to load datapacks」拒绝启动 —— 只要枪包里
+     * 真有配方被读到就必然踩到。现在把 provider 存下来，物化失败时保持挂起，
+     * 之后任意一次 {@link #getResult()} 会重试（与 custom 模板同一套策略）。</p>
+     */
+    @Nullable
+    private HolderLookup.Provider provider = null;
+
     /** M60: 26.3 配方解析期物品默认组件尚未绑定，custom 结果先以模板形式挂起。 */
     @Nullable
     private ItemStackTemplate customTemplate = null;
@@ -149,15 +162,31 @@ public class GunSmithTableResult {
     }
 
     public void init(HolderLookup.Provider provider) {
-        if (raw != null) {
-            GunSmithTableResult result = RawGunTableResult.init(provider, raw);
-            this.result = result.getResult();
-            if (group == null || group.equals(TabConfig.TAB_EMPTY)) {
-                this.group = result.getGroup();
-            }
-            this.raw = null;
-        }
+        this.provider = provider;
+        materializeRaw();
         materializeCustom();
+    }
+
+    /**
+     * 把挂起的 gun/ammo/attachment 结果物化成 ItemStack。
+     * 物品默认组件尚未绑定时保持挂起（26.3 抛 NPE），等下一次 {@link #getResult()} 重试。
+     */
+    private void materializeRaw() {
+        if (raw == null || provider == null) {
+            return;
+        }
+        GunSmithTableResult result;
+        try {
+            result = RawGunTableResult.init(provider, raw);
+        } catch (NullPointerException notBoundYet) {
+            // Components not bound yet —— 保持 raw 挂起，稍后重试。
+            return;
+        }
+        this.result = result.getResult();
+        if (group == null || group.equals(TabConfig.TAB_EMPTY)) {
+            this.group = result.getGroup();
+        }
+        this.raw = null;
     }
 
     /**
@@ -185,6 +214,7 @@ public class GunSmithTableResult {
     }
 
     public ItemStack getResult() {
+        materializeRaw();
         materializeCustom();
         return result;
     }

@@ -37,9 +37,12 @@ import java.util.zip.ZipOutputStream;
 public final class UniversalPackConverter {
     public static final String OVERLAY = "compat_1_21_1";
 
-    /** Conversion output shape. V1_21_1 writes a compat overlay with singular paths and c: tags;
-     *  V26_3 writes the equivalent of the 26.3 default gun pack data (plural paths, forge: tags,
-     *  legacy TaCZ shapes such as recipe_id) directly into the base data/ path. */
+    /** Conversion output shape. Both targets write singular paths and c: tags --
+     *  26.3 loads recipes/advancements/loot tables as registry elements whose directory comes from
+     *  the registry key (`recipe/`, `advancement/`, `loot_table/`), and its NeoForge jar ships
+     *  `data/c/tags/**` with zero `data/forge/**`. V26_3 additionally writes into the base data/
+     *  path (no compat overlay) and keeps TaCZ legacy shapes such as recipe_id. M105 修正：
+     *  此前 26.3 输出沿用复数路径与 forge: 标签，实测 199 条配方一条都进不了注册表。 */
     public enum ConversionTarget { V1_21_1, V26_3 }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -406,9 +409,7 @@ public final class UniversalPackConverter {
         } else if (!type.equals("minecraft:item")) {
             throw fail(path + ".type", "INGREDIENT_ADAPTER", "Ingredient requires an adapter: " + type);
         }
-        // V26_3 keeps forge: tags verbatim (both the 1.20.1 source and 26.3 default gun pack use
-        // forge:), so the 1.20.1->1.21.1 c: tag rule table must not be applied.
-        if (object.has("tag") && target == ConversionTarget.V1_21_1) {
+        if (object.has("tag")) {
             String before = object.get("tag").getAsString();
             PackConversionRules.Rule rule = rule(before, path + ".tag", plan);
             if (rule != null) {
@@ -429,6 +430,18 @@ public final class UniversalPackConverter {
                     object.add("children", children);
                 }
                 plan.converted(path + ".tag", "apply_item_tag_rule");
+            }
+        }
+        if (target == ConversionTarget.V26_3) {
+            // 26.3 的 Ingredient codec 只接受「字符串 / #tag 字符串 / 显式 map」。
+            // 纯 tag / 纯 item 一律压成字符串形式；交集等复杂形状继续走显式 map。
+            if (object.size() == 1 && object.has("tag")) {
+                plan.converted(path, "stringify_tag_ingredient");
+                return new JsonPrimitive("#" + object.get("tag").getAsString());
+            }
+            if (object.size() == 1 && object.has("item")) {
+                plan.converted(path, "stringify_item_ingredient");
+                return new JsonPrimitive(object.get("item").getAsString());
             }
         }
         validateTarget(Ingredient.CODEC, object, plan, path);
@@ -566,8 +579,8 @@ public final class UniversalPackConverter {
 
     private PackConversionRules.Rule rule(String id, String path, PackConversionPlan plan) {
         Identifier.parse(id);
-        // V26_3 keeps forge: tags as-is; the c: rule table targets 1.21.1 only.
-        if (target == ConversionTarget.V26_3) return null;
+        // M105: 26.3 的 NeoForge 通用标签同样在 c: 命名空间（data/forge/ 在 neoforge jar 内 0 文件），
+        // 规则表对两个目标都要应用。
         PackConversionRules.Rule rule = rules.get(id);
         if (rule == null && id.startsWith("forge:")) {
             plan.warn("", path, "UNMAPPED_TAG", "Preserved tag without a mapping; it may be supplied by an optional mod or datapack: " + id);
@@ -595,9 +608,9 @@ public final class UniversalPackConverter {
         return String.join("/", parts);
     }
 
-    /** 26.3 keeps plural vanilla-shaped paths (advancements/, recipes/); V1_21_1 flattens to singular. */
+    /** 26.3 与 1.21.1 一样用单数路径（recipe/、advancement/、loot_table/）；不要再按复数输出。 */
     private String pathFor(String source) {
-        return target == ConversionTarget.V26_3 ? source : targetPath(source);
+        return targetPath(source);
     }
 
     /** 26.3's TaCZ loader still reads the legacy item-predicate shape. A/B evidence:

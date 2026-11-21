@@ -1,0 +1,33 @@
+{
+  "materials": [
+    {
+      "item": "#c:ingots/iron",
+      "count": 16
+    },
+    {
+      "item": "#c:ingots/copper",
+      "count": 12
+    },
+    {
+      "item": "#c:gems/amethyst",
+      "count": 3
+    },
+    {
+      "item": "#c:dusts/redstone",
+      "count": 16
+    },
+    {
+      "item": "#c:dusts/glowstone",
+      "count": 12
+    },
+    {
+      "item": "minecraft:shroomlight",
+      "count": 6
+    }
+  ],
+  "result": {
+    "type": "attachment",
+    "id": "tacz:scope_reap_ir"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

@@ -44,7 +44,13 @@ public class ClientMessagePlayerShoot implements CustomPacketPayload {
     public static void handle(ClientMessagePlayerShoot message, IPayloadContext context) {
         context.enqueueWork(() -> {
             ServerPlayer entity = (ServerPlayer) context.player();
-            IGunOperator.fromLivingEntity(entity).shoot(entity::getXRot, entity::getYRot, message.timestamp, message.chargeProgress);
+            var result = IGunOperator.fromLivingEntity(entity)
+                    .shoot(entity::getXRot, entity::getYRot, message.timestamp, message.chargeProgress);
+            if (Boolean.getBoolean("tacz.dev.onlineProbe")) {
+                // M105 dev: 只有联机链路才需要区分「包没到」与「服务端拒收」。
+                com.tacz.guns.GunMod.LOGGER.info("[M105] server: shoot packet from {} -> {} (ts={})",
+                        entity.getName().getString(), result, message.timestamp);
+            }
         });
     }
 }

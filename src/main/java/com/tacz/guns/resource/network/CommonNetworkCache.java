@@ -50,6 +50,18 @@ public enum CommonNetworkCache implements ICommonResourceProvider {
     /** M53: 客户端收到的枪包配方（26.3 客户端已无原版配方枚举能力）。 */
     public Map<Identifier, GunSmithTableRecipe> gunSmithTableRecipe = new HashMap<>();
 
+    /**
+     * M105: 解析同步配方用的 ops。服务端编码时用的是 {@code RegistryOps}（带注册表），
+     * 客户端若用裸 {@code JsonOps} 解析，带 {@code #tag} 的成分会解析失败 ——
+     * 实测 200 条里只活下来 3 条（全是纯物品成分）。登录时由
+     * {@code ServerMessageSyncGunPack.Client} 换成连接自带的 RegistryOps。
+     */
+    private com.mojang.serialization.DynamicOps<JsonElement> recipeOps = com.mojang.serialization.JsonOps.INSTANCE;
+
+    public void setRecipeOps(com.mojang.serialization.DynamicOps<JsonElement> ops) {
+        this.recipeOps = ops == null ? com.mojang.serialization.JsonOps.INSTANCE : ops;
+    }
+
     @Nullable
     @Override
     public GunData getGunData(Identifier id) {
@@ -241,7 +253,7 @@ public enum CommonNetworkCache implements ICommonResourceProvider {
 
     private java.util.Optional<GunSmithTableRecipe> parseTableRecipe(String json) {
         return TableRecipe.CODEC.codec()
-                .parse(com.mojang.serialization.JsonOps.INSTANCE, CommonAssetsManager.GSON.fromJson(json, JsonElement.class))
+                .parse(recipeOps, CommonAssetsManager.GSON.fromJson(json, JsonElement.class))
                 .result()
                 .map(GunSmithTableRecipe::new);
     }

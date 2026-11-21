@@ -5,6 +5,7 @@ import com.tacz.guns.client.resource.ClientIndexManager;
 import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.network.CommonNetworkCache;
 import com.tacz.guns.resource.network.DataType;
+import com.mojang.serialization.JsonOps;
 import com.tacz.guns.resource.network.GunPackSync;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
@@ -14,6 +15,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -161,6 +163,9 @@ public class ServerMessageSyncGunPack implements CustomPacketPayload {
                     if (!connection.isMemoryConnection()) {
                         CommonAssetsManager.clearInstance();
                     }
+                    // M105: 配方里可能有 #tag 成分，必须用带注册表的 ops 解析。
+                    CommonNetworkCache.INSTANCE.setRecipeOps(
+                            RegistryOps.create(JsonOps.INSTANCE, listener.registryAccess()));
                     CommonNetworkCache.INSTANCE.fromNetwork(cache);
                     // 等待完整快照收齐后再一次性重建索引。
                     ClientIndexManager.reload();
