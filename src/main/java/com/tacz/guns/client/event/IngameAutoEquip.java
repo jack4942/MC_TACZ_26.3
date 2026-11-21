@@ -98,6 +98,8 @@ public final class IngameAutoEquip {
     private static boolean tabIconReported;
     /** M74 dev：时间只钉一次正午。 */
     private static boolean timePinned;
+    /** M102 dev：热源实体夹具只生成一次。 */
+    private static boolean thermalFixtureSpawned;
     private static int ticks;
     /** 0=未装备，1=持枪，2=关臂对照，3=开镜，4=镜片/FOV 对照，5=开火，55=抛壳像素门禁，57=全自动连发对照，6=开火（旧标志位时序对照）。 */
     private static int stage;
@@ -162,6 +164,12 @@ public final class IngameAutoEquip {
                 minecraft.getSingleplayerServer().getCommands()
                         .performPrefixedCommand(minecraft.getSingleplayerServer().createCommandSourceStack(), "time set noon");
                 GunMod.LOGGER.info("[M74] world time pinned to noon");
+            }
+            // M102 dev：在玩家视线前方生成一只静止的牛作为热源实体，验证热成像轮廓。
+            if (Boolean.getBoolean("tacz.dev.thermalFixture") && !thermalFixtureSpawned
+                    && minecraft.getSingleplayerServer() != null && minecraft.player != null) {
+                thermalFixtureSpawned = true;
+                spawnThermalFixture(minecraft);
             }
             if (!diagPrinted && minecraft.player != null && minecraft.level != null) {
                 diagPrinted = true;
@@ -910,6 +918,28 @@ public final class IngameAutoEquip {
             player.inventoryMenu.broadcastChanges();
             GunMod.LOGGER.info("[M82] pegboard in hotbar slot {}: dyed={}", slot, dyed);
         });
+    }
+
+    /**
+     * M102 dev：在玩家视线前方约 5 格生成一只静止的牛（LivingEntity=热源）作为热成像载体。
+     * 走服务端命令通道，不碰产品逻辑。
+     */
+    private static void spawnThermalFixture(Minecraft minecraft) {
+        IntegratedServer server = minecraft.getSingleplayerServer();
+        if (server == null || minecraft.player == null) {
+            return;
+        }
+        net.minecraft.world.phys.Vec3 look = minecraft.player.getLookAngle();
+        net.minecraft.world.phys.Vec3 eye = minecraft.player.getEyePosition();
+        // 放在视线正前方 12 格：倍镜会放大，太近会让牛占满整个镜孔无法辨认轮廓。
+        double x = eye.x + look.x * 12.0;
+        double y = eye.y + look.y * 12.0;
+        double z = eye.z + look.z * 12.0;
+        String cmd = String.format(java.util.Locale.ROOT,
+                "summon minecraft:cow %.2f %.2f %.2f {NoAI:1b,Invulnerable:1b,Silent:1b}", x, y, z);
+        server.execute(() -> server.getCommands().performPrefixedCommand(
+                server.createCommandSourceStack(), cmd));
+        GunMod.LOGGER.info("[M102] thermal fixture summoned: {}", cmd);
     }
 
     private static void equip(Minecraft minecraft) {

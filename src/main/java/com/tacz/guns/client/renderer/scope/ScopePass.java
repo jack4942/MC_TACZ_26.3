@@ -139,6 +139,14 @@ public final class ScopePass {
         QUEUE.clear();
     }
 
+    /**
+     * M102：把任意 {@link SubmitNodeStorage} 备成可绘制的 frame（供热成像离屏 pass 复用同一 dispatcher）。
+     * 调用方负责 try-with-resources 关闭返回的 PreparedFrame。
+     */
+    public static FeatureRenderDispatcher.PreparedFrame prepare(SubmitNodeStorage storage) {
+        return dispatcher().prepareFrame(storage);
+    }
+
     private static FeatureRenderDispatcher dispatcher() {
         if (dispatcher == null) {
             Minecraft minecraft = Minecraft.getInstance();

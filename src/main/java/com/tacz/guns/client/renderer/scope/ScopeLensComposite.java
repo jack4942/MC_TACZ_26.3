@@ -16,6 +16,7 @@ import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.client.resource.pojo.display.attachment.ScopeLensConfig;
@@ -75,6 +76,14 @@ public final class ScopeLensComposite {
             .build();
 
     /**
+     * M102：第二 sampler（热成像 target），保留 shader 里 InSampler/ThermalSampler 命名。
+     * 用独立 layout 而非 {@code BindGroupLayouts.IN_SAMPLER}，避免改动现有 InSampler 绑定。
+     */
+    private static final BindGroupLayout THERMAL_SAMPLER = BindGroupLayout.builder()
+            .withUniform("ThermalSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .build();
+
+    /**
      * 全屏合成管线。刻意不带 {@code GLOBALS_SNIPPET}：本 shader 不用 {@code Globals}，
      * 也不调用 {@code RenderSystem.bindDefaultUniforms(pass)}，与原版
      * {@code RenderPipelines.INTEGRATE_DEPTH} 的形状完全一致。
@@ -84,6 +93,7 @@ public final class ScopeLensComposite {
             .withVertexShader("core/screenquad")
             .withFragmentShader(FRAGMENT_SHADER)
             .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
+            .withBindGroupLayout(THERMAL_SAMPLER)
             .withBindGroupLayout(LENS_INFO)
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .withColorTargetState(ColorTargetState.DEFAULT)
@@ -101,6 +111,8 @@ public final class ScopeLensComposite {
     private static boolean degradeReported;
     /** 只在 dev 自检下打一次，证明通道真的被激活过。 */
     private static boolean activationLogged;
+    /** M102 dev：热 target 渲染日志只打一次。 */
+    private static boolean thermalRenderLogged;
     /** M67 定位用：ADS 期间只打前几条门禁状态，避免每帧刷屏。 */
     private static boolean activateLogged;
     private static int aimDiagCount;
@@ -194,7 +206,22 @@ public final class ScopeLensComposite {
         sceneCopy.copyColorFrom(main);
 
         GpuBuffer ubo = ensureUbo();
-        writeUbo(ubo, width, height, config);
+
+        // M102：本帧若开启热成像采集，先把热源几何画进离屏 target，再当第二 sampler 采样。
+        boolean thermalReady = false;
+        GpuTextureView thermalView = null;
+        if (thermalActive()) {
+            thermalReady = ThermalRenderer.render(ThermalCapture.heatStorage());
+            if (thermalReady) {
+                thermalView = ThermalRenderer.view();
+                thermalReady = thermalView != null;
+            }
+            if (Boolean.getBoolean("tacz.dev.thermalScope") && !thermalRenderLogged) {
+                thermalRenderLogged = true;
+                GunMod.LOGGER.info("[M102] thermal target rendered: ready={}", thermalReady);
+            }
+        }
+        writeUbo(ubo, width, height, config, thermalReady);
 
         GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         try (RenderPass pass = RenderSystem.getDevice()
@@ -203,10 +230,28 @@ public final class ScopeLensComposite {
                         main.getColorTextureView(), Optional.empty(),
                         main.getDepthTextureView(), OptionalDouble.empty())) {
             pass.setUniform("InSampler", sceneCopy.getColorTextureView(), sampler);
+            // M102：第二 sampler 必须始终绑定（即便未就绪，绑一张占位纹理避免 Missing uniform）。
+            // 未就绪时 Time.y=0，shader 不会采样它。
+            pass.setUniform("ThermalSampler",
+                    thermalReady ? thermalView : sceneCopy.getColorTextureView(), ThermalRenderer.sampler());
             pass.setUniform("ScopeLens", ubo);
             pass.setPipeline(RenderSystem.getCompiledPipeline(LENS_PIPELINE));
             pass.draw(3, 1, 0, 0);
         }
+    }
+
+    /**
+     * M102：本帧是否需要热成像采集。判定与 writeUbo 的 VisionMode 同源（dev 覆盖优先），
+     * 供帧首钩子开启几何截留。要求已登记镜片配置。
+     */
+    public static boolean thermalActive() {
+        if (active == null || Boolean.getBoolean("tacz.dev.noLens")) {
+            return false;
+        }
+        int forcedMode = Integer.getInteger("tacz.dev.forceVisionMode", -1);
+        ScopeVisionMode mode = forcedMode >= 0 && forcedMode <= 5
+                ? ScopeVisionMode.values()[forcedMode] : active.getVisionMode();
+        return mode.isThermal();
     }
 
     private static GpuBuffer ensureUbo() {
@@ -216,7 +261,7 @@ public final class ScopeLensComposite {
         return lensUbo;
     }
 
-    private static void writeUbo(GpuBuffer ubo, int width, int height, ScopeLensConfig config) {
+    private static void writeUbo(GpuBuffer ubo, int width, int height, ScopeLensConfig config, boolean thermalReady) {
         // 屏幕空间的解析椭圆：纵向半径取 0.48，横向按宽高比换算，保证屏幕上是个正圆。
         float radiusY = 0.48f;
         float radiusX = radiusY * (float) height / (float) width;
@@ -239,7 +284,7 @@ public final class ScopeLensComposite {
                             config.getEdgeWidth(), config.getVignetteStrength())
                     .putVec4(config.getVignetteWidth(), visionMode,
                             config.getVisionGain(), config.getVisionNoise())
-                    .putVec4(sensorTime, 0.0f, 0.0f, 0.0f)
+                    .putVec4(sensorTime, thermalReady ? 1.0f : 0.0f, 0.0f, 0.0f)
                     .get();
             RenderSystem.getDevice().createCommandEncoder().writeToBuffer(ubo.slice(), data);
         }
@@ -256,5 +301,6 @@ public final class ScopeLensComposite {
             lensUbo = null;
         }
         active = null;
+        ThermalRenderer.close();
     }
 }

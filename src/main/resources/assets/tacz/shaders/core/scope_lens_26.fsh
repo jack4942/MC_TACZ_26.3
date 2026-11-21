@@ -7,9 +7,12 @@
 //   ShaderInstance.safeGetUniform 的一堆 uniform -> std140 UBO ScopeLens(bind group 0, slot 1)
 //   ContourReady/Sampler2 轮廓解析、Sampler1 热成像 -> A4 待重建，本版走解析椭圆退化分支。
 // M100: VisionMode>=3 的热成像视觉层已接回 —— 场景亮度作温度代理，三种调色板
-//   （白热/黑热/铁红 IRONBOW）。真·实体温度重绘 target 仍属 A4 后续片。
+//   （白热/黑热/铁红 IRONBOW）。
+// M102: 真·实体热源采样 —— ThermalSampler 是实体按热源重绘的二值 silhouette，
+//   Time.y=1 时优先用它（热源=白），否则降级到 M100 的场景亮度代理。
 
 uniform sampler2D InSampler;
+uniform sampler2D ThermalSampler;
 
 layout(std140) uniform ScopeLens {
     vec4 Screen;   // width, height, 1/width, 1/height
@@ -93,13 +96,23 @@ void main() {
         vec3 phosphor = mode == 1 ? vec3(0.18, 1.0, 0.28) : vec3(0.82, 0.94, 1.0);
         color = phosphor * signal;
     } else if (mode >= 3) {
-        // M100: 热成像视觉层。场景亮度作温度代理（真·实体温度 target 属 A4 后续片），
-        // 经增益拉伸 + 噪点后套三种调色板：
-        //   3 = THERMAL_WHITE_HOT（冷背景、亮目标）
-        //   4 = THERMAL_BLACK_HOT（亮背景、暗目标）
-        //   5 = THERMAL_IRONBOW  （深紫冷背景、红黄白目标）
-        float heat = 1.0 - exp(-pow(max(luminance(scene), 0.0), 0.62) * lens.Vision.z);
-        heat = clamp(heat + grain() * lens.Vision.w, 0.0, 1.0);
+        // M102: 真·实体热源优先。热 target 里热源 silhouette=白、背景=透明，
+        // 采样屏幕空间同一 uv；Time.y 表示 target 本帧就绪。
+        float heat;
+        if (lens.Time.y > 0.5) {
+            float source = texture(ThermalSampler, clampUv(sampleUv)).a;
+            // 用 3x3 邻域轻微扩散，避免二值边缘过硬导致的锯齿（小半径）。
+            vec2 px = lens.Screen.zw * 1.5;
+            source = max(source, texture(ThermalSampler, clampUv(sampleUv + vec2( px.x, 0.0))).a);
+            source = max(source, texture(ThermalSampler, clampUv(sampleUv + vec2(-px.x, 0.0))).a);
+            source = max(source, texture(ThermalSampler, clampUv(sampleUv + vec2(0.0,  px.y))).a);
+            source = max(source, texture(ThermalSampler, clampUv(sampleUv + vec2(0.0, -px.y))).a);
+            heat = clamp(source + grain() * lens.Vision.w * 0.5, 0.0, 1.0);
+        } else {
+            // M100 降级：场景亮度作温度代理。
+            heat = 1.0 - exp(-pow(max(luminance(scene), 0.0), 0.62) * lens.Vision.z);
+            heat = clamp(heat + grain() * lens.Vision.w, 0.0, 1.0);
+        }
         if (mode == 3) {
             color = vec3(heat);                 // 白热：越热越白
         } else if (mode == 4) {

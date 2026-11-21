@@ -1,8 +1,10 @@
 package com.tacz.guns.client.event;
 
 import com.tacz.guns.GunMod;
+import com.tacz.guns.client.renderer.scope.ScopeLensComposite;
 import com.tacz.guns.client.renderer.scope.ScopeLensRenderer;
 import com.tacz.guns.client.renderer.scope.ScopePass;
+import com.tacz.guns.client.renderer.scope.ThermalCapture;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -56,6 +58,10 @@ public final class ScopeFrameEvent {
     @SubscribeEvent
     public static void onFramePre(RenderFrameEvent.Pre event) {
         HandPassState.setInHandPass(false);
+        // M102：在 beginFrame 清空 active 之前，用上一帧登记的镜片配置决定本帧是否
+        // 开启热源几何截留（实体渲染发生在 Pre 之后、手部镜片登记之前）。
+        boolean captureThermal = ScopeLensComposite.thermalActive();
+        ThermalCapture.beginFrame(captureThermal);
         ScopeLensRenderer.beginFrame();
         if (!preLogged) {
             preLogged = true;

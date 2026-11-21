@@ -138,6 +138,10 @@ neoForge {
                 if (project.findProperty("taczReloadScope")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.reloadScope", "true")
                 }
+                // M102: summon a static cow in front of the player as a heat-source fixture.
+                if (project.findProperty("taczThermalFixture")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.thermalFixture", "true")
+                }
                 // M94: override the auto-equipped gun's ammo count (default 60) to test
                 // canReload with a partially-empty magazine.
                 project.findProperty("taczEquipAmmo")?.let {

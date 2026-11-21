@@ -14,6 +14,8 @@
     "client.AbstractButtonMixin",
     "client.CameraMixin",
     "client.CreativeModeInventoryScreenMixin",
+    "client.EntityRenderDispatcherMixin",
+    "client.EntityRenderStateMixin",
     "client.GameRendererMixin",
     "client.HumanoidModelMixin",
     "client.LanguageMixin",
