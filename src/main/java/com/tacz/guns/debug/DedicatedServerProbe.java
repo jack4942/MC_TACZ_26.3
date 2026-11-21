@@ -211,6 +211,14 @@ public final class DedicatedServerProbe {
             GunMod.LOGGER.info("[M105] server: ammo {} -> {} (shot accepted, gun={})",
                     previous, ammo, gun.getGunId(main));
         }
+        // M107: 双人同服要跑几分钟，弹匣只有 30 发；低于 20 就补满，
+        // 让两个客户端都能持续开火（补弹本身也是一次服务端权威写入）。
+        if (ammo <= 20) {
+            gun.setCurrentAmmoCount(main, 30);
+            lastAmmo.put(player.getUUID(), 30);
+            GunMod.LOGGER.info("[M107] server: refilled ammo for '{}' ({} -> 30)",
+                    player.getName().getString(), ammo);
+        }
     }
 
     private static int countTableRecipes(MinecraftServer server) {

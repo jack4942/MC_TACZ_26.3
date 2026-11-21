@@ -194,16 +194,39 @@ neoForge {
             val quickPlayServer = project.findProperty("taczQuickPlayServer")?.toString()?.takeIf { it.isNotBlank() }
             if (quickPlayWorld == null && quickPlayServer != null) {
                 programArguments = listOf("--quickPlayMultiplayer", quickPlayServer)
-                systemProperty("tacz.dev.scopeSelfTest", "true")
+                // M107: 联机探针不需要 IngameAutoEquip 的截图夹具 —— 那套夹具跑完会
+                // 自己 stop()，双人测试里先到的客户端会提前掉线。
                 systemProperty("tacz.dev.autoExit", "true")
                 systemProperty("tacz.dev.onlineProbe", "true")
+                project.findProperty("taczClientProbeRepeat")?.toString()?.toBoolean()?.let {
+                    if (it) systemProperty("tacz.dev.clientProbeRepeat", "true")
+                }
+                project.findProperty("taczClientProbeExitTick")?.toString()?.let {
+                    systemProperty("tacz.dev.clientProbeExitTick", it)
+                }
             }
         }
 
         create("client2") {
             client()
             gameDirectory = file("run/client_b")
-            programArguments = listOf("--username", "mayday_memory")
+            val args = mutableListOf("--username", "mayday_memory")
+            // M107: second online client. Two players on one dedicated server is the
+            // only way to see whether per-player authoritative state (ammo, draw state,
+            // gun-pack sync) stays isolated.
+            val quickPlayServer2 = project.findProperty("taczQuickPlayServer")?.toString()?.takeIf { it.isNotBlank() }
+            if (quickPlayServer2 != null && project.findProperty("taczClient2Probe")?.toString()?.toBoolean() == true) {
+                args.addAll(listOf("--quickPlayMultiplayer", quickPlayServer2))
+                systemProperty("tacz.dev.autoExit", "true")
+                systemProperty("tacz.dev.onlineProbe", "true")
+                project.findProperty("taczClientProbeRepeat")?.toString()?.toBoolean()?.let {
+                    if (it) systemProperty("tacz.dev.clientProbeRepeat", "true")
+                }
+                project.findProperty("taczClientProbeExitTick")?.toString()?.let {
+                    systemProperty("tacz.dev.clientProbeExitTick", it)
+                }
+            }
+            programArguments = args
         }
 
         create("server") {

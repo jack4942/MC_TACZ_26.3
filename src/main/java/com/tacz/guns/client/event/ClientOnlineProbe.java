@@ -32,7 +32,9 @@ public final class ClientOnlineProbe {
     private static final int FIRE_START_TICK = 120;
     private static final int FIRE_STOP_TICK = 140;
     private static final int REPORT2_TICK = 180;
-    private static final int EXIT_TICK = 220;
+    private static final int EXIT_TICK = Integer.getInteger("tacz.dev.clientProbeExitTick", 220);
+    /** M107：双客户端同服时，先到的那个要活到后到的那个开完枪，所以允许「周期开火 + 不退出」。 */
+    private static final boolean REPEAT_FIRE = Boolean.getBoolean("tacz.dev.clientProbeRepeat");
 
     private static int ticks;
     private static boolean reported;
@@ -53,7 +55,9 @@ public final class ClientOnlineProbe {
         ticks++;
         if (ticks == 1) {
             ServerData server = minecraft.getCurrentServer();
-            GunMod.LOGGER.info("[M105] client: joined level={} memoryConnection={} server={}",
+            // M107: 双客户端同服时日志要能分清是谁。
+            GunMod.LOGGER.info("[M105] client '{}': joined level={} memoryConnection={} server={}",
+                    minecraft.player.getName().getString(),
                     minecraft.level.dimension().identifier(),
                     minecraft.getConnection().getConnection().isMemoryConnection(),
                     server == null ? "<singleplayer>" : server.ip);
@@ -67,6 +71,11 @@ public final class ClientOnlineProbe {
             var operator = com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator
                     .fromLocalPlayer(minecraft.player);
             GunMod.LOGGER.info("[M105] client: direct shoot() -> {} (aim={})", operator.shoot(), operator.isAim());
+        } else if (REPEAT_FIRE && ticks > FIRE_START_TICK && ticks % 60 == 0) {
+            var operator = com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator
+                    .fromLocalPlayer(minecraft.player);
+            GunMod.LOGGER.info("[M107] client '{}': periodic shoot() -> {} (tick {})",
+                    minecraft.player.getName().getString(), operator.shoot(), ticks);
         } else if (ticks == FIRE_STOP_TICK) {
             ShootKey.shootControllerTick(false);
         } else if (ticks == 150) {
@@ -89,8 +98,9 @@ public final class ClientOnlineProbe {
         ItemStack main = Minecraft.getInstance().player.getMainHandItem();
         IGun gun = IGun.getIGunOrNull(main);
         int ammo = gun == null ? -1 : gun.getCurrentAmmoCount(main);
-        GunMod.LOGGER.info("[M105] client[{}]: cache guns={} ammo={} attachments={} blocks={} "
+        GunMod.LOGGER.info("[M105] client '{}'[{}]: cache guns={} ammo={} attachments={} blocks={} "
                         + "networkRecipes={} indexAll={} | mainHand={} ammoInGun={}",
+                Minecraft.getInstance().player.getName().getString(),
                 phase, cache.gunIndex.size(), cache.ammoIndex.size(), cache.attachmentIndex.size(),
                 cache.blockIndex.size(), cache.gunSmithTableRecipe.size(), indexAll,
                 gun == null ? "<not-a-gun>" : gun.getGunId(main), ammo);
