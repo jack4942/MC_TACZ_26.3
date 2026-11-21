@@ -21,8 +21,6 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
 
 import org.jetbrains.annotations.Nullable;
@@ -30,7 +28,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** 第一人称粒子系统管理器（26.3 版）。局部空间粒子随模型空间渲染。 */
-@OnlyIn(Dist.CLIENT)
 public class FirstPersonParticleSystem {
     private final List<ParticleEmitterInstance> mainEmitters = new ArrayList<>();
     private final List<ParticleEmitterInstance> offEmitters = new ArrayList<>();

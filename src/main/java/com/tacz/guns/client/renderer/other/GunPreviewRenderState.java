@@ -3,8 +3,6 @@ package com.tacz.guns.client.renderer.other;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -23,7 +21,6 @@ import org.jspecify.annotations.Nullable;
  * 1.20.1 的工作台用 70（那套 {@code renderStatic} 吃的是 1/16 单位烘焙模型）；26.3 的 PiP
  * 喂的是 TaCZ 的 block 单位几何，实测 30 时一把 AK 正好铺满 128x99 预览框，故默认取 30。
  */
-@OnlyIn(Dist.CLIENT)
 public record GunPreviewRenderState(ItemStack stack, float yawDegrees, float pitchDegrees,
                                     int x0, int y0, int x1, int y1, float zoom,
                                     @Nullable ScreenRectangle scissorArea) implements PictureInPictureRenderState {

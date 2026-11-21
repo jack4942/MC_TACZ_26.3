@@ -5,8 +5,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.function.BiConsumer;
 
@@ -21,7 +19,6 @@ import java.util.function.BiConsumer;
  * 不可变上下文向下传递，所有绘制都经 {@link #submitGeometry} 进入同一个
  * 提交节点。
  */
-@OnlyIn(Dist.CLIENT)
 public record BedrockRenderContext(ItemDisplayContext transformType, RenderType renderType,
                                    int light, int overlay,
                                    float red, float green, float blue, float alpha,

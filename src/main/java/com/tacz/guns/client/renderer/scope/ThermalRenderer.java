@@ -19,8 +19,6 @@ import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Vector4f;
 import org.joml.Vector4fc;
 
@@ -35,7 +33,6 @@ import java.util.OptionalDouble;
  * 结构照抄原版 entity outline（自建 target + RenderPass + FeatureRenderDispatcher），
  * 管线基于 {@code ENTITY_CUTOUT} 换自研白色片元着色器（顶点格式 DefaultVertexFormat.ENTITY 不变）。
  */
-@OnlyIn(Dist.CLIENT)
 public final class ThermalRenderer {
     private static final Vector4fc ZERO_CLEAR_COLOR = new Vector4f(0.0F);
     private static final Identifier THERMAL_FRAGMENT =

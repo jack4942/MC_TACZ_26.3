@@ -15,8 +15,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.ARGB;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -25,7 +23,6 @@ import org.joml.Vector4f;
 import org.jetbrains.annotations.Nullable;
 
 /** Billboard quad 构建工具（26.3 两阶段版）。 */
-@OnlyIn(Dist.CLIENT)
 public final class BillboardHelper {
 
     private static final Matrix4f TEMP_POSE = new Matrix4f();

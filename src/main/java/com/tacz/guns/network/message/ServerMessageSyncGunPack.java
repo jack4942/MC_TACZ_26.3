@@ -17,8 +17,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.Identifier;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
@@ -102,7 +100,6 @@ public class ServerMessageSyncGunPack implements CustomPacketPayload {
         return part;
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static void clearPendingSync() {
         RECEIVER.clear();
     }

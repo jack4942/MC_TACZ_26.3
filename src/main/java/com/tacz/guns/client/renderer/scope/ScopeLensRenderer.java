@@ -1,7 +1,5 @@
 package com.tacz.guns.client.renderer.scope;
 
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * 瞄准镜片协调器。
@@ -26,7 +24,6 @@ import net.neoforged.api.distmarker.OnlyIn;
  * 再 {@link ScopeLensComposite#render()} 采样整帧颜色做合成 —— 两者都在
  * {@code renderItemInHand} 的 RETURN 之后、2D HUD 之前。
  */
-@OnlyIn(Dist.CLIENT)
 public final class ScopeLensRenderer {
 
     private ScopeLensRenderer() {

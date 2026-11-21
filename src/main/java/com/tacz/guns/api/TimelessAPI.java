@@ -23,15 +23,12 @@ import com.tacz.guns.resource.index.CommonSlotAdapterIndex;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 public final class TimelessAPI {
-    @OnlyIn(Dist.CLIENT)
     public static Optional<GunDisplayInstance> getGunDisplay(ItemStack stack) {
         if (stack.getItem() instanceof IGun iGun) {
             Identifier gunId = iGun.getGunId(stack);
@@ -48,12 +45,10 @@ public final class TimelessAPI {
         return Optional.empty();
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static Optional<ClientGunIndex> getClientGunIndex(Identifier gunId) {
         return Optional.ofNullable(ClientIndexManager.GUN_INDEX.get(gunId));
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static Optional<GunDisplayInstance> getGunDisplay(Identifier displayId, Identifier fallbackGunId) {
         if (displayId == null || displayId.equals(DefaultAssets.DEFAULT_GUN_DISPLAY_ID)) {
             return getClientGunIndex(fallbackGunId).map(ClientGunIndex::getDefaultDisplay);
@@ -66,12 +61,10 @@ public final class TimelessAPI {
         return Optional.of(instance);
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static Optional<ClientAttachmentIndex> getClientAttachmentIndex(Identifier attachmentId) {
         return Optional.ofNullable(ClientIndexManager.ATTACHMENT_INDEX.get(attachmentId));
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static Optional<ClientAttachmentVariantIndex> getClientAttachmentVariantIndex(ItemStack attachment) {
         Identifier variantId = com.tacz.guns.util.VariantHelper.getVariant(attachment);
         if (variantId == null) {
@@ -91,47 +84,38 @@ public final class TimelessAPI {
         return Optional.ofNullable(ClientIndexManager.ATTACHMENT_VARIANT_INDEX.get(variantId));
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static Optional<ClientAttachmentVariantIndex> getClientAttachmentVariantIndex(Identifier variantId) {
         return Optional.ofNullable(ClientIndexManager.ATTACHMENT_VARIANT_INDEX.get(variantId));
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static Optional<ClientSlotAdapterIndex> getClientSlotAdapterIndex(Identifier adapterId) {
         return Optional.ofNullable(ClientIndexManager.SLOT_ADAPTER_INDEX.get(adapterId));
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static Optional<ClientAmmoIndex> getClientAmmoIndex(Identifier ammoId) {
         return Optional.ofNullable(ClientIndexManager.AMMO_INDEX.get(ammoId));
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static Optional<ClientBlockIndex> getClientBlockIndex(Identifier blockId) {
         return Optional.ofNullable(ClientIndexManager.BLOCK_INDEX.get(blockId));
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static Set<Map.Entry<Identifier, ClientGunIndex>> getAllClientGunIndex() {
         return ClientIndexManager.getAllGuns();
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static Set<Map.Entry<Identifier, ClientAmmoIndex>> getAllClientAmmoIndex() {
         return ClientIndexManager.getAllAmmo();
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static Set<Map.Entry<Identifier, ClientAttachmentIndex>> getAllClientAttachmentIndex() {
         return ClientIndexManager.getAllAttachments();
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static Set<Map.Entry<Identifier, ClientAttachmentVariantIndex>> getAllClientAttachmentVariantIndex() {
         return ClientIndexManager.getAllAttachmentVariants();
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static Set<Map.Entry<Identifier, ClientSlotAdapterIndex>> getAllClientSlotAdapterIndex() {
         return ClientIndexManager.getAllSlotAdapters();
     }

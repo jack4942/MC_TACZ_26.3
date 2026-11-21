@@ -40,7 +40,7 @@ public final class PackConversionPlan {
     }
 
     public void error(String file, String path, String code, String message) {
-        diagnostics.add(new Diagnostic("error", file, path, code, message));
+        diagnostics.add(new Diagnostic("error", file.isEmpty() ? currentFile : file, path, code, message));
     }
 
     public void warn(String file, String path, String code, String message) {

@@ -13,8 +13,6 @@ import com.maydaymemory.mae.basic.PoseBuilder;
 import com.maydaymemory.mae.basic.Skeleton;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -100,7 +98,6 @@ public abstract class BoneTreeInstance implements Skeleton {
      * Callers retain responsibility for matching {@link PoseStack#pushPose()} and
      * {@link PoseStack#popPose()} calls.
      */
-    @OnlyIn(Dist.CLIENT)
     public void mulGlobalTransform(PoseStack poseStack, int index) {
         poseStack.last().pose().mul(getGlobalTransform(index));
         poseStack.last().normal().mul(getGlobalNormal(index));
@@ -111,7 +108,6 @@ public abstract class BoneTreeInstance implements Skeleton {
      * This is intended for rendering that bone through an existing {@code renderBone(...)}
      * method, which applies the target bone's local transform itself.
      */
-    @OnlyIn(Dist.CLIENT)
     public void mulParentGlobalTransform(PoseStack poseStack, int boneIndex) {
         BoneState bone = getBone(boneIndex);
         mulGlobalTransform(poseStack, bone == null ? -1 : bone.parentIndex());

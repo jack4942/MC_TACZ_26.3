@@ -39,8 +39,6 @@ import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
@@ -57,7 +55,6 @@ import java.util.function.Consumer;
  * 客户端资源管理器<br/>
  * 所有枪包资源缓存在此
  */
-@OnlyIn(Dist.CLIENT)
 public enum ClientAssetsManager {
     INSTANCE;
 
@@ -221,7 +218,6 @@ public enum ClientAssetsManager {
         return packInfo.getData(namespace.getNamespace());
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static void reloadAllPack() {
         try {
             Minecraft.getInstance().reloadResourcePacks().get();

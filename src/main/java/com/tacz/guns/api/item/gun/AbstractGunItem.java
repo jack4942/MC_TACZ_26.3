@@ -24,8 +24,6 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import com.tacz.guns.util.InventoryItemHandler;
 import com.tacz.guns.util.ItemHandlerUtil;
 import com.tacz.guns.util.TaczItemHandler;
@@ -334,7 +332,6 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
      */
     @Override
     @Nonnull
-    @OnlyIn(Dist.CLIENT)
     public Component getName(@Nonnull ItemStack stack) {
         Identifier gunId = this.getGunId(stack);
         Optional<ClientGunIndex> gunIndex = TimelessAPI.getClientGunIndex(gunId);

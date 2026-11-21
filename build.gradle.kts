@@ -257,6 +257,10 @@ neoForge {
             if (project.findProperty("taczConvertProbeExit")?.toString()?.toBoolean() == true) {
                 systemProperty("tacz.dev.convertProbeExit", "true")
             }
+            // M110: 1.21.1 target (-PtaczConvertTarget=1211); defaults to the 26.3 target.
+            project.findProperty("taczConvertTarget")?.toString()?.takeIf { it.isNotBlank() }?.let {
+                systemProperty("tacz.dev.convertTarget", it)
+            }
             // M108: does the converted custom_data predicate actually match a gun with
             // attachments installed? A/B against the legacy `tag` shape.
             if (project.findProperty("taczPredicateProbe")?.toString()?.toBoolean() == true) {

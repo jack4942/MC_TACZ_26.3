@@ -27,8 +27,6 @@ import net.minecraft.util.Unit;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
@@ -46,7 +44,6 @@ import java.util.List;
  * <p>这是 1.21.1 {@code MultiBufferSource} 包装（A-reference
  * {@code ScopeThermalRenderer.wrap} / {@code EntityRenderDispatcherMixin}）的 26.3 等价物。
  */
-@OnlyIn(Dist.CLIENT)
 public final class ThermalCapture {
     private static boolean capturing;
     private static SubmitNodeStorage heatStorage;

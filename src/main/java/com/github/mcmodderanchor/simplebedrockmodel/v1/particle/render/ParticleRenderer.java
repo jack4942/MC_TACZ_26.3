@@ -20,15 +20,12 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 /** 局部空间粒子渲染器（26.3 两阶段版）。 */
-@OnlyIn(Dist.CLIENT)
 public final class ParticleRenderer {
 
     public static int devQuads;

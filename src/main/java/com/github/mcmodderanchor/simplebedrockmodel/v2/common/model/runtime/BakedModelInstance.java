@@ -14,8 +14,6 @@ import com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.baked.BoneLo
 import com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.baked.QueryTransform;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -35,24 +33,20 @@ public class BakedModelInstance extends BoneTreeInstance {
         return baseModel;
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay) {
         baseModel.renderToBuffer(this, poseStack, buffer, packedLight, packedOverlay);
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha) {
         renderToBuffer(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha, false);
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha, boolean skipNormalVisibilityCull) {
         baseModel.renderToBuffer(this, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha, skipNormalVisibilityCull);
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void renderSingleBonePass(PoseStack poseStack, int boneIndex, VertexConsumer buffer, int packedLight, int packedOverlay,
                                      float red, float green, float blue, float alpha, boolean quadsPass, boolean skipNormalVisibilityCull) {
         poseStack.pushPose();

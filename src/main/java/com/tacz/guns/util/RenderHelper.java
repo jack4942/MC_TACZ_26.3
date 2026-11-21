@@ -9,8 +9,6 @@ import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.PlayerModelPart;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * 渲染层剩下的一点公共工具。
@@ -21,7 +19,6 @@ import net.neoforged.api.distmarker.OnlyIn;
  * （模板改由 {@code RenderPipeline} 声明，瞄准镜走 {@code ScopePass}）都没有对应物了，
  * 已随各自批次删除。
  */
-@OnlyIn(Dist.CLIENT)
 public final class RenderHelper {
 
     private RenderHelper() {

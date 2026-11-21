@@ -12,7 +12,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -55,7 +54,6 @@ public class ReloadKey {
         return isPress && onReloadPress();
     }
 
-    @OnlyIn(Dist.CLIENT)
     @SubscribeEvent
     public static void autoReload(PlayerTickEvent.Pre event) {
         if (!(event.getEntity() instanceof LocalPlayer)) {

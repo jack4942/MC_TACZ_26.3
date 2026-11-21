@@ -7,8 +7,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -22,7 +20,6 @@ import org.jetbrains.annotations.Nullable;
  * <p>颜色取自 {@link DataComponents#DYED_COLOR}（与 {@code GunPegboardItem#setColor}
  * 写入的组件一致），未染色时返回白色。
  */
-@OnlyIn(Dist.CLIENT)
 public enum PegboardItemTint implements ItemTintSource {
     INSTANCE;
 

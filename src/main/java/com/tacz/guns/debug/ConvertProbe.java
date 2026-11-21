@@ -54,6 +54,8 @@ public final class ConvertProbe {
     private static final String PACK = System.getProperty("tacz.dev.convertProbe", "");
     private static final boolean EXIT = Boolean.getBoolean("tacz.dev.convertProbeExit");
     private static final boolean PREDICATE_PROBE = Boolean.getBoolean("tacz.dev.predicateProbe");
+    /** M110: 1.21.1 target shares the converter with 26.3; pick it with -PtaczConvertTarget=1211. */
+    private static final boolean TARGET_1211 = System.getProperty("tacz.dev.convertTarget", "26.3").equals("1211");
 
     private ConvertProbe() {
     }
@@ -81,8 +83,11 @@ public final class ConvertProbe {
             reloadable.lookup(Registries.RECIPE).isPresent(), reloadable.lookup(Registries.ITEM).isPresent());
         try {
             var rules = PackConversionRules.load(FMLPaths.CONFIGDIR.get().resolve("tacz/gunpack-conversion-rules.json"));
-            var converter = new UniversalPackConverter(reloadable, versions, rules,
-                UniversalPackConverter.ConversionTarget.V26_3);
+            var conversionTarget = TARGET_1211
+                ? UniversalPackConverter.ConversionTarget.V1_21_1
+                : UniversalPackConverter.ConversionTarget.V26_3;
+            GunMod.LOGGER.info("[M110] convert target={}", conversionTarget);
+            var converter = new UniversalPackConverter(reloadable, versions, rules, conversionTarget);
             var result = converter.convert(source, output, true);
             var report = result.report();
             GunMod.LOGGER.info("[M108] convert {}: status={} baseFiles={} changedFiles={} convertedFields={} errors={} warnings={}",
@@ -94,7 +99,11 @@ public final class ConvertProbe {
             report.diagnostics.stream().filter(d -> d.severity().equals("warning")).limit(8)
                 .forEach(d -> GunMod.LOGGER.info("[M108]   warn  {} {} [{}] {}", d.file(), d.path(), d.code(), d.message()));
             GunMod.LOGGER.info("[M108] report: {}", result.reportPath());
-            audit(result.packPath(), reloadable);
+            if (conversionTarget == UniversalPackConverter.ConversionTarget.V26_3) {
+                audit(result.packPath(), reloadable);
+            } else {
+                GunMod.LOGGER.info("[M110] 1.21.1 target: 26.3 advancement codec audit skipped by design");
+            }
         } catch (Exception e) {
             GunMod.LOGGER.error("[M108] convert probe failed for {}", source, e);
         }

@@ -8,8 +8,6 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.client.stencil.StencilOperation;
 import net.neoforged.neoforge.client.stencil.StencilPerFaceTest;
 import net.neoforged.neoforge.client.stencil.StencilTest;
@@ -35,7 +33,6 @@ import java.util.List;
  * 管线基线统一取原版实体管线（顶点格式 {@code DefaultVertexFormat.ENTITY}，与 SBM 的
  * {@code POSITION_COLOR_TEX_LIGHTMAP}+normal 一致），只替换深度/模板状态。
  */
-@OnlyIn(Dist.CLIENT)
 public final class ScopeRenderTypes {
     /** 旧代码用 1 字节模板值分层，实际同时开镜的目镜层数远小于此值。 */
     public static final int MAX_LAYERS = 8;

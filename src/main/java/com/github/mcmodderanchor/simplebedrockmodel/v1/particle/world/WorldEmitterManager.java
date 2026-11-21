@@ -18,7 +18,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -30,7 +29,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 // 用来管理世界中的粒子发射器
-@OnlyIn(Dist.CLIENT)
 // M60: the inlined library has no mod container of its own; subscribers must
 // be registered against TaCZ's mod bus, otherwise FML cannot resolve the modid.
 @EventBusSubscriber(modid = "tacz", value = Dist.CLIENT)

@@ -15,8 +15,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -151,31 +149,26 @@ public class BakedBedrockModel implements BoneIndexProvider {
         return bindPose;
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void renderToBuffer(BakedModelInstance instance, PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay) {
         renderToBuffer(instance, poseStack, buffer, packedLight, packedOverlay, 1.0F, 1.0F, 1.0F, 1.0F);
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void renderToBuffer(BakedModelInstance instance, PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha) {
         renderToBuffer(instance, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha, false);
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void renderToBuffer(BakedModelInstance instance, PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha, boolean skipNormalVisibilityCull) {
         renderBoneTree(instance, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha, true, skipNormalVisibilityCull);
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void renderBoneTree(BakedModelInstance instance, PoseStack poseStack, VertexConsumer consumer,
                                int packedLight, int packedOverlay, float red, float green, float blue, float alpha,
                                boolean quadsPass) {
         renderBoneTree(instance, poseStack, consumer, packedLight, packedOverlay, red, green, blue, alpha, quadsPass, false);
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void renderBoneTree(BakedModelInstance instance, PoseStack poseStack, VertexConsumer consumer,
                                int packedLight, int packedOverlay, float red, float green, float blue, float alpha,
                                boolean quadsPass, boolean skipNormalVisibilityCull) {
@@ -189,14 +182,12 @@ public class BakedBedrockModel implements BoneIndexProvider {
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void renderBone(BakedModelInstance instance, int boneIndex, PoseStack poseStack, VertexConsumer consumer,
                            int packedLight, int packedOverlay, float red, float green, float blue, float alpha,
                            boolean quadsPass) {
         renderBone(instance, boneIndex, poseStack, consumer, packedLight, packedOverlay, red, green, blue, alpha, quadsPass, false);
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void renderBone(BakedModelInstance instance, int boneIndex, PoseStack poseStack, VertexConsumer consumer,
                            int packedLight, int packedOverlay, float red, float green, float blue, float alpha,
                            boolean quadsPass, boolean skipNormalVisibilityCull) {
@@ -225,14 +216,12 @@ public class BakedBedrockModel implements BoneIndexProvider {
         poseStack.popPose();
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void renderChunkForPass(BakedGeometryChunk chunk, PoseStack poseStack, VertexConsumer consumer,
                                     int lightmap, int overlay, float red, float green, float blue, float alpha,
                                     boolean quadsPass) {
         renderChunkForPass(chunk, poseStack, consumer, lightmap, overlay, red, green, blue, alpha, quadsPass, false);
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void renderChunkForPass(BakedGeometryChunk chunk, PoseStack poseStack, VertexConsumer consumer,
                                     int lightmap, int overlay, float red, float green, float blue, float alpha,
                                     boolean quadsPass, boolean skipNormalVisibilityCull) {

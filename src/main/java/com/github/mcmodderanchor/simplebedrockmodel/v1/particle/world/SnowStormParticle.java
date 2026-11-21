@@ -37,12 +37,9 @@ import net.minecraft.data.AtlasIds;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Quaternionf;
 
 /** SBM 世界空间粒子（26.3 提交式版本）。 */
-@OnlyIn(Dist.CLIENT)
 public class SnowStormParticle extends SingleQuadParticle {
     /** M77 dev：真正被投递进原版 ParticleEngine 的世界粒子数。 */
     public static int devSpawned;

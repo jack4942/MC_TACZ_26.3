@@ -24,8 +24,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.resources.Identifier;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.ByteBuffer;
@@ -63,7 +61,6 @@ import java.util.OptionalDouble;
  * 同步覆盖成 {@code aim(false)}。修复 dev 输入模拟后，本门禁已由生产路径自然满足，
  * 兜底开关已移除。详见 {@code out/real-ads-restore-M68.md}。
  */
-@OnlyIn(Dist.CLIENT)
 public final class ScopeLensComposite {
 
     /** 26.3 shader 路径：{@code assets/tacz/shaders/core/scope_lens_26.fsh}。 */

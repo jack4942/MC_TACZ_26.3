@@ -8,13 +8,11 @@ package com.github.mcmodderanchor.simplebedrockmodel.v1.particle.render;
 
 
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
-@OnlyIn(Dist.CLIENT)
 // M60: explicit modid — this class now lives inside TaCZ's source set.
 @EventBusSubscriber(modid = "tacz", value = Dist.CLIENT)
 public final class CameraStateCache {

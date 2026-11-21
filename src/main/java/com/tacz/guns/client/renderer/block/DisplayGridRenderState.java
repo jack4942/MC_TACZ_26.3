@@ -3,8 +3,6 @@ package com.tacz.guns.client.renderer.block;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.core.Direction;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * 展示柜 / 挂板共用的「网格物品」渲染状态。
@@ -14,7 +12,6 @@ import net.neoforged.api.distmarker.OnlyIn;
  * 它在 {@code BlockEntityRenderState} 里是私有的）。所以朝向、旋转、光照、物品模型状态
  * 都要在这里落一份。
  */
-@OnlyIn(Dist.CLIENT)
 public class DisplayGridRenderState extends BlockEntityRenderState {
     public Direction[] facings = new Direction[0];
     public float[] rotations = new float[0];

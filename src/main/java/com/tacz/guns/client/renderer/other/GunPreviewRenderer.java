@@ -9,8 +9,6 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * M104：把枪械模型渲进 GUI 的离屏 PiP 纹理，供工作台预览使用。
@@ -25,7 +23,6 @@ import net.neoforged.api.distmarker.OnlyIn;
  * 让 Y 也翻正（与 {@code OversizedItemRenderer} 同一写法），然后绕原点做 X 俯角与 Y 自转。
  * {@code translate(0,-MODEL_CENTER_Y,0)} 的实测取值见常量注释。
  */
-@OnlyIn(Dist.CLIENT)
 public class GunPreviewRenderer extends PictureInPictureRenderer<GunPreviewRenderState> {
 
     /**

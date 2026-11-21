@@ -1,7 +1,5 @@
 package com.tacz.guns.client.renderer.scope;
 
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * 热成像目镜（{@code ScopeVisionMode.THERMAL}）。
@@ -21,7 +19,6 @@ import net.neoforged.api.distmarker.OnlyIn;
  * 按热成像管线重画进一张 {@code RenderTarget}，再作为纹理喂给镜片合成。在镜片合成（A2）
  * 完成前没有承载它的通道，因此这里保持关闭并保留类型，避免上层调用点散落。
  */
-@OnlyIn(Dist.CLIENT)
 public final class ScopeThermalRenderer {
 
     private ScopeThermalRenderer() {

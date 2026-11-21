@@ -28,15 +28,12 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
 import java.util.Comparator;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-@OnlyIn(Dist.CLIENT)
 public final class RangefinderManager {
     private static final String MISS_TEXT = "---";
     private static final double ENTITY_XZ_EXPAND = 0.25;

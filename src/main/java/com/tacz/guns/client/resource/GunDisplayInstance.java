@@ -39,8 +39,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.Nullable;
@@ -55,7 +53,6 @@ import java.util.function.BiFunction;
 /**
  * 经过处理和校验的枪械显示数据
  */
-@OnlyIn(Dist.CLIENT)
 public class GunDisplayInstance {
     private final Identifier displayId;
     private final GunDisplay display;

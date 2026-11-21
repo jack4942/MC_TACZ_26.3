@@ -3,11 +3,8 @@ package com.tacz.guns.util;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.tacz.guns.client.renderer.item.ScreenItemVboContext;
 import com.tacz.guns.config.client.RenderConfig;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
 
-@OnlyIn(Dist.CLIENT)
 public final class RenderDistance {
     public static boolean inRenderHighPolyModelDistance(PoseStack poseStack) {
         // Only the active screen draw bypasses LOD; an open screen still renders the world first.

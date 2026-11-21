@@ -7,8 +7,6 @@
 package com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.baked;
 
 import com.github.mcmodderanchor.simplebedrockmodel.v2.client.compat.acceleratedrendering.AcceleratedBedrockGeometryCache;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.ApiStatus;
 
 public final class BakedGeometryChunk {
@@ -17,7 +15,6 @@ public final class BakedGeometryChunk {
     private final BakedVertexData vertices;
     private final String[] sourceBones;
 
-    @OnlyIn(Dist.CLIENT)
     private AcceleratedBedrockGeometryCache cache;
 
     public BakedGeometryChunk(int attachBoneIndex, BakedQuadData quads, BakedVertexData vertices, String[] sourceBones) {
@@ -40,7 +37,6 @@ public final class BakedGeometryChunk {
     }
 
     @ApiStatus.Internal
-    @OnlyIn(Dist.CLIENT)
     public AcceleratedBedrockGeometryCache getOrCreateCache() {
         if (cache == null) {
             cache = new AcceleratedBedrockGeometryCache();

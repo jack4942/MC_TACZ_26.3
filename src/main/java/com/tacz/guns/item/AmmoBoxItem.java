@@ -29,8 +29,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.component.DyedItemColor;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -57,12 +55,10 @@ public class AmmoBoxItem extends Item implements AmmoBoxItemDataAccessor {
         super(properties.stacksTo(1));
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static int getColor(ItemStack stack, int tintIndex) {
         return tintIndex > 0 ? -1 : DyedItemColor.getOrDefault(stack, 0xff727d6b);
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static float getStatue(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity entity, int seed) {
         int openStatue = OPEN;
         int ammoLevel = IRON_LEVEL;

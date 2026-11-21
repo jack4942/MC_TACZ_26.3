@@ -10,8 +10,6 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
 
@@ -35,7 +33,6 @@ import java.util.function.Consumer;
  * <p>附件用 {@code Optional.empty()}（load 而非 clear），所以多个 pass 可以依次
  * 叠加在同一个主目标上，这正是旧代码 {@code stencilFunc/stencilOp} 交错的等价物。
  */
-@OnlyIn(Dist.CLIENT)
 public final class ScopePass {
     private static FeatureRenderDispatcher dispatcher;
 

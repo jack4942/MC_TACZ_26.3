@@ -274,7 +274,7 @@ public final class UniversalPackConverter {
             } else if (segments[2].equals("loot_tables") || segments[2].equals("tacz_loot_injectors")) {
                 convertLegacyPredicatesIfNeeded(converted, plan);
                 convertLoot(converted, null, "$", plan);
-                validateTarget(LootTable.DIRECT_CODEC, converted, plan, "$");
+                validateTarget(Shape.LOOT, converted, plan, "$");
             } else if (segments[2].equals("tags")) {
                 convertTagFile(converted.getAsJsonObject(), plan);
             } else if (segments[2].equals("advancements")) {
@@ -285,10 +285,10 @@ public final class UniversalPackConverter {
                     upgradeAdvancementIcon(converted.getAsJsonObject(), plan);
                 }
                 convertLegacyPredicatesIfNeeded(converted, plan);
-                validateTarget(Advancement.CODEC, converted, plan, "$");
+                validateTarget(Shape.ADVANCEMENT, converted, plan, "$");
             } else if (segments[2].equals("predicates")) {
                 convertLegacyPredicatesIfNeeded(converted, plan);
-                validateTarget(LootItemCondition.DIRECT_CODEC, converted, plan, "$");
+                validateTarget(Shape.LOOT, converted, plan, "$");
             } else if (segments[2].equals("item_modifiers")) {
                 convertLegacyPredicatesIfNeeded(converted, plan);
                 JsonObject wrapper = new JsonObject();
@@ -297,7 +297,7 @@ public final class UniversalPackConverter {
                 wrapper.add("functions", functions);
                 convertLoot(wrapper, null, "$", plan);
                 converted = wrapper.get("functions");
-                validateTarget(LootItemFunctions.DIRECT_CODEC, converted, plan, "$");
+                validateTarget(Shape.ITEM_MODIFIER, converted, plan, "$");
             }
             if (converted.isJsonObject()) convertConditions(converted.getAsJsonObject(), "$", plan);
             rejectUnconvertedForge(converted, "$");
@@ -312,12 +312,28 @@ public final class UniversalPackConverter {
         }
     }
 
+    /** Which target contract {@link #validateTarget} should enforce. */
+    private enum Shape { TACZ_RECIPE, VANILLA_RECIPE, ADVANCEMENT, LOOT, ITEM_MODIFIER, INGREDIENT }
+
     /** V26_3 output keeps TaCZ legacy shapes (recipe_id, entity.type, tag predicates) that TaCZ's
-     *  own loader reads; vanilla 26.3 codecs would reject them, so shape validation is skipped.
-     *  Item/component upgrades are still validated by LegacyItemStackUpgrader itself. */
-    private <T> void validateTarget(com.mojang.serialization.Codec<T> codec, JsonElement json,
-                                    PackConversionPlan plan, String path) {
-        if (target == ConversionTarget.V1_21_1) ConversionValidation.validate(codec, items.ops(), json, plan, path);
+     *  own loader reads; vanilla 26.3 codecs would reject them, so codec validation is skipped there.
+     *  Item/component upgrades are still validated by LegacyItemStackUpgrader itself.
+     *
+     *  <p>V1_21_1 is the mirror image: the only codecs on the classpath are 26.3's, and 26.3 changed
+     *  the dispatch key, the recipe_crafted field, the entity sub-predicate namespace and the
+     *  ingredient shape. Running them on 1.21.1 output reported eleven false {@code INVALID_DATA}
+     *  errors per pack (M110) and forced {@code status=failed}. M110 replaces that with an explicit
+     *  1.21.1 shape gate; TaCZ's own recipe codec is shape-stable between the targets and stays. */
+    private void validateTarget(Shape shape, JsonElement json, PackConversionPlan plan, String path) {
+        if (target != ConversionTarget.V1_21_1) return;
+        switch (shape) {
+            // 26.3 的 TaCZ / vanilla recipe codec 都建立在 26.3 的 Ingredient 之上（字符串形式），
+            // 用它校验 1.21.1 的映射形式成分会把每条配方都判成 INVALID_DATA，于是 199 条全被跳过。
+            case TACZ_RECIPE, VANILLA_RECIPE -> TargetShapeCheck1211.recipe(json.getAsJsonObject(), plan, path);
+            case ADVANCEMENT -> TargetShapeCheck1211.advancement(json.getAsJsonObject(), plan, path);
+            case LOOT, ITEM_MODIFIER -> TargetShapeCheck1211.loot(json, plan, path);
+            case INGREDIENT -> TargetShapeCheck1211.ingredient(json, plan, path);
+        }
     }
 
     /** Upgrade advancement display icons from item/nbt to components for both targets; the 26.3
@@ -363,7 +379,7 @@ public final class UniversalPackConverter {
                     plan.converted("$.result.components", "upgrade_typed_result_components");
                 }
             } else throw fail("$.result.type", "RESULT_TYPE", "Unknown TACZ recipe result type: " + resultType);
-            validateTarget(TableRecipe.CODEC.codec(), recipe, plan, "$");
+            validateTarget(Shape.TACZ_RECIPE, recipe, plan, "$");
         } else if (VANILLA_RECIPES.contains(type) || type.startsWith("minecraft:crafting_special_")) {
             if (recipe.has("key")) {
                 JsonObject key = recipe.getAsJsonObject("key");
@@ -383,7 +399,7 @@ public final class UniversalPackConverter {
                 recipe.add("result", items.upgrade(oldItem, plan, "$.result"));
                 plan.converted("$.result", "upgrade_item_stack");
             }
-            validateTarget(Recipe.CODEC, recipe, plan, "$");
+            validateTarget(Shape.VANILLA_RECIPE, recipe, plan, "$");
         } else throw fail("$.type", "RECIPE_ADAPTER", "Recipe serializer requires an adapter: " + type);
     }
 
@@ -455,7 +471,7 @@ public final class UniversalPackConverter {
                 return new JsonPrimitive(object.get("item").getAsString());
             }
         }
-        validateTarget(Ingredient.CODEC, object, plan, path);
+        validateTarget(Shape.INGREDIENT, object, plan, path);
         return object;
     }
 
@@ -675,9 +691,14 @@ public final class UniversalPackConverter {
                 object.add("predicates", predicates);
                 plan.converted(path + ".nbt", "convert_custom_data_item_predicate");
             }
+            // M110: 旧代码对任何深度上的 nbt/durability/potion 都直接报错，把 1.21.1 仍然合法的
+            // 实体谓词（conditions.player.nbt、conditions.entity.nbt）也判成了「需要适配器」。
+            // 1.21.1 的 EntityPredicate 保留 nbt 字段（TaCZ 自带的 compat_1_21_1 包就是这么写的），
+            // 只有 ItemPredicate 的 nbt 被 predicates.minecraft:custom_data 取代 —— 而 ItemPredicate
+            // 一定带 items，所以「有 items 才算物品谓词」是这里唯一可靠的判据。
+            boolean itemPredicate = object.has("items");
             for (var field : json.getAsJsonObject().entrySet()) {
-                if (Set.of("nbt", "durability", "potion", "stored_enchantments").contains(field.getKey())
-                    || (Set.of("tag", "enchantments").contains(field.getKey()) && !json.getAsJsonObject().has("function"))) {
+                if (itemPredicate && Set.of("durability", "potion", "stored_enchantments", "enchantments", "tag", "nbt").contains(field.getKey())) {
                     throw fail(path + "." + field.getKey(), "VANILLA_PREDICATE", "Legacy item predicate requires a component-aware adapter");
                 }
                 if (!field.getKey().equals("components")) convertOldPredicates(field.getValue(), path + "." + field.getKey(), plan);
