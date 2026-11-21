@@ -1,6 +1,6 @@
 package com.tacz.guns.api.client.other;
 
-import net.minecraft.client.Minecraft;
+import com.tacz.guns.client.renderer.item.KeptGunRender;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -22,23 +22,12 @@ public interface KeepingItemRenderer {
 
     /**
      * 26.3 删除了 {@code ItemInHandRenderer} 与
-     * {@code EntityRenderDispatcher#getItemInHandRenderer()}，该接口失去宿主（原实现是
-     * 对 {@code ItemInHandRenderer} 的 Mixin）。这里返回一个只读主手的兜底实现：
-     * 「收枪后保持渲染」在 26.3 两阶段渲染下没有对应钩子，{@link #keep} 退化为 no-op。
+     * {@code EntityRenderDispatcher#getItemInHandRenderer()}，原先挂在其上的 Mixin 实现不再存在。
+     * D1-3 改为由 TaCZ 自己的第一人称渲染链承担：{@link KeptGunRender} 登记「旧枪 + 渲染器 +
+     * 截止时间」，切枪后由 {@code FirstPersonRenderEvent} 继续渲染并推进动画，到点再真正
+     * {@code exit()} 状态机。因此这里返回真实实现，而不再是 no-op 兜底。
      */
-    KeepingItemRenderer FALLBACK = new KeepingItemRenderer() {
-        @Override
-        public void keep(ItemStack itemStack, long timeMs) {
-        }
-
-        @Override
-        public ItemStack getCurrentItem() {
-            Minecraft minecraft = Minecraft.getInstance();
-            return minecraft.player == null ? ItemStack.EMPTY : minecraft.player.getMainHandItem();
-        }
-    };
-
     static KeepingItemRenderer getRenderer() {
-        return FALLBACK;
+        return KeptGunRender.INSTANCE;
     }
 }

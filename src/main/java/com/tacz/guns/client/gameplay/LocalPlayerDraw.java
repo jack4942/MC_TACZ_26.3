@@ -41,6 +41,10 @@ public class LocalPlayerDraw {
             drawTime = getDrawTime(lastItem, lastGun, drawTime);
         }
         long putAwayTime = Math.abs(drawTime);
+        if (Boolean.getBoolean("tacz.dev.keepProbe")) {
+            com.tacz.guns.GunMod.LOGGER.info("[M103] draw(): last={}, current={}, drawTime={}, putAway={}",
+                    lastItem, currentItem, drawTime, putAwayTime);
+        }
 
         // 发包通知服务器
         if (Minecraft.getInstance().gameMode != null) {
@@ -49,10 +53,11 @@ public class LocalPlayerDraw {
         ClientPacketDistributor.sendToServer(ClientMessagePlayerDrawGun.INSTANCE);
         NeoForge.EVENT_BUS.post(new GunDrawEvent(player, lastItem, currentItem, LogicalSide.CLIENT));
 
-//        // 不处于收枪状态时才能收枪
-//        if (drawTime >= 0) {
-//            doPutAway(lastItem, putAwayTime);
-//        }
+        // D1-3：切走时触发切出信号。tryExit 现在只登记窗口、延迟 exit，
+        // 由 FirstPersonRenderEvent + KeptGunRender 把动画播完再退出（见 M103）。
+        if (drawTime >= 0) {
+            doPutAway(lastItem, putAwayTime);
+        }
 
         // 异步放映抬枪动画
         if (currentGun != null) {
@@ -80,8 +85,14 @@ public class LocalPlayerDraw {
 
     private void doPutAway(ItemStack lastItem, long putAwayTime) {
         AnimateGeoItemRenderer<?, ?> renderer = ItemAnimationRendererRegistry.get(lastItem);
+        if (Boolean.getBoolean("tacz.dev.keepProbe")) {
+            com.tacz.guns.GunMod.LOGGER.info("[M103] doPutAway(): last={}, renderer={}, argPutAway={}",
+                    lastItem, renderer == null ? "null" : renderer.getClass().getSimpleName(), putAwayTime);
+        }
         if (renderer != null) {
-            renderer.tryExit(lastItem, putAwayTime);
+            // 切出动画要完整播完：用枪械配的 putAwayTime，而不是被 drawTime 截短的差值。
+            long duration = renderer.getPutAwayTime(lastItem);
+            renderer.tryExit(lastItem, duration > 0 ? duration : putAwayTime);
             TimelessAPI.getGunDisplay(lastItem).ifPresent(display -> {
                 SoundPlayManager.stopPlayGunSound();
                 SoundPlayManager.playPutAwaySound(player, display);

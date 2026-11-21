@@ -5,6 +5,7 @@ import com.tacz.guns.api.client.animation.statemachine.AnimationStateMachine;
 import com.tacz.guns.api.client.other.KeepingItemRenderer;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer;
+import com.tacz.guns.client.renderer.item.KeptGunRender;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -79,6 +80,15 @@ public class FirstPersonRenderEvent {
                     machine == null ? "n/a" : machine.isInitialized());
         }
         if (renderer != null) {
+            boolean flag = ItemStack.matches(player.getMainHandItem(), stack);
+            // D1-3：同一把枪又回到主手 —— 结束保持窗口，走一次正常的抬枪初始化。
+            if (flag && renderer.isDeferredExiting()) {
+                renderer.cancelDeferredExit();
+            }
+            // D1-3：换成了另一把枪，旧枪的切出窗口立即结束（动画不再可见）。
+            if (KeptGunRender.isActive() && KeptGunRender.renderer() != renderer) {
+                KeptGunRender.finish();
+            }
             // 如果旧的状态机已经不再使用且未正常退出，使其静默退出
             AnimationStateMachine<?> machine = renderer.getStateMachine(stack);
             if (machine != lastStateMachine) {
@@ -88,7 +98,6 @@ public class FirstPersonRenderEvent {
                 lastStateMachine = machine;
             }
             // 物品处于后台时，阻止状态机初始化
-            boolean flag = ItemStack.matches(player.getMainHandItem(), stack);
             if (flag && renderer.needReInit(stack)) {
                 renderer.tryInit(stack, player, event.getPartialTick());
             }
@@ -106,7 +115,36 @@ public class FirstPersonRenderEvent {
                 poseStack.popPose();
             }
             event.setCanceled(true);
+            return;
         }
+
+        // D1-3：主手已经不是枪，但上一把枪的切出动画还在窗口内 —— 继续用它的渲染器画完。
+        if (KeptGunRender.tick()) {
+            AnimateGeoItemRenderer<?, ?> keptRenderer = KeptGunRender.renderer();
+            ItemStack keptStack = KeptGunRender.stack();
+            if (keptRenderer != null && !keptStack.isEmpty()) {
+                renderKept(player, event, keptRenderer, keptStack);
+            }
+        }
+    }
+
+    /** D1-3：渲染保持窗口里的旧枪；动画由 {@code renderFirstPerson} 内部的 stateMachine.update 推进。 */
+    private static void renderKept(LocalPlayer player, RenderHandEvent event,
+                                   AnimateGeoItemRenderer<?, ?> renderer, ItemStack stack) {
+        HumanoidArm arm = resolveArm(event);
+        ItemDisplayContext ctx = arm == HumanoidArm.LEFT
+                ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND
+                : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
+        PoseStack poseStack = event.getPoseStack();
+        poseStack.pushPose();
+        try {
+            applyVanillaItemArmTransform(poseStack, arm, event.getEquipProgress());
+            renderer.renderFirstPerson(player, stack, ctx, poseStack,
+                    event.getSubmitNodeCollector(), event.getPackedLight(), event.getPartialTick());
+        } finally {
+            poseStack.popPose();
+        }
+        event.setCanceled(true);
     }
 
     /**

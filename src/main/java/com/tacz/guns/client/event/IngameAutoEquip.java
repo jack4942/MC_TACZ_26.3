@@ -12,6 +12,9 @@ import com.tacz.guns.client.input.AimKey;
 import com.tacz.guns.client.input.ShootKey;
 import com.tacz.guns.client.model.functional.MuzzleFlashRender;
 import com.tacz.guns.client.model.functional.ShellRender;
+import com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer;
+import com.tacz.guns.client.renderer.item.ItemAnimationRendererRegistry;
+import com.tacz.guns.client.renderer.other.HumanoidOffhandRender;
 import com.tacz.guns.client.renderer.scope.ScopePass;
 import com.tacz.guns.resource.pojo.data.block.TabConfig;
 import com.tacz.guns.util.time.GunTime;
@@ -23,6 +26,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -100,6 +104,8 @@ public final class IngameAutoEquip {
     private static boolean timePinned;
     /** M102 dev：热源实体夹具只生成一次。 */
     private static boolean thermalFixtureSpawned;
+    /** M103 dev：keep 探针用的空槽索引（-1 = 未找到）。 */
+    private static int keepEmptySlot = -1;
     private static int ticks;
     /** 0=未装备，1=持枪，2=关臂对照，3=开镜，4=镜片/FOV 对照，5=开火，55=抛壳像素门禁，57=全自动连发对照，6=开火（旧标志位时序对照）。 */
     private static int stage;
@@ -145,6 +151,16 @@ public final class IngameAutoEquip {
             }
         }
         stageTicks++;
+        // M103 dev：只验证第三人称「副手枪 / 快捷栏枪」层，跳过全部第一人称脚本。
+        if (stage == 72) {
+            tickOffhandLayer(minecraft);
+            return;
+        }
+        // M103 dev：验证收枪 keep —— 切到空槽后旧枪应继续播完切出动画。
+        if (stage == 73) {
+            tickKeepProbe(minecraft);
+            return;
+        }
         if (stage == 1) {
             // M76 dev：只跑第一人称粒子 A/B —— 在任何开火后坐发生之前直达 stage 59，
             // 保证两帧截图机位完全一致（用 -PtaczFpParticleOnly=true 启用）。
@@ -155,6 +171,16 @@ public final class IngameAutoEquip {
             }
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.fpParticleOnly")) {
                 stage = 59;
+                stageTicks = 0;
+                return;
+            }
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.offhandLayer")) {
+                stage = 72;
+                stageTicks = 0;
+                return;
+            }
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.keepProbe")) {
+                stage = 73;
                 stageTicks = 0;
                 return;
             }
@@ -940,6 +966,155 @@ public final class IngameAutoEquip {
         server.execute(() -> server.getCommands().performPrefixedCommand(
                 server.createCommandSourceStack(), cmd));
         GunMod.LOGGER.info("[M102] thermal fixture summoned: {}", cmd);
+    }
+
+    /**
+     * M103 dev：D1-2 第三人称「副手枪 / 快捷栏枪」层的可复现夹具。
+     *
+     * <p>副手与快捷栏展示由枪包 {@code display/guns/*.json} 的 {@code offhand_show} /
+     * {@code hotbar_show} 驱动：默认包里 ak47 定义了 {@code hotbar_show["0"]}，
+     * glock_17 有默认 {@code offhand_show}。因此这里刻意放三把不同的枪：
+     * <ul>
+     *   <li>快捷栏 0：ak47（命中 {@code hotbar_show["0"]}）</li>
+     *   <li>快捷栏 1：m4a1（选中，主手）</li>
+     *   <li>副手：glock_17（命中 {@code offhand_show}）</li>
+     * </ul>
+     * 背面 / 正面各拍一张，肉眼即可判断「贴身上的枪」是否真的画出来了。
+     */
+    private static void tickOffhandLayer(Minecraft minecraft) {
+        if (minecraft.player == null) {
+            return;
+        }
+        switch (stageTicks) {
+            case 1 -> {
+                IntegratedServer server = minecraft.getSingleplayerServer();
+                if (server != null) {
+                    server.execute(() -> {
+                        ServerPlayer player = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+                        if (player == null) {
+                            return;
+                        }
+                        HolderLookup.Provider provider = server.registryAccess();
+                        player.getInventory().setItem(0, buildGun(provider, "ak47"));
+                        player.getInventory().setItem(1, buildGun(provider, "m4a1"));
+                        player.getInventory().setSelectedSlot(1);
+                        player.setItemInHand(InteractionHand.OFF_HAND, buildGun(provider, "glock_17"));
+                        player.inventoryMenu.broadcastChanges();
+                        GunMod.LOGGER.info("[M103] fixture stacks: slot0={}, main={}, offhand={}",
+                                player.getInventory().getItem(0), player.getMainHandItem(), player.getOffhandItem());
+                    });
+                }
+                minecraft.player.setYRot(180.0F);
+                minecraft.player.setXRot(0.0F);
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                GunMod.LOGGER.info("[M103] camera -> THIRD_PERSON_BACK");
+            }
+            case 8 -> {
+                pendingShot = "m103-offhand-back";
+                GunMod.LOGGER.info("[M103] requesting third-person back screenshot");
+            }
+            case 10 -> minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+            case 12 -> pendingShot = "m103-offhand-front";
+            case 14 -> minecraft.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            case 22 -> {
+                GunMod.LOGGER.info("[M103] offhand layer: calls={}, offhandDrawn={}, hotbarDrawn={}",
+                        HumanoidOffhandRender.devLayerCalls,
+                        HumanoidOffhandRender.devOffhandDrawn,
+                        HumanoidOffhandRender.devHotbarDrawn);
+                if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                    GunMod.LOGGER.info("[M103] auto-exit after offhand-layer screenshots");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /**
+     * M103 dev：D1-3 收枪 keep 的可复现夹具。
+     *
+     * <p>ak47 的 {@code put_away_time = 0.57s}（约 11 tick）。脚本在第 6 tick 把选中槽切到空的
+     * 第 2 格，随后 7/9/11/13 连拍：旧枪应当从「正常持枪」逐步过渡到「收起」，而不是立刻消失；
+     * 第 20 tick 必须已经是空手。
+     */
+    private static void tickKeepProbe(Minecraft minecraft) {
+        if (minecraft.player == null) {
+            return;
+        }
+        LocalPlayer player = minecraft.player;
+        switch (stageTicks) {
+            case 1 -> {
+                // 探针不依赖「有空槽」：服务端把第 8 格换成木棍，切过去即触发非枪物品的切出路径。
+                IntegratedServer server = minecraft.getSingleplayerServer();
+                if (server != null) {
+                    server.execute(() -> {
+                        ServerPlayer sp = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+                        if (sp != null) {
+                            sp.getInventory().setItem(8, new ItemStack(net.minecraft.world.item.Items.STICK));
+                            sp.inventoryMenu.broadcastChanges();
+                        }
+                    });
+                }
+                keepEmptySlot = 8;
+                player.setYRot(180.0F);
+                player.setXRot(0.0F);
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                GunMod.LOGGER.info("[M103] keep probe armed: selected={}, targetSlot={}, hand={}",
+                        player.getInventory().getSelectedSlot(), keepEmptySlot, player.getMainHandItem());
+            }
+            case 5 -> pendingShot = "m103-keep-before";
+            case 6 -> {
+                player.getInventory().setSelectedSlot(keepEmptySlot);
+                GunMod.LOGGER.info("[M103] switched to slot {} (stick)", keepEmptySlot);
+            }
+            case 7, 9, 11, 13 -> {
+                AnimateGeoItemRenderer<?, ?> renderer = currentGunRenderer();
+                GunMod.LOGGER.info("[M103] keep tick {}: deferred={}, window={}",
+                        stageTicks,
+                        renderer != null && renderer.isDeferredExiting(),
+                        com.tacz.guns.client.renderer.item.KeptGunRender.isActive());
+                pendingShot = "m103-keep-" + stageTicks;
+            }
+            case 20 -> {
+                pendingShot = "m103-keep-after";
+                GunMod.LOGGER.info("[M103] keep after: window={}, hand={}",
+                        com.tacz.guns.client.renderer.item.KeptGunRender.isActive(),
+                        player.getMainHandItem());
+            }
+            case 28 -> {
+                GunMod.LOGGER.info("[M103] keep probe finished");
+                if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static AnimateGeoItemRenderer<?, ?> currentGunRenderer() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return null;
+        }
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (IGun.getIGunOrNull(stack) != null) {
+                AnimateGeoItemRenderer<?, ?> renderer = ItemAnimationRendererRegistry.get(stack);
+                if (renderer != null) {
+                    return renderer;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static ItemStack buildGun(HolderLookup.Provider provider, String id) {
+        return GunItemBuilder.create()
+                .setId(Identifier.fromNamespaceAndPath("tacz", id))
+                .setAmmoCount(30)
+                .build(provider);
     }
 
     private static void equip(Minecraft minecraft) {

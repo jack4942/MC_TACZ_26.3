@@ -2,6 +2,7 @@ package com.tacz.guns.mixin.client;
 
 import com.tacz.guns.client.animation.third.ThirdPersonRenderState;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -28,5 +29,10 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, S extend
             at = @At("TAIL"))
     private void tacz$captureEntityForThirdPerson(T entity, S state, float partialTick, CallbackInfo ci) {
         state.setRenderData(ThirdPersonRenderState.ENTITY, entity);
+        // D1-2：ContextKey 数据到 submit 阶段会被清空，额外把实体 id 挂到 ArmedEntityRenderState 上。
+        if (state instanceof ArmedEntityRenderState armed) {
+            ((com.tacz.guns.client.renderer.other.ThirdPersonLayerAccessor) armed)
+                    .tacz$setLayerEntityId(entity.getId());
+        }
     }
 }

@@ -58,6 +58,8 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
     protected LuaAnimationStateMachine<CTX> stateMachine;
     protected M model;
     public Identifier textureLocation;
+    /** D1-3：延迟退出的截止时间（System.nanoTime，0 表示无待退出）。 */
+    private long deferredExitAtNanos;
 
     public void setModel(M model) {
         this.model = model;
@@ -132,13 +134,42 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
         });
         if (stateMachine.isInitialized()) {
             stateMachine.trigger(GunAnimationConstant.INPUT_PUT_AWAY);
-            
-//            KeepingItemRenderer.getRenderer().keep(stack, putAwayTime);
-            stateMachine.exit();
-            // 需要设置的比动画稍长些，避免意外的重初始化（可能是丢精度了）
-            // 延后一tick应该基本没有感知）
-            stateMachine.setExitingTime(putAwayTime + 50);
+            // D1-3：putAwayTime > 0 时不立刻 exit，交给 KeptGunRender 的窗口继续渲染并推进动画，
+            // 截止后由 finishDeferredExit() 真正退出。putAwayTime == 0 保持原语义。
+            if (putAwayTime > 0) {
+                markDeferredExit(putAwayTime);
+                KeptGunRender.keep(this, stack, putAwayTime + 50L);
+            } else {
+                stateMachine.exit();
+                stateMachine.setExitingTime(0L);
+            }
         }
+    }
+
+    /** D1-3：是否处于「切出动画还在播、状态机尚未 exit」的窗口。 */
+    public boolean isDeferredExiting() {
+        return this.deferredExitAtNanos != 0L;
+    }
+
+    /** D1-3：登记延迟退出截止时间。 */
+    protected void markDeferredExit(long putAwayTime) {
+        this.deferredExitAtNanos = System.nanoTime() + (putAwayTime + 50L) * 1_000_000L;
+    }
+
+    /** D1-3：窗口到点，真正退出状态机（幂等）。 */
+    public void finishDeferredExit() {
+        this.deferredExitAtNanos = 0L;
+        var stateMachine = this.stateMachine;
+        if (stateMachine != null && stateMachine.isInitialized()) {
+            stateMachine.exit();
+            stateMachine.setExitingTime(0L);
+        }
+    }
+
+    /** D1-3：同一把枪又回到主手，取消窗口并允许重新播放抬枪。 */
+    public void cancelDeferredExit() {
+        finishDeferredExit();
+        KeptGunRender.clearIf(this);
     }
 
     /**

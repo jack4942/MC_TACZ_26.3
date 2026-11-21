@@ -142,6 +142,14 @@ neoForge {
                 if (project.findProperty("taczThermalFixture")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.thermalFixture", "true")
                 }
+                // M103: third-person offhand / hotbar gun layer fixture (D1-2).
+                if (project.findProperty("taczOffhandLayer")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.offhandLayer", "true")
+                }
+                // M103: put-away keep probe (D1-3) — switch to an empty slot and capture the follow-through.
+                if (project.findProperty("taczKeepProbe")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.keepProbe", "true")
+                }
                 // M94: override the auto-equipped gun's ammo count (default 60) to test
                 // canReload with a partially-empty magazine.
                 project.findProperty("taczEquipAmmo")?.let {

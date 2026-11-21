@@ -4,6 +4,7 @@ import com.github.mcmodderanchor.simplebedrockmodel.v1.common.resource.pojo.Part
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.tacz.guns.GunMod;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.animation.statemachine.LuaAnimationStateMachine;
 import com.tacz.guns.api.client.event.BeforeRenderHandEvent;
@@ -114,12 +115,26 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             context.setPutAwayTime(putAwayTime / 1000F);
             context.setCurrentGunItem(stack);
         });
+        if (Boolean.getBoolean("tacz.dev.keepProbe")) {
+            GunMod.LOGGER.info("[M103] tryExit(): putAway={}, initialized={}",
+                    putAwayTime, stateMachine.isInitialized());
+        }
         if(stateMachine.isInitialized()) {
             stateMachine.trigger(GunAnimationConstant.INPUT_PUT_AWAY);
-//            KeepingItemRenderer.getRenderer().keep(stack, putAwayTime);
-            stateMachine.exit();
-            stateMachine.setExitingTime(putAwayTime + 50);
+            // D1-3：与基类一致，延迟 exit 让切出动画播完；窗口由 KeptGunRender 驱动。
+            if (putAwayTime > 0) {
+                keepForDeferredExit(stack, putAwayTime);
+            } else {
+                stateMachine.exit();
+                stateMachine.setExitingTime(0L);
+            }
         }
+    }
+
+    /** D1-3：登记延迟退出窗口（字段在基类）。 */
+    private void keepForDeferredExit(ItemStack stack, long putAwayTime) {
+        markDeferredExit(putAwayTime);
+        KeptGunRender.keep(this, stack, putAwayTime + 50L);
     }
 
     @Override

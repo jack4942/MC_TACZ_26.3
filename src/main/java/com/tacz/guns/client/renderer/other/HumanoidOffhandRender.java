@@ -19,7 +19,13 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 public class HumanoidOffhandRender {
+    /** M103 dev：副手层命中计数，用于验证钩子是否真的跑在第三人称渲染里。 */
+    public static int devLayerCalls;
+    public static int devOffhandDrawn;
+    public static int devHotbarDrawn;
+
     public static void renderGun(LivingEntity entity, PoseStack matrixStack, SubmitNodeCollector collector, int packedLight) {
+        devLayerCalls++;
         if (RenderConfig.DISABLE_THIRD_PERSON_OFFHAND_AND_HOTBAR_GUN_RENDER.get()) {
             return;
         }
@@ -38,6 +44,7 @@ public class HumanoidOffhandRender {
         }
         TimelessAPI.getGunDisplay(itemStack).ifPresent(index -> {
             LayerGunShow offhandShow = index.getOffhandShow();
+            devOffhandDrawn++;
             renderGunItem(entity, matrixStack, collector, packedLight, itemStack, offhandShow);
         });
     }
@@ -73,6 +80,7 @@ public class HumanoidOffhandRender {
                 return;
             }
             LayerGunShow gunShow = hotbarShow.get(inventoryIndex);
+            devHotbarDrawn++;
             renderGunItem(entity, matrixStack, collector, packedLight, itemStack, gunShow);
         });
     }
