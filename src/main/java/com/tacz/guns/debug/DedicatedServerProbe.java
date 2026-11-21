@@ -74,6 +74,46 @@ public final class DedicatedServerProbe {
                         + "tableRecipes={} syncedRecipes={}",
                 server.isDedicatedServer(), guns, ammos, attachments, tableRecipes, syncedRecipes);
         logRecipeVisibility(server);
+        logAdvancements(server);
+    }
+
+    /**
+     * M106：26.3 的进度是注册表元素（{@code Registries.ADVANCEMENT}），目录只认单数
+     * {@code data/<ns>/advancement/**}；枪包原来放在 {@code advancements/}，一条都读不到。
+     * 这里同时核对「进了注册表的条数」和「icon 能不能物化成物品栈」——
+     * 后者能抓到 {@code custom_data} 组件写错这类静默失败。
+     */
+    private static void logAdvancements(MinecraftServer server) {
+        var advancements = server.getAdvancements().getAllAdvancements();
+        List<String> taczIds = advancements.stream()
+                .map(holder -> holder.id().toString())
+                .filter(id -> id.startsWith("tacz:"))
+                .sorted()
+                .toList();
+        int iconFailures = 0;
+        String firstFailure = "<none>";
+        for (var holder : advancements) {
+            var display = holder.value().display();
+            if (display.isEmpty()) {
+                continue;
+            }
+            try {
+                if (display.get().icon().create().isEmpty()) {
+                    iconFailures++;
+                    if (firstFailure.equals("<none>")) {
+                        firstFailure = holder.id().toString();
+                    }
+                }
+            } catch (RuntimeException e) {
+                iconFailures++;
+                if (firstFailure.equals("<none>")) {
+                    firstFailure = holder.id() + " -> " + e;
+                }
+            }
+        }
+        GunMod.LOGGER.info("[M106] server advancements: total={} tacz={} iconFailures={} firstFailure={}",
+                advancements.size(), taczIds.size(), iconFailures, firstFailure);
+        GunMod.LOGGER.info("[M106] tacz advancement ids: {}", taczIds);
     }
 
     /**

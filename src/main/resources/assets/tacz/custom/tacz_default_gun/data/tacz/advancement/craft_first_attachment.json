@@ -2,8 +2,10 @@
   "parent": "tacz:attachment_workbench",
   "display": {
     "icon": {
-      "item": "tacz:attachment",
-      "nbt": "{AttachmentId:\"tacz:scope_acog_ta31\"}"
+      "id": "tacz:attachment",
+      "components": {
+        "minecraft:custom_data": "{AttachmentId:\"tacz:scope_acog_ta31\"}"
+      }
     },
     "title": {
       "translate": "advancement.tacz.craft_first_attachment.title"

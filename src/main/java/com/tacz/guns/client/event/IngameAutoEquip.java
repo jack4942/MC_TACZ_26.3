@@ -22,6 +22,7 @@ import com.tacz.guns.inventory.GunSmithTableMenu;
 import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.HolderLookup;
@@ -112,6 +113,8 @@ public final class IngameAutoEquip {
     /** M104 dev：工作台预览夹具的准备/开屏阶段标志。 */
     private static boolean previewPrepared;
     private static boolean previewOpened;
+    private static boolean advPrepared;
+    private static boolean advOpened;
     private static int ticks;
     /** 0=未装备，1=持枪，2=关臂对照，3=开镜，4=镜片/FOV 对照，5=开火，55=抛壳像素门禁，57=全自动连发对照，6=开火（旧标志位时序对照）。 */
     private static int stage;
@@ -172,6 +175,11 @@ public final class IngameAutoEquip {
             tickWorkbenchPreview(minecraft);
             return;
         }
+        // M106 dev：进度（advancement）迁移 —— 打开进度界面并停在 tacz 页签。
+        if (stage == 75) {
+            tickAdvancementScreen(minecraft);
+            return;
+        }
         if (stage == 1) {
             // M76 dev：只跑第一人称粒子 A/B —— 在任何开火后坐发生之前直达 stage 59，
             // 保证两帧截图机位完全一致（用 -PtaczFpParticleOnly=true 启用）。
@@ -192,6 +200,13 @@ public final class IngameAutoEquip {
             }
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.keepProbe")) {
                 stage = 73;
+                stageTicks = 0;
+                return;
+            }
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.advancementScreen")) {
+                advPrepared = false;
+                advOpened = false;
+                stage = 75;
                 stageTicks = 0;
                 return;
             }
@@ -1185,6 +1200,104 @@ public final class IngameAutoEquip {
             }
         }
     }
+
+    /**
+     * M106 dev：进度界面夹具。
+     *
+     * <p>26.3 的 Advancement 是注册表元素，目录只认单数 {@code data/<ns>/advancement/**}；
+     * 枪包的 23 个进度原来放在复数目录里，客户端「进度」界面里根本看不到 tacz 页签。
+     * 这里做三件事：把 tacz 全部进度授给本地玩家（让整棵树都可见）、把页签切到
+     * {@code tacz:root}、截图 —— 图标用的是 {@code custom_data} 组件，物化失败会直接显示空图标。</p>
+     */
+    private static void tickAdvancementScreen(Minecraft minecraft) {
+        LocalPlayer player = minecraft.player;
+        if (player == null || minecraft.level == null || minecraft.getConnection() == null) {
+            return;
+        }
+        if (!advPrepared) {
+            if (player.isDeadOrDying()) {
+                if (stageTicks % 5 == 1) {
+                    player.respawn();
+                    GunMod.LOGGER.info("[M106] player is dead, requesting respawn (tick {})", stageTicks);
+                }
+                return;
+            }
+            advPrepared = true;
+            IntegratedServer server = minecraft.getSingleplayerServer();
+            if (server != null) {
+                server.execute(() -> {
+                    server.setDifficulty(net.minecraft.world.Difficulty.PEACEFUL, true);
+                    var source = server.createCommandSourceStack();
+                    for (String id : TACZ_ADVANCEMENTS) {
+                        // 26.3 的 performPrefixedCommand 不返回执行结果，逐条发出去即可；
+                        // 是否真的授到由下面的客户端 progress() 计数验证。
+                        server.getCommands().performPrefixedCommand(source,
+                                "advancement grant @a only tacz:" + id);
+                    }
+                    GunMod.LOGGER.info("[M106] requested {} tacz advancement grant(s)", TACZ_ADVANCEMENTS.length);
+                });
+            }
+            return;
+        }
+        if (!advOpened) {
+            advOpened = true;
+            var advancements = minecraft.getConnection().getAdvancements();
+            int tacz = 0;
+            for (var holder : advancements.progress().keySet()) {
+                if (holder.id().toString().startsWith("tacz:")) {
+                    tacz++;
+                }
+            }
+            var root = advancements.get(Identifier.fromNamespaceAndPath("tacz", "root"));
+            GunMod.LOGGER.info("[M106] client advancements: known={} tacz={} taczRoot={}",
+                    advancements.progress().size(), tacz, root != null);
+            if (root == null) {
+                GunMod.LOGGER.warn("[M106] tacz:root 没同步到客户端，进度页签不会有内容");
+            }
+            // 页签选择存在 ClientAdvancements 上。开屏前设一次只是记到字段里；界面
+            // init() 里 setListener 时 tabs 还没建好，会被回落成第一个原版页签，
+            // 所以开屏后必须再设一次 —— 这时 listener 已挂，才会真正切过去。
+            advancements.setSelectedTab(root, false);
+            minecraft.gui.setScreen(new AdvancementsScreen(advancements));
+            advancements.setSelectedTab(root, false);
+            int roots = 0;
+            for (var node : advancements.tree().roots()) {
+                roots++;
+            }
+            GunMod.LOGGER.info("[M106] advancements screen opened: tabs(roots)={} selected={}",
+                    roots, root == null ? "<null>" : root.id());
+            return;
+        }
+        if (player.isDeadOrDying()) {
+            return;
+        }
+        switch (stageTicks) {
+            case 30 -> pendingShot = "m106-advancements-tacz";
+            case 45 -> {
+                minecraft.gui.setScreen(null);
+                GunMod.LOGGER.info("[M106] advancements screen closed");
+            }
+            case 55 -> {
+                GunMod.LOGGER.info("[M106] advancement fixture finished");
+                if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** 枪包默认进度全集（与 data/tacz/advancement 下 23 个文件一一对应）。 */
+    private static final String[] TACZ_ADVANCEMENTS = {
+            "root", "gun_smith_table", "ammo_workbench", "attachment_workbench",
+            "craft_first_gun", "craft_first_attachment", "times_changed",
+            "ammo_reserve", "bigger_ammo_reserve", "arms_exhibition",
+            "display_case_place_gun", "faith_into_chamber", "pegboard_place_gun",
+            "range_time", "target_hit", "full_assault", "gunship",
+            "wings_of_theve", "dodge_this", "invisible", "hunt_showdown",
+            "sniper_showdown", "timeless_zero"
+    };
 
     private static AnimateGeoItemRenderer<?, ?> currentGunRenderer() {        LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {

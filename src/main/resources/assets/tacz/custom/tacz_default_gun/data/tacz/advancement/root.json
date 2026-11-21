@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "tacz:gun_smith_table"
+      "id": "tacz:gun_smith_table"
     },
     "title": {
       "translate": "advancement.tacz.root.title"
@@ -9,7 +9,7 @@
     "description": {
       "translate": "advancement.tacz.root.description"
     },
-    "background": "tacz:textures/block/uv/pegboard_background.png",
+    "background": "tacz:block/uv/pegboard_background",
     "frame": "task",
     "show_toast": false,
     "announce_to_chat": false

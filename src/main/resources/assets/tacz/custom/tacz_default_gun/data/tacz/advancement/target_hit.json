@@ -2,7 +2,7 @@
   "parent": "tacz:range_time",
   "display": {
     "icon": {
-      "item": "tacz:target"
+      "id": "tacz:target"
     },
     "title": {
       "translate": "advancement.tacz.target_hit.title"

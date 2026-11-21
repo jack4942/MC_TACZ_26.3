@@ -2,13 +2,16 @@
   "parent": "tacz:root",
   "display": {
     "icon": {
-      "item": "tacz:gun_smith_table"
+      "id": "tacz:workbench_a",
+      "components": {
+        "minecraft:custom_data": "{BlockId:\"tacz:ammo_workbench\"}"
+      }
     },
     "title": {
-      "translate": "advancement.tacz.gun_smith_table.title"
+      "translate": "advancement.tacz.ammo_workbench.title"
     },
     "description": {
-      "translate": "advancement.tacz.gun_smith_table.description"
+      "translate": "advancement.tacz.ammo_workbench.description"
     },
     "frame": "task",
     "show_toast": true,
@@ -18,7 +21,7 @@
     "craft": {
       "trigger": "minecraft:recipe_crafted",
       "conditions": {
-        "recipe_id": "tacz:gun_smith_table"
+        "recipes": "tacz:ammo_workbench"
       }
     }
   }

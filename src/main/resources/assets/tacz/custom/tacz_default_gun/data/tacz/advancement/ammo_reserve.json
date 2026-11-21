@@ -2,8 +2,10 @@
   "parent": "tacz:ammo_workbench",
   "display": {
     "icon": {
-      "item": "tacz:ammo_box",
-      "nbt": "{Level: 2}"
+      "id": "tacz:ammo_box",
+      "components": {
+        "minecraft:custom_data": "{Level: 2}"
+      }
     },
     "title": {
       "translate": "advancement.tacz.ammo_reserve.title"
@@ -21,7 +23,7 @@
       "conditions": {
         "items": [
           {
-            "items": ["tacz:ammo_box"]
+            "items": "tacz:ammo_box"
           }
         ]
       }

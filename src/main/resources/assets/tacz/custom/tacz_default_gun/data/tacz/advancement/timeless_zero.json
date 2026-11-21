@@ -2,8 +2,10 @@
   "parent": "tacz:craft_first_gun",
   "display": {
     "icon": {
-      "item": "tacz:modern_kinetic_gun",
-      "nbt": "{GunId:\"tacz:timeless50\"}"
+      "id": "tacz:modern_kinetic_gun",
+      "components": {
+        "minecraft:custom_data": "{GunId:\"tacz:timeless50\"}"
+      }
     },
     "title": {
       "translate": "advancement.tacz.timeless_zero.title"
@@ -21,8 +23,10 @@
       "conditions": {
         "items": [
           {
-            "items": ["tacz:modern_kinetic_gun"],
-            "nbt": "{GunId:\"tacz:timeless50\"}"
+            "items": "tacz:modern_kinetic_gun",
+            "predicates": {
+              "minecraft:custom_data": "{GunId:\"tacz:timeless50\"}"
+            }
           }
         ]
       }

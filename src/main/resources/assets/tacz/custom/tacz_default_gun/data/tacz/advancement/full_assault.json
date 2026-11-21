@@ -2,10 +2,11 @@
   "parent": "tacz:craft_first_attachment",
   "display": {
     "icon": {
-      "item": "tacz:attachment",
-      "nbt": "{AttachmentId:\"tacz:stock_militech_b5\"}"
+      "id": "tacz:attachment",
+      "components": {
+        "minecraft:custom_data": "{AttachmentId:\"tacz:stock_militech_b5\"}"
+      }
     },
-
     "title": {
       "translate": "advancement.tacz.full_assault.title"
     },
@@ -22,8 +23,10 @@
       "conditions": {
         "items": [
           {
-            "items": ["tacz:modern_kinetic_gun"],
-            "nbt": "{AttachmentSCOPE: {tag: {}}, AttachmentMUZZLE: {tag: {}}, AttachmentSTOCK: {tag: {}}, AttachmentGRIP: {tag: {}}, AttachmentLASER: {tag: {}}, AttachmentEXTENDED_MAG: {tag: {}}}"
+            "items": "tacz:modern_kinetic_gun",
+            "predicates": {
+              "minecraft:custom_data": "{AttachmentSCOPE: {tag: {}}, AttachmentMUZZLE: {tag: {}}, AttachmentSTOCK: {tag: {}}, AttachmentGRIP: {tag: {}}, AttachmentLASER: {tag: {}}, AttachmentEXTENDED_MAG: {tag: {}}}"
+            }
           }
         ]
       }

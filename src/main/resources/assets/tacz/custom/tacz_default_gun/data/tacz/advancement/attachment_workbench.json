@@ -2,8 +2,10 @@
   "parent": "tacz:root",
   "display": {
     "icon": {
-      "item": "tacz:workbench_c",
-      "nbt": "{BlockId:\"tacz:attachment_workbench\"}"
+      "id": "tacz:workbench_c",
+      "components": {
+        "minecraft:custom_data": "{BlockId:\"tacz:attachment_workbench\"}"
+      }
     },
     "title": {
       "translate": "advancement.tacz.attachment_workbench.title"
@@ -19,7 +21,7 @@
     "craft": {
       "trigger": "minecraft:recipe_crafted",
       "conditions": {
-        "recipe_id": "tacz:attachment_workbench"
+        "recipes": "tacz:attachment_workbench"
       }
     }
   }

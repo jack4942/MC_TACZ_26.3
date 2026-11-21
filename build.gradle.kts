@@ -154,6 +154,10 @@ neoForge {
                 if (project.findProperty("taczWorkbenchPreview")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.workbenchPreview", "true")
                 }
+                // M106: open the advancements screen on the tacz tab (advancement data migration).
+                if (project.findProperty("taczAdvancementScreen")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.advancementScreen", "true")
+                }
                 // M104: override the preview zoom (model units -> GUI px) while calibrating.
                 project.findProperty("taczPreviewZoom")?.toString()?.let {
                     systemProperty("tacz.dev.previewZoom", it)

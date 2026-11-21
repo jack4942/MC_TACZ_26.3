@@ -2,7 +2,7 @@
   "parent": "tacz:root",
   "display": {
     "icon": {
-      "item": "tacz:gun_pegboard"
+      "id": "tacz:gun_pegboard"
     },
     "title": {
       "translate": "advancement.tacz.arms_exhibition.title"

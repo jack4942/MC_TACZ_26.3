@@ -2,7 +2,7 @@
   "parent": "tacz:ammo_reserve",
   "display": {
     "icon": {
-      "item": "tacz:ammo_storage_diamond"
+      "id": "tacz:ammo_storage_diamond"
     },
     "title": {
       "translate": "advancement.tacz.bigger_ammo_reserve.title"

@@ -1,15 +1,14 @@
 {
-  "parent": "tacz:gun_smith_table",
+  "parent": "tacz:root",
   "display": {
     "icon": {
-      "item": "tacz:modern_kinetic_gun",
-      "nbt": "{GunId:\"tacz:ak47\"}"
+      "id": "tacz:target"
     },
     "title": {
-      "translate": "advancement.tacz.craft_first_gun.title"
+      "translate": "advancement.tacz.range_time.title"
     },
     "description": {
-      "translate": "advancement.tacz.craft_first_gun.description"
+      "translate": "advancement.tacz.range_time.description"
     },
     "frame": "task",
     "show_toast": true,
@@ -21,7 +20,10 @@
       "conditions": {
         "items": [
           {
-            "items": ["tacz:modern_kinetic_gun"]
+            "items": [
+              "tacz:target",
+              "tacz:target_minecart"
+            ]
           }
         ]
       }
