@@ -128,6 +128,11 @@ neoForge {
                 if (project.findProperty("taczUserBugDiag")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.userBugDiag", "true")
                 }
+                // M100: A4 thermal scope visual layer — equip reap_ir (THERMAL_WHITE_HOT)
+                // and cycle VisionMode 3/4/5 in the ADS lens composite for pixel A/B.
+                if (project.findProperty("taczThermalScope")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.thermalScope", "true")
+                }
                 // M94: override the auto-equipped gun's ammo count (default 60) to test
                 // canReload with a partially-empty magazine.
                 project.findProperty("taczEquipAmmo")?.let {

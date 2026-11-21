@@ -6,6 +6,8 @@
 //   Sampler0(场景色) -> InSampler(bind group 0, slot 0)
 //   ShaderInstance.safeGetUniform 的一堆 uniform -> std140 UBO ScopeLens(bind group 0, slot 1)
 //   ContourReady/Sampler2 轮廓解析、Sampler1 热成像 -> A4 待重建，本版走解析椭圆退化分支。
+// M100: VisionMode>=3 的热成像视觉层已接回 —— 场景亮度作温度代理，三种调色板
+//   （白热/黑热/铁红 IRONBOW）。真·实体温度重绘 target 仍属 A4 后续片。
 
 uniform sampler2D InSampler;
 
@@ -34,6 +36,24 @@ float grain() {
     vec2 pixel = floor(gl_FragCoord.xy);
     float frame = floor(lens.Time.x * 30.0);
     return fract(sin(dot(pixel, vec2(12.9898, 78.233)) + frame * 37.719) * 43758.5453) - 0.5;
+}
+
+// M100: 经典「铁红」(IRONBOW) 调色板，冷=深紫/黑，热=红→黄→白。
+// 用一串色标线性插值，避免依赖额外的 LUT 纹理（26.3 下 sampler 绑定成本高）。
+vec3 ironbow(float t) {
+    t = clamp(t, 0.0, 1.0);
+    const vec3 c0 = vec3(0.02, 0.00, 0.08); // 冷：近黑紫
+    const vec3 c1 = vec3(0.28, 0.00, 0.42); // 紫
+    const vec3 c2 = vec3(0.72, 0.06, 0.32); // 品红偏红
+    const vec3 c3 = vec3(0.96, 0.36, 0.04); // 橙红
+    const vec3 c4 = vec3(1.00, 0.82, 0.12); // 黄
+    const vec3 c5 = vec3(1.00, 1.00, 0.92); // 热：白
+    float s = t * 5.0;
+    if (s < 1.0) return mix(c0, c1, s);
+    if (s < 2.0) return mix(c1, c2, s - 1.0);
+    if (s < 3.0) return mix(c2, c3, s - 2.0);
+    if (s < 4.0) return mix(c3, c4, s - 3.0);
+    return mix(c4, c5, s - 4.0);
 }
 
 void main() {
@@ -72,7 +92,21 @@ void main() {
         signal = clamp(signal + grain() * lens.Vision.w, 0.0, 1.0);
         vec3 phosphor = mode == 1 ? vec3(0.18, 1.0, 0.28) : vec3(0.82, 0.94, 1.0);
         color = phosphor * signal;
+    } else if (mode >= 3) {
+        // M100: 热成像视觉层。场景亮度作温度代理（真·实体温度 target 属 A4 后续片），
+        // 经增益拉伸 + 噪点后套三种调色板：
+        //   3 = THERMAL_WHITE_HOT（冷背景、亮目标）
+        //   4 = THERMAL_BLACK_HOT（亮背景、暗目标）
+        //   5 = THERMAL_IRONBOW  （深紫冷背景、红黄白目标）
+        float heat = 1.0 - exp(-pow(max(luminance(scene), 0.0), 0.62) * lens.Vision.z);
+        heat = clamp(heat + grain() * lens.Vision.w, 0.0, 1.0);
+        if (mode == 3) {
+            color = vec3(heat);                 // 白热：越热越白
+        } else if (mode == 4) {
+            color = vec3(1.0 - heat);           // 黑热：越热越黑
+        } else {
+            color = ironbow(heat);              // 铁红
+        }
     }
-    // A4 之前 visionMode >= 3（热成像）按普通光学镜片处理：没有热成像 target 可采样。
     fragColor = vec4(color * (1.0 - edge), 1.0);
 }

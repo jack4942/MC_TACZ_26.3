@@ -81,6 +81,8 @@ public final class IngameAutoEquip {
     // 拒绝，于是 hasScope=false、永远不 record。ak47 允许 #tacz:scope_scope，该 tag 含 ACOG。
     private static final Identifier GUN_ID = Identifier.fromNamespaceAndPath("tacz", "ak47");
     private static final Identifier SCOPE_ID = Identifier.fromNamespaceAndPath("tacz", "scope_acog_ta31");
+    /** M100: 热成像验证时换装 reap_ir（THERMAL_WHITE_HOT，AK47 的 scope_scope tag 含它）。 */
+    private static final Identifier THERMAL_SCOPE_ID = Identifier.fromNamespaceAndPath("tacz", "scope_reap_ir");
     /** 进世界后先等若干 tick，避免在区块 / 资源还没稳定时操作背包。 */
     private static final int EQUIP_DELAY_TICKS = 60;
     /** 装备后等第一人称模型稳定再截「持枪」图。 */
@@ -238,6 +240,37 @@ public final class IngameAutoEquip {
             //   4 = FOV 开 + lens 开（终态）；5 = FOV 开 + lens 关；6 = FOV 关 + lens 开。
             // M70: 再加第 7 张 —— 维持同一 ADS 机位，只把动画清理时序切回迁移前的
             // 「提交完立刻清」，复现竖直柱状手臂，作为本次修复的因果对照。
+            // M100: thermalScope 夹具下，在镜片激活期间依次切 VisionMode 3/4/5 截图，
+            // 再关镜片截一张光学对照，验证三种热成像调色板真实生效。
+            if (Boolean.getBoolean("tacz.dev.thermalScope")) {
+                if (stageTicks == 2) {
+                    System.setProperty("tacz.dev.forceVisionMode", "3");
+                    pendingShot = "m100-thermal-white-hot";
+                    GunMod.LOGGER.info("[M100] requesting THERMAL_WHITE_HOT screenshot");
+                } else if (stageTicks == 10) {
+                    System.setProperty("tacz.dev.forceVisionMode", "4");
+                    pendingShot = "m100-thermal-black-hot";
+                    GunMod.LOGGER.info("[M100] requesting THERMAL_BLACK_HOT screenshot");
+                } else if (stageTicks == 18) {
+                    System.setProperty("tacz.dev.forceVisionMode", "5");
+                    pendingShot = "m100-thermal-ironbow";
+                    GunMod.LOGGER.info("[M100] requesting THERMAL_IRONBOW screenshot");
+                } else if (stageTicks == 26) {
+                    System.setProperty("tacz.dev.noLens", "true");
+                    pendingShot = "m100-thermal-nolens";
+                    GunMod.LOGGER.info("[M100] requesting thermal-off optical control screenshot");
+                } else if (stageTicks == 34) {
+                    System.clearProperty("tacz.dev.noLens");
+                    System.clearProperty("tacz.dev.forceVisionMode");
+                    aim(minecraft, false);
+                } else if (stageTicks >= 60) {
+                    probe(minecraft, "after-unaim");
+                    stage = 5;
+                    stageTicks = 0;
+                    GunMod.LOGGER.info("[M100] thermal screenshot sequence finished");
+                }
+                return;
+            }
             if (stageTicks == 2) {
                 pendingShot = "m70-4-ads-lens";
                 GunMod.LOGGER.info("[M70] requesting lens-on + fov-on screenshot (real ADS path, fixed cleanup)");
@@ -853,8 +886,10 @@ public final class IngameAutoEquip {
                 // M66 对照实验：-PtaczDevNoScope 时不装镜，BedrockGunModel 走普通提交分支，
                 // ScopePass 完全不会被记录，用来分离「第一人称通道」与「镜片段回放」。
                 boolean noScope = Boolean.getBoolean("tacz.dev.noScope");
+                boolean thermalScope = Boolean.getBoolean("tacz.dev.thermalScope");
+                Identifier scopeId = thermalScope ? THERMAL_SCOPE_ID : SCOPE_ID;
                 if (!noScope) {
-                    builder.putAttachment(AttachmentType.SCOPE, SCOPE_ID);
+                    builder.putAttachment(AttachmentType.SCOPE, scopeId);
                 }
                 ItemStack gun = builder.build(provider);
                 if (gun.isEmpty()) {
@@ -872,7 +907,7 @@ public final class IngameAutoEquip {
                 player.getInventory().setSelectedItem(gun);
                 player.inventoryMenu.broadcastChanges();
                 GunMod.LOGGER.info("[M63] auto-equipped {} with scope {} into hotbar slot {}",
-                        GUN_ID, SCOPE_ID, slot);
+                        GUN_ID, scopeId, slot);
             } catch (Throwable t) {
                 GunMod.LOGGER.error("[M63] auto-equip failed", t);
             }

@@ -161,9 +161,9 @@ public final class ScopeLensComposite {
         if (dev && !activationLogged) {
             activationLogged = true;
             GunMod.LOGGER.info("[M67] lens composite active: aim=true, size={}x{}, segments={}, "
-                            + "distortion={}, vignette={}",
+                            + "distortion={}, vignette={}, visionMode={}",
                     main.width, main.height, ScopePass.lastExecutedSegments(),
-                    active.getDistortion(), active.getVignetteStrength());
+                    active.getDistortion(), active.getVignetteStrength(), active.getVisionMode());
         }
 
         try {
@@ -225,6 +225,10 @@ public final class ScopeLensComposite {
         float g = ((tint >> 8) & 0xFF) / 255.0f;
         float b = (tint & 0xFF) / 255.0f;
         float sensorTime = System.nanoTime() / 1_000_000_000.0f;
+        // M100 dev-only: 覆盖 VisionMode 以便同一把枪依次验证 3/4/5 三种热成像
+        // 视觉；未设置时完全沿用枪包配置的模式，产品默认行为不变。
+        int forcedMode = Integer.getInteger("tacz.dev.forceVisionMode", -1);
+        int visionMode = forcedMode >= 0 ? forcedMode : config.getVisionMode().ordinal();
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
             ByteBuffer data = Std140Builder.onStack(stack, UBO_SIZE)
@@ -233,7 +237,7 @@ public final class ScopeLensComposite {
                     .putVec4(r, g, b, config.getTintStrength())
                     .putVec4(config.getDistortion(), config.getAberration(),
                             config.getEdgeWidth(), config.getVignetteStrength())
-                    .putVec4(config.getVignetteWidth(), config.getVisionMode().ordinal(),
+                    .putVec4(config.getVignetteWidth(), visionMode,
                             config.getVisionGain(), config.getVisionNoise())
                     .putVec4(sensorTime, 0.0f, 0.0f, 0.0f)
                     .get();
