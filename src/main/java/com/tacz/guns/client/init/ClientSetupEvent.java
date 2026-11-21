@@ -14,6 +14,8 @@ import com.tacz.guns.client.renderer.item.AmmoItemRenderer;
 import com.tacz.guns.client.renderer.item.AttachmentItemRenderer;
 import com.tacz.guns.client.renderer.item.GunSmithTableItemRenderer;
 import com.tacz.guns.client.renderer.item.TaczBedrockItemModel;
+import com.tacz.guns.client.renderer.other.GunPreviewRenderer;
+import com.tacz.guns.client.renderer.other.GunPreviewRenderState;
 import com.tacz.guns.client.renderer.scope.ScopeLensRenderer;
 import com.tacz.guns.client.resource.ClientAssetsManager;
 import com.tacz.guns.client.sound.SoundPlayManager;
@@ -35,6 +37,7 @@ import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactori
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterItemModelsEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -70,6 +73,20 @@ public class ClientSetupEvent {
         event.register(AmmoStorageTooltip.class, ClientAmmoStorageTooltip::new);
         event.register(AttachmentItemTooltip.class, ClientAttachmentItemTooltip::new);
         event.register(BlockItemTooltip.class, ClientBlockItemTooltip::new);
+    }
+
+    /**
+     * M104：注册工作台 3D 预览的 PiP 渲染器。
+     *
+     * <p>26.3 的 {@code GuiRenderer} 构造器接收一组 {@code PictureInPictureRenderer}，
+     * 原版只塞了实体/皮肤/书/旗帜/图表五个。NeoForge 把这个列表改成可扩展的
+     * mod 总线事件，注册后 {@code GuiRenderState#addPicturesInPictureState} 提交的
+     * 自定义状态才有渲染器接管。
+     */
+    @SubscribeEvent
+    public static void onRegisterPictureInPictureRenderers(RegisterPictureInPictureRenderersEvent event) {
+        event.register(GunPreviewRenderState.class, GunPreviewRenderer::new);
+        GunMod.LOGGER.info("[M104] RegisterPictureInPictureRenderersEvent: gun preview renderer registered");
     }
 
     @SubscribeEvent

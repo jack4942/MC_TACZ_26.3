@@ -22,6 +22,7 @@ import com.tacz.guns.client.gui.components.GunPackList;
 import com.tacz.guns.client.gui.components.smith.ImageButton;
 import com.tacz.guns.client.gui.components.smith.ResultButton;
 import com.tacz.guns.client.gui.components.smith.TypeButton;
+import com.tacz.guns.client.renderer.other.GunPreviewRenderState;
 import com.tacz.guns.client.resource.ClientAssetsManager;
 import com.tacz.guns.client.resource.pojo.PackInfo;
 import com.tacz.guns.config.client.RenderConfig;
@@ -30,6 +31,7 @@ import com.tacz.guns.crafting.GunSmithTableIngredient;
 import com.tacz.guns.crafting.GunSmithTableRecipe;
 import com.tacz.guns.crafting.GunSmithTableRecipeIndex;
 import com.tacz.guns.inventory.GunSmithTableMenu;
+import com.tacz.guns.mixin.client.GuiGraphicsExtractorAccessor;
 import com.tacz.guns.network.message.ClientMessageCraft;
 import com.tacz.guns.resource.filter.RecipeFilter;
 import com.tacz.guns.resource.pojo.data.block.TabConfig;
@@ -93,12 +95,30 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     private @Nullable RecipeHolder<GunSmithTableRecipe> selectedRecipe;
     private @Nullable Int2IntArrayMap playerIngredientCount;
 
-    private int scale = 70;
+    /**
+     * 预览缩放：1 个 block（=16 个 bedrock 模型单位）对应的 GUI 像素数。
+     *
+     * <p>1.20.1 这里是 70，因为那套 {@code renderStatic} 直接吃 1/16 单位的烘焙模型
+     * （70 对应「一把枪约 70 px」）；26.3 的 PiP 渲染喂的是 TaCZ 的 block 单位几何，
+     * 实测一把 AK 在 30 左右正好占满 128x99 预览框，所以默认值改成 30。
+     */
+    private int scale = 30;
     private boolean filterEnabled = false;
     private GunPackList filterList;
     private boolean autoByHandFilterApplied = false;
     private List<FormattedCharSequence> emptyByHandFilterMessage = List.of();
     private int emptyByHandFilterMessageY;
+
+    /**
+     * M104 dev：默认枪包不含任何 {@code gun_smith_table} 配方，{@code selectedRecipe} 恒为 null，
+     * 3D 预览无法验收。这里给测试夹具留一个显式预览物品；生产路径始终为 null。
+     */
+    private static @Nullable ItemStack devPreviewStack;
+    private static int devSubmitLogs;
+
+    public static void setDevPreviewStack(@Nullable ItemStack stack) {
+        devPreviewStack = stack;
+    }
 
     public GunSmithTableScreen(GunSmithTableMenu menu, Inventory inventory, Component title) {
         // M22: imageWidth/imageHeight are final in 26.3; use the 5-arg ctor.
@@ -576,13 +596,13 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
     private void addScaleButtons() {
         this.addRenderableWidget(new ImageButton(leftPos + 5, topPos + 5, 10, 10, 188, 173, 10, TEXTURE, b -> {
-            this.scale = Math.min(this.scale + 20, 200);
+            this.scale = Math.min(this.scale + 8, 90);
         }));
         this.addRenderableWidget(new ImageButton(leftPos + 17, topPos + 5, 10, 10, 200, 173, 10, TEXTURE, b -> {
-            this.scale = Math.max(this.scale - 20, 10);
+            this.scale = Math.max(this.scale - 8, 8);
         }));
         this.addRenderableWidget(new ImageButton(leftPos + 29, topPos + 5, 10, 10, 212, 173, 10, TEXTURE, b -> {
-            this.scale = 70;
+            this.scale = 30;
         }));
     }
 
@@ -606,6 +626,10 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         drawModCenteredString(graphics, font, Component.translatable("gui.tacz.gun_smith_table.preview"), leftPos + 108, topPos + 5, 0x555555);
+        // 预览必须先画：没有配方时下面会进入「按手持过滤为空」的提示分支并直接 return。
+        if (devPreviewStack != null && this.selectedRecipe == null) {
+            this.renderLeftModel(graphics, devPreviewStack);
+        }
         if (!this.emptyByHandFilterMessage.isEmpty()) {
             int hintY = this.emptyByHandFilterMessageY;
             for (FormattedCharSequence line : this.emptyByHandFilterMessage) {
@@ -809,14 +833,55 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
      * {@code item(...)} / {@code fakeItem(...)}（内部解析成 {@code ItemStackRenderState} 并交给
      * {@code GuiRenderState}），**没有**「提交任意 PoseStack 自定义几何」的入口。
      *
-     * <p>因此本方法退化为 2D 物品图标（等价于 26.3 原版容器界面里的成品槽位）。
-     * 旋转 3D 预览要等数据驱动物品模型（items JSON + {@code SpecialModelRenderer}）与 GUI 自定义
-     * 几何通道就绪后再恢复，详见 out/d1-item-render-plan-26.3.md。
+     * <p>M104 之前这里退化为 2D 物品图标；现在改走 26.3 的 PiP 通道
+     * （{@code PictureInPictureRenderState} + NeoForge {@code RegisterPictureInPictureRenderersEvent}），
+     * 由 {@link com.tacz.guns.client.renderer.other.GunPreviewRenderer} 在离屏纹理里渲染，
+     * 旋转与 1.20.1 保持一致（X 俯角 15°、Y 轴 8 秒一圈）。
      */
     private void renderLeftModel(GuiGraphicsExtractor gui, GunSmithTableRecipe recipe) {
-        int xPos = leftPos + 60;
-        int yPos = topPos + 50;
-        gui.fakeItem(recipe.getOutput(), xPos, yPos);
+        this.renderLeftModel(gui, recipe.getOutput());
+    }
+
+    /**
+     * M104：工作台 3D 旋转预览。
+     *
+     * <p>26.3 没有「在 GUI 里提交任意 PoseStack 几何」的入口，普通 {@code item()} 会走
+     * 2D 图集且 context 写死 GUI（M85）。这里改用 PiP 通道：提交一个
+     * {@link GunPreviewRenderState}，由 {@code GunPreviewRenderer} 在离屏纹理里摆姿势渲染。
+     * 旋转参数直接沿用 1.20.1 的取值（X 俯角 15°、Y 轴 8 秒一圈、缩放取 {@code this.scale}），
+     * 让两个版本观感一致；因此不需要额外的鼠标拖拽状态。
+     */
+    private void renderLeftModel(GuiGraphicsExtractor gui, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        if (Boolean.getBoolean("tacz.dev.workbenchPreview") && devSubmitLogs++ < 3) {
+            com.tacz.guns.GunMod.LOGGER.info("[M104] submit preview state: stack={}, scale={}, recipe={}",
+                    stack, this.scale, this.selectedRecipe != null);
+        }
+        float rotationPeriod = 8f;
+        int startX = leftPos + 3;
+        int startY = topPos + 16;
+        int width = 128;
+        int height = 99;
+        float rotPitch = 15f;
+        long periodMillis = (long) (rotationPeriod * 1000);
+        float rot = (GunTime.nowMillis() % periodMillis) * (360f / periodMillis);
+        float zoom = this.scale;
+        String devZoom = System.getProperty("tacz.dev.previewZoom");
+        if (devZoom != null) {
+            try {
+                zoom = Float.parseFloat(devZoom);
+            } catch (NumberFormatException ignored) {
+                // dev 参数写错就退回界面上的缩放值
+            }
+        }
+        GunPreviewRenderState state = new GunPreviewRenderState(stack, rot, rotPitch,
+                startX, startY, startX + width, startY + height, zoom, null);
+        ((GuiGraphicsExtractorAccessor) (Object) gui).tacz$getGuiRenderState().addPicturesInPictureState(state);
+        if (Boolean.getBoolean("tacz.dev.workbenchPreview") && devSubmitLogs <= 3) {
+            com.tacz.guns.GunMod.LOGGER.info("[M104] pip state added: bounds={}", state.bounds());
+        }
     }
 
     @Override

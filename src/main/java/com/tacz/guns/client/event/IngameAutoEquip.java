@@ -8,6 +8,7 @@ import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
 import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.client.gameplay.LocalPlayerDataHolder;
+import com.tacz.guns.client.gui.GunSmithTableScreen;
 import com.tacz.guns.client.input.AimKey;
 import com.tacz.guns.client.input.ShootKey;
 import com.tacz.guns.client.model.functional.MuzzleFlashRender;
@@ -17,6 +18,7 @@ import com.tacz.guns.client.renderer.item.ItemAnimationRendererRegistry;
 import com.tacz.guns.client.renderer.other.HumanoidOffhandRender;
 import com.tacz.guns.client.renderer.scope.ScopePass;
 import com.tacz.guns.resource.pojo.data.block.TabConfig;
+import com.tacz.guns.inventory.GunSmithTableMenu;
 import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -24,6 +26,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -106,6 +109,9 @@ public final class IngameAutoEquip {
     private static boolean thermalFixtureSpawned;
     /** M103 dev：keep 探针用的空槽索引（-1 = 未找到）。 */
     private static int keepEmptySlot = -1;
+    /** M104 dev：工作台预览夹具的准备/开屏阶段标志。 */
+    private static boolean previewPrepared;
+    private static boolean previewOpened;
     private static int ticks;
     /** 0=未装备，1=持枪，2=关臂对照，3=开镜，4=镜片/FOV 对照，5=开火，55=抛壳像素门禁，57=全自动连发对照，6=开火（旧标志位时序对照）。 */
     private static int stage;
@@ -161,6 +167,11 @@ public final class IngameAutoEquip {
             tickKeepProbe(minecraft);
             return;
         }
+        // M104 dev：工作台 3D 旋转预览 —— 预览框里应是绕 Y 轴自转的枪模，而不是平面图标。
+        if (stage == 74) {
+            tickWorkbenchPreview(minecraft);
+            return;
+        }
         if (stage == 1) {
             // M76 dev：只跑第一人称粒子 A/B —— 在任何开火后坐发生之前直达 stage 59，
             // 保证两帧截图机位完全一致（用 -PtaczFpParticleOnly=true 启用）。
@@ -181,6 +192,13 @@ public final class IngameAutoEquip {
             }
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.keepProbe")) {
                 stage = 73;
+                stageTicks = 0;
+                return;
+            }
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.workbenchPreview")) {
+                previewPrepared = false;
+                previewOpened = false;
+                stage = 74;
                 stageTicks = 0;
                 return;
             }
@@ -1093,8 +1111,82 @@ public final class IngameAutoEquip {
         }
     }
 
-    private static AnimateGeoItemRenderer<?, ?> currentGunRenderer() {
-        LocalPlayer player = Minecraft.getInstance().player;
+    /**
+     * M104 dev：工作台 3D 预览夹具。
+     *
+     * <p>默认枪包<b>没有任何 {@code gun_smith_table} 配方</b>，{@code selectedRecipe} 恒为 null，
+     * 正常路径根本走不到预览分支。所以这里直接开一个客户端侧的工作台界面，并用
+     * {@code GunSmithTableScreen.setDevPreviewStack} 指定预览物品；配方/背包数据不参与，
+     * 只验证「预览框里是不是一把会转的 3D 枪」。
+     *
+     * <p>8 秒一圈 ⇒ 45°/秒，所以第 25 tick（≈1.25s，56°）与第 45 tick（≈2.25s，101°）
+     * 两张图的枪口朝向应有明显差异；若两张完全一致，说明 PiP 纹理被缓存住了。
+     */
+    private static void tickWorkbenchPreview(Minecraft minecraft) {
+        LocalPlayer player = minecraft.player;
+        if (player == null || minecraft.level == null) {
+            return;
+        }
+        if (!previewPrepared) {
+            // 这个世界存了一批掠夺者，进世界一两秒就能把角色打死；一旦死亡，
+            // Minecraft#tick 每帧都会把 DeathScreen 顶回屏幕上（M89 的标定截图也栽在这）。
+            if (player.isDeadOrDying()) {
+                if (stageTicks % 5 == 1) {
+                    player.respawn();
+                    GunMod.LOGGER.info("[M104] player is dead, requesting respawn (tick {})", stageTicks);
+                }
+                return;
+            }
+            previewPrepared = true;
+            IntegratedServer server = minecraft.getSingleplayerServer();
+            if (server != null) {
+                server.execute(() -> {
+                    server.setDifficulty(net.minecraft.world.Difficulty.PEACEFUL, true);
+                    ServerPlayer sp = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+                    if (sp != null) {
+                        boolean creative = sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                        sp.setHealth(sp.getMaxHealth());
+                        GunMod.LOGGER.info("[M104] prepare: creative={}, difficulty=peaceful", creative);
+                    }
+                });
+            }
+            return;
+        }
+        if (!previewOpened) {
+            previewOpened = true;
+            ItemStack gun = buildGun(minecraft.level.registryAccess(), "ak47");
+            GunSmithTableScreen.setDevPreviewStack(gun);
+            // 默认枪包没有 gun_smith_table 配方，正常路径走不到预览分支，这里直接开界面。
+            GunSmithTableMenu menu = new GunSmithTableMenu(0, player.getInventory(),
+                    Identifier.fromNamespaceAndPath("tacz", "gun_smith_table"));
+            minecraft.gui.setScreen(new GunSmithTableScreen(menu, player.getInventory(),
+                    Component.translatable("block.tacz.gun_smith_table")));
+            GunMod.LOGGER.info("[M104] preview screen opened, stack={}", gun);
+            return;
+        }
+        if (player.isDeadOrDying()) {
+            return;
+        }
+        switch (stageTicks) {
+            case 25 -> pendingShot = "m104-preview-yaw0";
+            case 45 -> pendingShot = "m104-preview-yaw90";
+            case 70 -> {
+                minecraft.gui.setScreen(null);
+                GunSmithTableScreen.setDevPreviewStack(null);
+                GunMod.LOGGER.info("[M104] preview screen closed");
+            }
+            case 78 -> {
+                GunMod.LOGGER.info("[M104] preview fixture finished");
+                if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static AnimateGeoItemRenderer<?, ?> currentGunRenderer() {        LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
             return null;
         }

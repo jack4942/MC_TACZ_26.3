@@ -150,6 +150,14 @@ neoForge {
                 if (project.findProperty("taczKeepProbe")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.keepProbe", "true")
                 }
+                // M104: workbench 3D rotating preview (D1-4) — open the smith table screen with a dev stack.
+                if (project.findProperty("taczWorkbenchPreview")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.workbenchPreview", "true")
+                }
+                // M104: override the preview zoom (model units -> GUI px) while calibrating.
+                project.findProperty("taczPreviewZoom")?.toString()?.let {
+                    systemProperty("tacz.dev.previewZoom", it)
+                }
                 // M94: override the auto-equipped gun's ammo count (default 60) to test
                 // canReload with a partially-empty magazine.
                 project.findProperty("taczEquipAmmo")?.let {

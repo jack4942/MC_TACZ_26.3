@@ -18,6 +18,7 @@
     "client.EntityRenderDispatcherMixin",
     "client.EntityRenderStateMixin",
     "client.GameRendererMixin",
+    "client.GuiGraphicsExtractorAccessor",
     "client.HumanoidModelMixin",
     "client.ItemInHandLayerMixin",
     "client.LanguageMixin",
