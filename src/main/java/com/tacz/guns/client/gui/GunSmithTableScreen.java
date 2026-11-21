@@ -118,6 +118,23 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
     public static void setDevPreviewStack(@Nullable ItemStack stack) {
         devPreviewStack = stack;
+        if (Boolean.getBoolean("tacz.dev.workbenchPreview")) {
+            // M105 dev：确认工作台配方的两条链路 —— 索引里有几条、结果是否真的物化成了物品。
+            var all = GunSmithTableRecipeIndex.getAll();
+            int materialized = 0;
+            String sample = "<none>";
+            for (var holder : all) {
+                ItemStack result = holder.value().getResult().getResult();
+                if (!result.isEmpty()) {
+                    materialized++;
+                    if (sample.equals("<none>")) {
+                        sample = result.getItem().toString() + " x" + result.getCount();
+                    }
+                }
+            }
+            GunMod.LOGGER.info("[M105] workbench recipes: index={} materialized={} sample={}",
+                    all.size(), materialized, sample);
+        }
     }
 
     public GunSmithTableScreen(GunSmithTableMenu menu, Inventory inventory, Component title) {
