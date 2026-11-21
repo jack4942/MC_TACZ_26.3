@@ -1,19 +1,48 @@
-# TaCZ 26.3 port baseline.
-# 26.x: FML no longer needs modLoader / loaderVersion here (official guidance).
-# Values below are expanded by tasks.processResources from gradle.properties.
+# TaCZ 26.3 port -- release metadata.
+#
+# Keys below are the ones FML 12.0.12 actually reads
+# (JarModsDotTomlModFileReader / ModInfo):
+#   file level : license, issueTrackerURL, [[mixins]], [[dependencies.<modid>]]
+#   per mod    : modId, version, displayName, description, bannerFile, iconFile,
+#                logoBlur, modUrl, updateJSONURL, modproperties, namespace, properties
+#   free form  : authors, credits (read via IModInfo.getConfig(), not a fixed field)
+# There is no modLoader/loaderVersion any more: loader identity comes from the
+# loader itself. logoFile still parses but is deprecated on 26.3 -- use
+# bannerFile (wide header) and iconFile (square) instead.
+#
+# Placeholders are expanded by tasks.processResources from gradle.properties.
+# Do not write a literal dollar-brace-empty-brace in this file: expand() compiles the
+# whole document as a Groovy template and fails on it (the error points at line 1).
 
-license = "GPL3 / CC BY-NC-ND 4.0"
+license = "GPL-3.0-or-later (code) / CC-BY-NC-ND-4.0 (assets)"
 
 [[mods]]
 modId = "${id}"
 version = "${version}"
 displayName = "${name}"
+# M109: logoFile is deprecated on 26.3 (LogoFileWarningsHandler complains at load).
+# bannerFile = wide header image, iconFile = square icon; both are read from the
+# [[mods]] table first, then from the file-level table.
+bannerFile = "logo.png"
+iconFile = "icon.png"
 description = '''
+Timeless & Classics Guns: Zero, ported to Minecraft 26.3 / NeoForge 26.3.
+
+A data-driven gun system: guns, ammunition, attachments, blocks and the
+gunsmith table are all loaded from gun packs, so third-party packs keep working
+without touching code. Ships with the TAC Z default pack -- 200 gunsmith table
+recipes, 23 advancements, full attachment set.
+
+This is a port build, not an upstream release. Read the release notes shipped
+next to the jar for the verified feature set and the known limitations.
+
+Ported from TaCZ 1.21.1. Original mod (c) the TaCZ team, GPL-3.0 / CC-BY-NC-ND.
 '''
 
-# Only the core mixin config is enabled at M0.
-# TODO(M6): re-add these once the corresponding ecosystems have 26.3 builds AND
-#          every injection target has been re-verified against 26.2/26.3 sources.
+# Only the core mixin config ships enabled. The compat configs stay disabled
+# until those ecosystems publish 26.3 builds and every injection target is
+# re-verified against the 26.3 sources -- a stale target is a hard crash at
+# class load, not a warning.
 # [[mixins]]
 # config = "tacz.compat.acceleratedrendering.mixins.json"
 # [[mixins]]
@@ -35,10 +64,3 @@ type = "REQUIRED"
 versionRange = "${minecraft_version}"
 ordering = "NONE"
 side = "BOTH"
-
-# M59: dependency-block schema verified against loader-12.0.12.jar constants.
-#      ModInfo.ModVersion reads modId / type / versionRange / ordering / side;
-#      DependencyType = REQUIRED | OPTIONAL | DISCOURAGED | INCOMPATIBLE;
-#      the two blocks below are valid as written. ModFileParser also confirms
-#      META-INF/neoforge.mods.toml, that [[mixins]] needs "config", that the
-#      mods list is mandatory, and that modLoader/loaderVersion may be omitted.

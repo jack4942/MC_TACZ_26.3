@@ -434,7 +434,11 @@ if (project.findProperty("compat.stubMode")?.toString() == "true") {
         // iris (26.2 removed FullyBufferedMultiBufferSource)
         "com/tacz/guns/compat/iris/IrisCompatInner.java",
         "com/tacz/guns/mixin/client/iris/**",
-        // shoulder-surfing (26.3 dropped Perspective / registrar)
+        // shoulder-surfing (26.3 dropped Perspective / registrar).
+        // M109: src/main/resources/shouldersurfing_plugin.json was deleted with it -
+        // a plugin descriptor naming a class that is not in the jar is worse than no
+        // descriptor: ShoulderSurfing resolves the entrypoint by name and fails on a
+        // missing class. Do not re-add the json without re-adding the class.
         "com/tacz/guns/compat/shouldersurfing/ShoulderSurfingCompatInner.java",
         "com/tacz/guns/compat/shouldersurfing/ShoulderSurfingPlugin.java",
         // controllable / framework pseudo-mixin
