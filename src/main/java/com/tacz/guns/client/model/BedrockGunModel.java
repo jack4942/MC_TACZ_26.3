@@ -452,6 +452,20 @@ public class BedrockGunModel extends BedrockAnimatedModel {
             if (transformType.firstPerson()) {
                 devScopeBranch = 2;
             }
+            // M124：1.20.1 在 `super.render` 之前**无条件**先用 `scope_pos` 骨骼画一次瞄具
+            // （条件只有 `scopePosPath != null && !attachmentItem.isEmpty()`，不区分人称）。
+            // 26.3 移植把这个调用只写进了上面的模板分支，而模板分支又被
+            // `-Dtacz.scopeStencilBody` 默认关掉 —— 于是瞄具模型完全没有人提交，
+            // 实机表现就是「装了瞄具但枪上光秃秃」。这里按 1.20.1 的原始条件补回来。
+            if (hasScope && scopePosPath != null) {
+                matrixStack.pushPose();
+                for (BedrockPart bedrockPart : scopePosPath) {
+                    bedrockPart.translateAndRotateAndScale(matrixStack);
+                }
+                AttachmentRender.renderAttachment(scopeItem, currentGunItem, AttachmentType.SCOPE, matrixStack,
+                        transformType, light, overlay, collector, this::delegateRender);
+                matrixStack.popPose();
+            }
             submitShells(matrixStack, new BedrockRenderContext(transformType, renderType, light, overlay,
                     red, green, blue, alpha, collector));
             submitMuzzleFlash(matrixStack, new BedrockRenderContext(transformType, renderType, light, overlay,

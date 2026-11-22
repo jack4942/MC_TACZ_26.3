@@ -1980,10 +1980,10 @@ public final class IngameAutoEquip {
                         .DISABLE_THIRD_PERSON_OFFHAND_AND_HOTBAR_GUN_RENDER.set(false);
                 minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
                 // 854x480 的截图里角色只占几十像素，肉眼判不了贴合度。
-                // 把 FOV 压到 30 相当于 3 倍光学变焦，人形直接占满画面。
+                // M124：FOV 30 在第三人称背后机位下会把角色下半身和挂枪一起裁到画面外，
+                // 反而什么都看不到；这轮改用默认视野，判读时再裁剪放大。
                 devPoseFovBackup = minecraft.options.fov().get();
-                minecraft.options.fov().set(30);
-                GunMod.LOGGER.info("[M122] pose probe armed, fov {} -> 30", devPoseFovBackup);
+                GunMod.LOGGER.info("[M122] pose probe armed, fov kept at {}", devPoseFovBackup);
             }
             // M122b：第三人称相机太远，挂枪大半被躯干挡住，看不清贴合度。
             // 改装界面（Z）的相机贴近角色背面且略高，正好能判位姿 —— 而实测该界面里
@@ -2008,11 +2008,16 @@ public final class IngameAutoEquip {
             // 回到「不指定预设」的状态，拍一张真正会发布出去的默认位姿。
             case 58 -> HumanoidOffhandRender.devHotbarPosePreset = -1;
             case 62 -> pendingShot = "m122-default";
-            case 70 -> {
+            // M124：默认位姿已经把 pz 改成负值（挂到背后），必须再从正面确认一次
+            // 「胸/腰前面看不到那把枪」，否则等于把穿模搬到了前面。
+            case 68 -> minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+            case 74 -> pendingShot = "m122-default-front";
+            case 80 -> minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            case 86 -> {
                 minecraft.options.fov().set(devPoseFovBackup);
                 GunMod.LOGGER.info("[M122] fov restored to {}", devPoseFovBackup);
             }
-            case 78 -> {
+            case 92 -> {
                 GunMod.LOGGER.info("[M122] pose probe finished, presets={}", HumanoidOffhandRender.presetCount());
                 if (Boolean.getBoolean("tacz.dev.autoExit")) {
                     minecraft.stop();
@@ -2082,11 +2087,32 @@ public final class IngameAutoEquip {
                 GunMod.LOGGER.info("[M120] installed {} -> scope={}, grip={}", attachmentId,
                         iGun.getAttachmentId(gun, AttachmentType.SCOPE),
                         iGun.getAttachmentId(gun, AttachmentType.GRIP));
+                // M124：dev 探针的已知坑 —— 只在服务端改主手，客户端渲染期读到的仍是
+                // 旧物品（日志里 scope=tacz:empty，截图里瞄具压根没出现）。这里同时改一次
+                // 客户端主手，保证验证的是「渲染路径」而不是「同步时序」。
+                Minecraft mc = Minecraft.getInstance();
+                mc.execute(() -> {
+                    LocalPlayer clientPlayer = mc.player;
+                    if (clientPlayer != null && clientPlayer.getMainHandItem().getItem() instanceof IGun clientGun) {
+                        clientGun.installAttachment(clientPlayer.level().registryAccess(),
+                                clientPlayer.getMainHandItem(), attachment);
+                        GunMod.LOGGER.info("[M124] client-side attach {} -> scope={}", attachmentId,
+                                clientGun.getAttachmentId(clientPlayer.getMainHandItem(), AttachmentType.SCOPE));
+                    }
+                });
             } else if (remove != null) {
                 iGun.unloadAttachment(provider, gun, remove);
                 GunMod.LOGGER.info("[M120] unloaded {} -> scope={}, grip={}", remove,
                         iGun.getAttachmentId(gun, AttachmentType.SCOPE),
                         iGun.getAttachmentId(gun, AttachmentType.GRIP));
+                Minecraft mc = Minecraft.getInstance();
+                mc.execute(() -> {
+                    LocalPlayer clientPlayer = mc.player;
+                    if (clientPlayer != null && clientPlayer.getMainHandItem().getItem() instanceof IGun clientGun) {
+                        clientGun.unloadAttachment(clientPlayer.level().registryAccess(),
+                                clientPlayer.getMainHandItem(), remove);
+                    }
+                });
             }
             sp.inventoryMenu.broadcastChanges();
         });
