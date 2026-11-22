@@ -181,6 +181,11 @@ public final class IngameAutoEquip {
             tickRefitProbe(minecraft);
             return;
         }
+        // M118 dev：走路 / 跑步抖动对照探针。
+        if (stage == 82) {
+            tickWalkProbe(minecraft);
+            return;
+        }
         // M113 dev：云/stencil A/B —— 固定机位抬头看天，截图验证云是否被地形遮挡。
         if (stage == 80) {
             tickCloudProbe(minecraft);
@@ -208,6 +213,12 @@ public final class IngameAutoEquip {
             // M117 dev：Z 键改装界面 / 相机滚转探针，装备后立即进入。
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.refitProbe")) {
                 stage = 81;
+                stageTicks = 0;
+                return;
+            }
+            // M118 dev：走路 / 跑步抖动对照探针。
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.walkProbe")) {
+                stage = 82;
                 stageTicks = 0;
                 return;
             }
@@ -1530,6 +1541,107 @@ public final class IngameAutoEquip {
 
     /** M117：本段探针累计的渲染帧数（与 tick 数不同，用来把提交次数归一成「每帧」）。 */
     private static int devProbeFrames;
+
+    /**
+     * M118 dev：走路 / 跑步抖动对照探针。
+     *
+     * <p><b>要判定什么</b>：用户报告「走路或跑步时枪体鬼畜抖动」。M116 已经能从
+     * {@code latest.log} 里抓到 root 骨骼偏移的单帧跳变（用户 2026-11-22 那次运行留下 50 行），
+     * 但那种日志无法区分两件性质完全不同的事：
+     * <ol>
+     *   <li><b>正常</b>：每帧 {@code cleanAnimationTransform()} 先清零，动画再写入，
+     *       最后摇摆 {@code +=} 一次 —— 偏移恒等于「本帧增量」，抖动只是行走动画本身；</li>
+     *   <li><b>异常</b>：清零没生效，偏移跨帧累加 —— 偏移会远超单帧增量（|add| ≤ 0.052），
+     *       这才是看得见的「鬼畜」。</li>
+     * </ol>
+     * 因此本探针打开 {@code tacz.dev.walkDiagDump} 逐帧打印
+     * {@code before / add / after}，并用 {@code KeyMapping#setDown} 让角色真的走起来再跑起来，
+     * 全程不动鼠标（视角固定，把「鼠标造成的摇摆」这一项压掉）。
+     *
+     * <p>判读方式：若每帧 {@code |before| ≈ 0} 且 {@code |after| == |add|}，则累加不存在，
+     * 问题在动画本身；若 {@code before} 逐帧变大，则确认累加，回到 {@code cleanAnimationTransform}
+     * 的调用时机上找原因。
+     */
+    private static void tickWalkProbe(Minecraft minecraft) {
+        LocalPlayer player = minecraft.player;
+        if (player == null) {
+            return;
+        }
+        switch (stageTicks) {
+            case 1 -> {
+                IntegratedServer server = minecraft.getSingleplayerServer();
+                if (server != null) {
+                    server.execute(() -> {
+                        server.setDifficulty(net.minecraft.world.Difficulty.PEACEFUL, true);
+                        ServerPlayer sp = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+                        if (sp != null) {
+                            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                            sp.setHealth(sp.getMaxHealth());
+                            // 前两轮实证：dev 世界（m62ingame）地形是整片山体，朝正南走会直接撞墙
+                            // （walkPos 全程 0.00、速度 0），探针等于没走。这里先沿前进方向
+                            // 「清空 + 铺地 + 传送」开出一条 11×4×70 的直通道，保证能真的走满 2 秒。
+                            // 命令源默认在世界出生点，`~` 会算错位置，必须用玩家坐标。
+                            net.minecraft.core.BlockPos bp = sp.blockPosition();
+                            int x0 = bp.getX() - 5, x1 = bp.getX() + 5;
+                            int y0 = bp.getY(), z0 = bp.getZ() - 8, z1 = bp.getZ() + 62;
+                            String clear = String.format(java.util.Locale.ROOT,
+                                    "fill %d %d %d %d %d %d minecraft:air", x0, y0, z0, x1, y0 + 3, z1);
+                            String floor = String.format(java.util.Locale.ROOT,
+                                    "fill %d %d %d %d %d %d minecraft:stone", x0, y0 - 1, z0, x1, y0 - 1, z1);
+                            var source = server.createCommandSourceStack();
+                            server.getCommands().performPrefixedCommand(source, clear);
+                            server.getCommands().performPrefixedCommand(source, floor);
+                            // 传送到通道起点、朝正南（+Z）：前面有 68 格空地，走/跑都不会撞墙。
+                            sp.teleportTo(bp.getX() + 0.5, y0, bp.getZ() - 6.5);
+                            sp.setDeltaMovement(0, 0, 0);
+                            GunMod.LOGGER.info("[M118] corridor built around {}, clear={} floor={}", bp, clear, floor);
+                        }
+                    });
+                }
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                // 无人值守跑客户端时窗口是失焦的：默认 pauseOnLostFocus 会把单人游戏暂停，
+                // tick 一停就既不走也不跑（walkPos 冻结、sprint 恒 false）。必须关掉。
+                minecraft.options.pauseOnLostFocus = false;
+                player.setXRot(0.0F);
+                // 朝正南走，前面 sendCommand 铺的石板足够 30 格。
+                player.setYRot(0.0F);
+                System.setProperty("tacz.dev.walkDiag", "true");
+                System.setProperty("tacz.dev.walkDiagDump", "true");
+                GunItemRendererWrapper.resetWalkDiag();
+                GunMod.LOGGER.info("[M118] walk probe armed: stand still (baseline)");
+            }
+            // 1~20：站立基线（应当 offset ≈ 0，证明「清零 + 动画」在静止时确实是 0）。
+            case 20 -> {
+                GunItemRendererWrapper.resetWalkDiag();
+                player.setYRot(0.0F);
+                player.setXRot(0.0F);
+                GunMod.LOGGER.info("[M118] start WALK (keyUp down, 40 ticks) at {}", player.position());
+                minecraft.options.keyUp.setDown(true);
+            }
+            case 60 -> {
+                GunMod.LOGGER.info("[M118] start SPRINT (keyUp + keySprint, 40 ticks) at {} sprint={}",
+                        player.position(), player.isSprinting());
+                minecraft.options.keySprint.setDown(true);
+                GunItemRendererWrapper.resetWalkDiag();
+            }
+            case 100 -> {
+                minecraft.options.keyUp.setDown(false);
+                minecraft.options.keySprint.setDown(false);
+                System.clearProperty("tacz.dev.walkDiagDump");
+                pendingShot = "m118-walk-after";
+                GunMod.LOGGER.info("[M118] stop at {}, walkPos={}, probe finished",
+                        player.position(), player.walkAnimation.position());
+            }
+            case 120 -> {
+                System.clearProperty("tacz.dev.walkDiag");
+                if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
 
     /** M117：清空枪械相机动画四元数，给每组对照一个干净起点。 */
     private static void resetCameraAnim(LocalPlayer player) {

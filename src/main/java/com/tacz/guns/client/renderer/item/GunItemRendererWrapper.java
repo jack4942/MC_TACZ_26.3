@@ -66,7 +66,7 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
     public static final Vector3f muzzleRenderOffset = new Vector3f();
     /** M70 dev：第一人称动画诊断限流计数，仅 tacz.dev.scopeSelfTest 下使用。 */
     private static int m70DiagFrames;
-    /** M116：走路抖动异常检测状态（低噪常驻，正常游玩无日志）。 */
+    /** M116/M118：走路抖动诊断状态（`-Dtacz.dev.walkDiag=true` 才写入，默认零开销且不刷日志）。 */
     private static int devWalkDiagFrames;
     private static float tac$lastWalkDist = Float.NaN;
     private static float tac$lastOffX;
@@ -75,6 +75,15 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
     /** M117 dev：本帧 / 上一帧第一人称提交次数（>1 说明同一把枪被画了两遍）。 */
     public static int devFpCallsThisFrame;
     public static int devFpCallsLastFrame;
+
+    /** M118 dev：把走路抖动诊断的帧计数与跳变基线归零，供探针在「开始走」那一刻采样。 */
+    public static void resetWalkDiag() {
+        devWalkDiagFrames = 0;
+        tac$lastWalkDist = Float.NaN;
+        tac$lastOffX = 0f;
+        tac$lastOffY = 0f;
+        tac$diagBurst = 0;
+    }
 
     /**
      * M73：待归还的手部开关。改装界面打开时 {@code renderHand} 会被置 false，
@@ -292,17 +301,29 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             poseStack.rotate(Axis.XP.rotationDegrees(xRot * -0.1F));
             poseStack.rotate(Axis.YP.rotationDegrees(yRot * -0.1F));
             BedrockPart rootNode = gunModel.getRootNode();
+            // M118：摇摆增量单独留一份，供走路抖动诊断区分「本帧加了多少」与「累计到多少」。
+            float swayBeforeX = 0f;
+            float swayBeforeY = 0f;
+            float swayAddX = 0f;
+            float swayAddY = 0f;
             if (rootNode != null) {
                 xRot = (float) Math.tanh(xRot / 25) * 25;
                 yRot = (float) Math.tanh(yRot / 25) * 25;
-                rootNode.offsetX += yRot * 0.1F / 16F / 3F;
-                rootNode.offsetY += -xRot * 0.1F / 16F / 3F;
+                swayBeforeX = rootNode.offsetX;
+                swayBeforeY = rootNode.offsetY;
+                swayAddX = yRot * 0.1F / 16F / 3F;
+                swayAddY = -xRot * 0.1F / 16F / 3F;
+                rootNode.offsetX += swayAddX;
+                rootNode.offsetY += swayAddY;
                 rootNode.additionalQuaternion.mul(Axis.XP.rotationDegrees(xRot * 0.05F));
                 rootNode.additionalQuaternion.mul(Axis.YP.rotationDegrees(yRot * 0.05F));
             }
-            // M116：走路抖动异常检测（低噪常驻）—— 仅当 walkDist 或骨骼偏移出现非连续跳变时记录。
-            // 正常游玩无日志；一旦用户报告的"鬼畜抖动"发生，latest.log 会留下逐帧数据供定位。
-            if (devWalkDiagFrames++ >= 0) {
+            // M116/M118：走路抖动诊断。**默认关闭**（M117 之前的版本是常驻的，把用户 latest.log
+            // 刷了 50 行 WARN，属于诊断泄漏）。用 -Dtacz.dev.walkDiag=true 打开：
+            //   · 默认只记「非连续跳变」（walkDist 或 root offset 单帧位移 > 阈值）；
+            //   · 再加 -Dtacz.dev.walkDiagDump=true 则逐帧全量打印，用于判断偏移是
+            //     「每帧清零后重新累加」还是「跨帧累加」（后者才是看得见的抖）。
+            if (Boolean.getBoolean("tacz.dev.walkDiag")) {
                 var m = display.getAnimationStateMachine();
                 final float[] wd = {Float.NaN};
                 if (m != null) {
@@ -312,8 +333,18 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
                         }
                     });
                 }
+                devWalkDiagFrames++;
                 float curOffX = rootNode == null ? 0f : rootNode.offsetX;
                 float curOffY = rootNode == null ? 0f : rootNode.offsetY;
+                if (Boolean.getBoolean("tacz.dev.walkDiagDump") && devWalkDiagFrames <= 120) {
+                    com.tacz.guns.GunMod.LOGGER.info(
+                            "[M118] walk FRAME f={} pt={} xRot={} yRot={} before=({},{}) add=({},{}) after=({},{}) "
+                                    + "walkDist={} walkPos={} speed={} sprint={}",
+                            devWalkDiagFrames, partialTick, xRot, yRot,
+                            swayBeforeX, swayBeforeY, swayAddX, swayAddY, curOffX, curOffY,
+                            wd[0], player.walkAnimation.position(), player.walkAnimation.speed(),
+                            player.isSprinting());
+                }
                 boolean jump = (!Float.isNaN(wd[0]) && Math.abs(wd[0] - tac$lastWalkDist) > 1.2f)
                         || Math.abs(curOffX - tac$lastOffX) > 0.15f
                         || Math.abs(curOffY - tac$lastOffY) > 0.15f;

@@ -225,6 +225,17 @@ neoForge {
                 if (project.findProperty("taczNoHandCamAnim")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.noHandCamAnim", "true")
                 }
+                // M118: walk / sprint shake probe. Flattens the ground, then drives keyUp and
+                // keySprint via KeyMapping#setDown and dumps the root-bone offset
+                // (before / add / after) for every rendered frame with the view held still.
+                if (project.findProperty("taczWalkProbe")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.walkProbe", "true")
+                    systemProperty("tacz.dev.keepAlive", "true")
+                }
+                // M118: turn the (now default-off) walk diagnostics on without the full probe.
+                if (project.findProperty("taczWalkDiag")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.walkDiag", "true")
+                }
             }
             // M105: join a running dedicated server (host:port) for the online-chain probe.
             // Singleplayer shares the JVM, so the "client rebuilds its gun-pack cache from
