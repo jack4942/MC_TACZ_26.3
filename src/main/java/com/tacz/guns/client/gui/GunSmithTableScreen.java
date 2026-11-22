@@ -159,6 +159,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         if (blockId == null) {
             return;
         }
+        final boolean diag = Boolean.getBoolean("tacz.dev.workbenchDiag");
         Map<Identifier, List<Identifier>> recipes = Maps.newLinkedHashMap();
         Map<Identifier, TabConfig> recipeKeys = Maps.newLinkedHashMap();
 
@@ -171,7 +172,14 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 recipes.put(tab.id(), Lists.newArrayList());
                 recipeKeys.put(tab.id(), tab);
             }
+            if (diag) {
+                com.tacz.guns.GunMod.LOGGER.info("[M115] blockIndex FOUND={} tabs={} enableTableFilter={}",
+                        blockId, tabs.size(), SyncConfig.ENABLE_TABLE_FILTER.get());
+            }
         });
+        if (diag && recipeKeys.isEmpty()) {
+            com.tacz.guns.GunMod.LOGGER.warn("[M115] blockIndex MISSING for {} -> recipeKeys EMPTY -> all recipes filtered out", blockId);
+        }
 
         List<Pair<Identifier, Identifier>> recipeIds = Lists.newArrayList();
         Map<Identifier, RecipeSortKey> recipeSortKeys = new HashMap<>();
@@ -179,16 +187,20 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         if (Minecraft.getInstance().level != null) {
             List<RecipeHolder<GunSmithTableRecipe>> recipeList = GunSmithTableRecipeIndex.getAll();
             Set<String> namespaces = filterList != null ? filterList.namespaceList() : null;
+            int diagNs = 0, diagHand = 0, diagName = 0, diagGroup = 0;
             for (RecipeHolder<GunSmithTableRecipe> holder : recipeList) {
                 GunSmithTableRecipe recipe = holder.value();
                 Identifier id = holder.id().identifier();
                 if (namespaces != null && !namespaces.contains(id.getNamespace())) {
+                    diagNs++;
                     continue;
                 }
                 if (!isSuitableForMainHand(recipe)) {
+                    diagHand++;
                     continue;
                 }
                 if (!isNameMatch(recipe)) {
+                    diagName++;
                     continue;
                 }
 
@@ -196,7 +208,14 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 if (recipeKeys.containsKey(groupName)) {
                     recipeIds.add(Pair.of(groupName, id));
                     recipeSortKeys.put(id, getRecipeSortKey(holder));
+                } else {
+                    diagGroup++;
                 }
+            }
+            if (diag) {
+                com.tacz.guns.GunMod.LOGGER.info("[M115] recipes total={} filtered(ns={},hand={},name={},groupNoTab={}) matched={} byHand={}",
+                        recipeList.size(), diagNs, diagHand, diagName, diagGroup, recipeIds.size(),
+                        filterList != null && filterList.isByHandSelected());
             }
         }
 
@@ -642,7 +661,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     @Override
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        drawModCenteredString(graphics, font, Component.translatable("gui.tacz.gun_smith_table.preview"), leftPos + 108, topPos + 5, 0x555555);
+        drawModCenteredString(graphics, font, Component.translatable("gui.tacz.gun_smith_table.preview"), leftPos + 108, topPos + 5, ARGB.opaque(0x555555));
         // 预览必须先画：没有配方时下面会进入「按手持过滤为空」的提示分支并直接 return。
         if (devPreviewStack != null && this.selectedRecipe == null) {
             this.renderLeftModel(graphics, devPreviewStack);
@@ -650,7 +669,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         if (!this.emptyByHandFilterMessage.isEmpty()) {
             int hintY = this.emptyByHandFilterMessageY;
             for (FormattedCharSequence line : this.emptyByHandFilterMessage) {
-                graphics.text(font, line, leftPos + 240 - font.width(line) / 2, hintY, 0x444444, false);
+                graphics.text(font, line, leftPos + 240 - font.width(line) / 2, hintY, ARGB.opaque(0x444444), false);
                 hintY += font.lineHeight + 2;
             }
             return;
@@ -658,15 +677,15 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         if (selectedType != null) {
             var config = recipeKeys.get(selectedType);
             if (config != null) {
-                graphics.text(font, config.getName(), leftPos + 150, topPos + 32, 0x555555, false);
+                graphics.text(font, config.getName(), leftPos + 150, topPos + 32, ARGB.opaque(0x555555), false);
             }
         }
-        graphics.text(font, Component.translatable("gui.tacz.gun_smith_table.ingredient"), leftPos + 254, topPos + 50, 0x555555, false);
-        drawModCenteredString(graphics, font, Component.translatable("gui.tacz.gun_smith_table.craft"), leftPos + 312, topPos + 167, this.selectedRecipe != null ? 0xFFFFFF : 0x888888);
+        graphics.text(font, Component.translatable("gui.tacz.gun_smith_table.ingredient"), leftPos + 254, topPos + 50, ARGB.opaque(0x555555), false);
+        drawModCenteredString(graphics, font, Component.translatable("gui.tacz.gun_smith_table.craft"), leftPos + 312, topPos + 167, this.selectedRecipe != null ? ARGB.opaque(0xFFFFFF) : ARGB.opaque(0x888888));
         if (!this.filterEnabled && this.selectedRecipe != null) {
             this.renderLeftModel(graphics, this.selectedRecipe.value());
             this.renderPackInfo(graphics, this.selectedRecipe);
-            graphics.text(font, Component.translatable("gui.tacz.gun_smith_table.count", this.selectedRecipe.value().getResult().getResult().getCount()), leftPos + 254, topPos + 140, 0x555555, false);
+            graphics.text(font, Component.translatable("gui.tacz.gun_smith_table.count", this.selectedRecipe.value().getResult().getResult().getCount()), leftPos + 254, topPos + 140, ARGB.opaque(0x555555), false);
         }
         if (selectedRecipeList != null && !selectedRecipeList.isEmpty()) {
             renderIngredient(graphics);
@@ -740,11 +759,11 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             poseStack.popMatrix();
         } else {
             Identifier recipeId = holder.id().identifier();
-            gui.text(font, Component.translatable("gui.tacz.gun_smith_table.error").withStyle(ChatFormatting.DARK_RED), leftPos + 6, topPos + 122, 0xAF0000, false);
-            gui.text(font, Component.translatable("gui.tacz.gun_smith_table.error.id", recipeId.toString()).withStyle(ChatFormatting.DARK_RED), leftPos + 6, topPos + 134, 0xFFFFFF, false);
+            gui.text(font, Component.translatable("gui.tacz.gun_smith_table.error").withStyle(ChatFormatting.DARK_RED), leftPos + 6, topPos + 122, ARGB.opaque(0xAF0000), false);
+            gui.text(font, Component.translatable("gui.tacz.gun_smith_table.error.id", recipeId.toString()).withStyle(ChatFormatting.DARK_RED), leftPos + 6, topPos + 134, ARGB.opaque(0xFFFFFF), false);
             PackInfo errorPackInfo = ClientAssetsManager.INSTANCE.getPackInfo(id);
             if (errorPackInfo != null) {
-                gui.text(font, Component.translatable(errorPackInfo.getName()).withStyle(ChatFormatting.DARK_RED), leftPos + 6, topPos + 146, 0xAF0000, false);
+                gui.text(font, Component.translatable(errorPackInfo.getName()).withStyle(ChatFormatting.DARK_RED), leftPos + 6, topPos + 146, ARGB.opaque(0xAF0000), false);
             }
         }
     }
@@ -781,13 +800,13 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 poseStack.scale(0.5f, 0.5f);
                 int count = smithTableIngredient.getCount();
                 if (Minecraft.getInstance().player != null && Minecraft.getInstance().player.isCreative()){
-                    gui.text(font, String.format("%d/∞", count), (offsetX + 17) * 2, (offsetY + 10) * 2, 0xFFFFFF, false);
+                    gui.text(font, String.format("%d/∞", count), (offsetX + 17) * 2, (offsetY + 10) * 2, ARGB.opaque(0xFFFFFF), false);
                 } else {
                     int hasCount = 0;
                     if (playerIngredientCount != null && index < playerIngredientCount.size()) {
                         hasCount = playerIngredientCount.get(index);
                     }
-                    int color = count <= hasCount ? 0xFFFFFF : 0xFF0000;
+                    int color = count <= hasCount ? ARGB.opaque(0xFFFFFF) : ARGB.opaque(0xFF0000);
                     gui.text(font, String.format("%d/%d", count, hasCount), (offsetX + 17) * 2, (offsetY + 10) * 2, color, false);
                 }
 

@@ -14,6 +14,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.util.ARGB;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -119,9 +120,9 @@ public class AmmoStorageScreen extends AbstractContainerScreen<AmmoStorageMenu> 
     private void renderCapacity(GuiGraphicsExtractor graphics) {
         Component capacity = Component.translatable("gui.tacz.ammo_storage.capacity", menu.getUsedStacks(), menu.getCapacityStacks());
         Component types = Component.translatable("gui.tacz.ammo_storage.types", menu.getEntries().size(), AmmoStorageMenu.STORAGE_SLOT_COUNT);
-        graphics.text(font, capacity, leftPos + 8, topPos + 18, 0x404040, false);
+        graphics.text(font, capacity, leftPos + 8, topPos + 18, ARGB.opaque(0x404040), false);
         graphics.text(font, types, leftPos + imageWidth - 8 - font.width(types), topPos + 18,
-                menu.getEntries().size() == AmmoStorageMenu.STORAGE_SLOT_COUNT ? 0xAA3030 : 0x404040, false);
+                menu.getEntries().size() == AmmoStorageMenu.STORAGE_SLOT_COUNT ? ARGB.opaque(0xAA3030) : ARGB.opaque(0x404040), false);
         int x = leftPos + 8;
         int y = topPos + 31;
         double fullness = menu.getCapacityStacks() <= 0 ? 0

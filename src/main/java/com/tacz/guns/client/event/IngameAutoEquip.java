@@ -175,12 +175,23 @@ public final class IngameAutoEquip {
             tickWorkbenchPreview(minecraft);
             return;
         }
+        // M113 dev：云/stencil A/B —— 固定机位抬头看天，截图验证云是否被地形遮挡。
+        if (stage == 80) {
+            tickCloudProbe(minecraft);
+            return;
+        }
         // M106 dev：进度（advancement）迁移 —— 打开进度界面并停在 tacz 页签。
         if (stage == 75) {
             tickAdvancementScreen(minecraft);
             return;
         }
         if (stage == 1) {
+            // M113 dev：进世界后直达云探针 stage。
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.cloudProbe")) {
+                stage = 80;
+                stageTicks = 0;
+                return;
+            }
             // M76 dev：只跑第一人称粒子 A/B —— 在任何开火后坐发生之前直达 stage 59，
             // 保证两帧截图机位完全一致（用 -PtaczFpParticleOnly=true 启用）。
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.userBugDiag")) {
@@ -1127,6 +1138,50 @@ public final class IngameAutoEquip {
     }
 
     /**
+     * M113 dev：云/stencil A/B 探针。固定机位、固定俯仰角，拍两张：
+     * 一张贴地看远处（地形应遮挡地平线附近的云），一张抬头看天。
+     * 配合 {@code -Dtacz.dev.noStencil=true} 跑第二轮，对比云是否穿帮。
+     */
+    private static void tickCloudProbe(Minecraft minecraft) {
+        if (minecraft.player == null) {
+            return;
+        }
+        if (stageTicks == 1) {
+            // 强制晴天：阴雨天的云铺满整片天空，无法判断云与地形的遮挡边界。
+            // 26.3 起天气状态在服务端 WeatherData SavedData 里，客户端只读。
+            var server = minecraft.getSingleplayerServer();
+            if (server != null && minecraft.player != null) {
+                var serverLevel = server.getLevel(minecraft.player.level().dimension());
+                if (serverLevel != null) {
+                    var weather = serverLevel.getWeatherData();
+                    weather.setRaining(false);
+                    weather.setThundering(false);
+                    weather.setClearWeatherTime(999999);
+                }
+            }
+            minecraft.player.setXRot(-8.0F);  // 略抬头：地平线 + 远山 + 高空云同框
+            minecraft.player.setYRot(180.0F);
+            GunMod.LOGGER.info("[M113] cloud probe: stencil={}, clear weather, horizon camera set",
+                    Boolean.getBoolean("tacz.dev.noStencil") ? "OFF" : "ON");
+        }
+        switch (stageTicks) {
+            case 60 -> pendingShot = Boolean.getBoolean("tacz.dev.noStencil")
+                    ? "m113-cloud-low-nostencil" : "m113-cloud-low-stencil";
+            case 75 -> minecraft.player.setXRot(-40.0F);  // 抬头看天
+            case 110 -> pendingShot = Boolean.getBoolean("tacz.dev.noStencil")
+                    ? "m113-cloud-sky-nostencil" : "m113-cloud-sky-stencil";
+            case 130 -> {
+                GunMod.LOGGER.info("[M113] cloud probe finished");
+                if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /**
      * M104 dev：工作台 3D 预览夹具。
      *
      * <p>默认枪包<b>没有任何 {@code gun_smith_table} 配方</b>，{@code selectedRecipe} 恒为 null，
@@ -1171,6 +1226,11 @@ public final class IngameAutoEquip {
             previewOpened = true;
             ItemStack gun = buildGun(minecraft.level.registryAccess(), "ak47");
             GunSmithTableScreen.setDevPreviewStack(gun);
+            // M115：空手对照 —— 清掉主手，验证「无明细」是否只是手持筛选。
+            if (Boolean.getBoolean("tacz.dev.emptyHand")) {
+                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                GunMod.LOGGER.info("[M115] main hand cleared for empty-hand workbench control");
+            }
             // 默认枪包没有 gun_smith_table 配方，正常路径走不到预览分支，这里直接开界面。
             GunSmithTableMenu menu = new GunSmithTableMenu(0, player.getInventory(),
                     Identifier.fromNamespaceAndPath("tacz", "gun_smith_table"));

@@ -298,6 +298,8 @@ public final class ScopeLensComposite {
             lensUbo = null;
         }
         active = null;
+        // M114：独立 stencil 附件随客户端重置/换资源一起释放，避免跨会话持有旧尺寸 GPU 纹理。
+        ScopeStencilTarget.close();
         ThermalRenderer.close();
     }
 }

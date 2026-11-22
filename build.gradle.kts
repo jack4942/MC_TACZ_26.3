@@ -154,6 +154,23 @@ neoForge {
                 if (project.findProperty("taczWorkbenchPreview")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.workbenchPreview", "true")
                 }
+                // M115: workbench recipe-classification diagnostic (counts at each filter stage).
+                if (project.findProperty("taczWorkbenchDiag")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.workbenchDiag", "true")
+                }
+                if (project.findProperty("taczEmptyHand")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.emptyHand", "true")
+                }
+                // M113: cloud/stencil A/B probe — fixed camera, sky + horizon screenshots.
+                if (project.findProperty("taczCloudProbe")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.cloudProbe", "true")
+                }
+                if (project.findProperty("taczNoStencil")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.noStencil", "true")
+                }
+                if (project.findProperty("taczDevNoFov")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.noFov", "true")
+                }
                 // M106: open the advancements screen on the tacz tab (advancement data migration).
                 if (project.findProperty("taczAdvancementScreen")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.advancementScreen", "true")

@@ -32,6 +32,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.resources.Identifier;
@@ -44,16 +45,35 @@ public class SnowStormParticle extends SingleQuadParticle {
     /** M77 dev：真正被投递进原版 ParticleEngine 的世界粒子数。 */
     public static int devSpawned;
 
+    /**
+     * M111：{@link Layer} 的第二个参数是 <b>TextureManager 里的贴图 id</b>，不是 atlas id。
+     *
+     * <p>26.3 里 atlas 有两套 id：{@code AtlasIds.PARTICLES}（"minecraft:particles"，用于
+     * {@code AtlasManager#getAtlasOrThrow}）和 {@code TextureAtlas.LOCATION_PARTICLES}
+     * （"minecraft:textures/atlas/particles.png"，用于 TextureManager）。原先这里传的是前者，
+     * {@code QuadParticleFeatureRenderer#prepareGroup} 会拿它去 TextureManager 加载
+     * {@code assets/minecraft/particles} —— 那是个目录，于是每次首帧报
+     * {@code FileSystemException: /assets/minecraft/particles: is a directory}，
+     * 粒子只剩 missing texture。vanilla 的 {@code Layer.TRANSLUCENT} 用的正是
+     * {@code LOCATION_PARTICLES}。</p>
+     */
+    @SuppressWarnings("deprecation") // LOCATION_PARTICLES 被标 deprecated，但 vanilla 自身仍这样用
     private static final Layer TRANSLUCENT_PARTICLE_LAYER = new Layer(
-            true, AtlasIds.PARTICLES,
+            true, TextureAtlas.LOCATION_PARTICLES,
             RenderPipelines.TRANSLUCENT_PARTICLE, RenderPipelines.OIT_PARTICLE);
 
     /**
      * M78：26.3 的 vanilla RenderPipelines 没有加法粒子管线，自己按 PARTICLE_SNIPPET
      * 的结构建一条，只把混合方程换成上游 `particles_add` 用的 `SRC_ALPHA, ONE`
      * （等于 {@link BlendFunction#LIGHTNING}），深度写关闭。
+     *
+     * <p>M111：这条管线必须经 {@code RegisterRenderPipelinesEvent#registerPipeline} 注册，
+     * 否则 {@code RenderSystem.getCompiledPipeline} 会抛
+     * {@code Failed to find or load pipeline tacz:pipeline/particle_additive}
+     * —— 原先只 build 没注册，属于「第一次开火才会暴露」的路径。注册点在
+     * {@code com.tacz.guns.client.event.RegisterPipelinesEvent}。</p>
      */
-    private static final RenderPipeline ADDITIVE_PARTICLE_PIPELINE = RenderPipeline.builder(
+    public static final RenderPipeline ADDITIVE_PARTICLE_PIPELINE = RenderPipeline.builder(
                     RenderPipeline.builder()
                             .withBindGroupLayout(BindGroupLayouts.GLOBALS)
                             .withBindGroupLayout(BindGroupLayouts.PROJECTION)
@@ -65,14 +85,29 @@ public class SnowStormParticle extends SingleQuadParticle {
                             .withVertexBinding(0, DefaultVertexFormat.PARTICLE)
                             .withPrimitiveTopology(PrimitiveTopology.QUADS)
                             .withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING))
+                            // GREATER_THAN_OR_EQUAL = 与 vanilla 相同的深度比较；false = 不写深度。
                             .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
                             .withCull(false)
                             .buildSnippet())
             .withLocation(Identifier.fromNamespaceAndPath("tacz", "pipeline/particle_additive"))
             .build();
 
+    /**
+     * M111：加法层必须是 {@code translucent = false}。
+     *
+     * <p>26.3 的 {@code QuadParticleFeatureRenderer#drawLayers} 对
+     * {@code translucent = true} 的层一律走 OIT（order-independent transparency）三段式，
+     * 并通过 {@code layer.oitPipelineSet()} 取管线；该字段只在四参构造器里给，
+     * 三参构造器恒为 {@code null}，于是首帧抛
+     * {@code IllegalStateException: OIT pipeline set for particle layer not specified}
+     * —— 正是「拿出枪一射击就闪退」的崩点（枪口火光用的是 material=particles_add）。</p>
+     *
+     * <p>OIT 的 accumulate / transmittance 两段是按 `over` 混合推导的，加法混合塞进去会变味，
+     * 所以这里不补 OIT 管线集，而是把该层归到「不透明粒子」提交组：那一组用
+     * {@code layer.pipeline()} 直接画，正合自定义加法管线（深度测仍开、深度写已关）。</p>
+     */
     private static final Layer ADDITIVE_PARTICLE_LAYER = new Layer(
-            true, AtlasIds.PARTICLES, ADDITIVE_PARTICLE_PIPELINE);
+            false, TextureAtlas.LOCATION_PARTICLES, ADDITIVE_PARTICLE_PIPELINE);
 
     private final ParticleInstance data;
     private final ParticleEmitterInstance emitter;

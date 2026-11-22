@@ -17,6 +17,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.ARGB;
 
 public class GunAmmoQueryCategory implements IRecipeCategory<GunAmmoQueryEntry> {
     public static final RecipeType<GunAmmoQueryEntry> GUN_AMMO_QUERY = RecipeType.create(GunMod.MOD_ID, "gun_ammo_query", GunAmmoQueryEntry.class);
@@ -37,7 +38,7 @@ public class GunAmmoQueryCategory implements IRecipeCategory<GunAmmoQueryEntry> 
     @Override
     public void draw(GunAmmoQueryEntry entry, IRecipeSlotsView recipeSlotsView, GuiGraphicsExtractor guiGraphics, double mouseX, double mouseY) {
         Font font = Minecraft.getInstance().font;
-        guiGraphics.text(font, AMMO_LABEL, (WIDTH - font.width(AMMO_LABEL)) / 2, 24, 0x555555, false);
+        guiGraphics.text(font, AMMO_LABEL, (WIDTH - font.width(AMMO_LABEL)) / 2, 24, ARGB.opaque(0x555555), false);
     }
 
     @Override

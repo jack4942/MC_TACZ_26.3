@@ -17,6 +17,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
@@ -41,7 +42,7 @@ public class AttachmentQueryCategory implements IRecipeCategory<AttachmentQueryE
         List<ItemStack> extraAllowGunStacks = entry.getExtraAllowGunStacks();
         if (!extraAllowGunStacks.isEmpty()) {
             Font font = Minecraft.getInstance().font;
-            guiGraphics.text(font, Component.translatable("jei.tacz.attachment_query.more"), 128, 134, 0x555555, false);
+            guiGraphics.text(font, Component.translatable("jei.tacz.attachment_query.more"), 128, 134, ARGB.opaque(0x555555), false);
         }
     }
 

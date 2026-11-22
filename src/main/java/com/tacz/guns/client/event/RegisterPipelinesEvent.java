@@ -1,5 +1,6 @@
 package com.tacz.guns.client.event;
 
+import com.github.mcmodderanchor.simplebedrockmodel.v1.particle.world.SnowStormParticle;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.client.model.functional.BeamRenderer;
 import com.tacz.guns.client.model.functional.RangefinderImpactPredictionRender;
@@ -31,6 +32,9 @@ public final class RegisterPipelinesEvent {
         event.registerPipeline(DisplayGunRenderType.EMISSIVE_PIPELINE);
         // 组合镜的模板管线族（写模板 / 遮罩 / 划分 / 镜身），共 3*MAX_LAYERS + 1 条
         ScopeRenderTypes.registerPipelines(event::registerPipeline);
+        // M111：枪口火光（particles_add）走自建粒子管线，必须注册；
+        // 同时该层已归入非 translucent 提交组，避免 OIT 取不到 pipelineSet。
+        event.registerPipeline(SnowStormParticle.ADDITIVE_PARTICLE_PIPELINE);
         // M67：瞄准镜片全屏合成（core/screenquad + 自定义 GLSL 330 片元 + std140 UBO）
         event.registerPipeline(ScopeLensComposite.LENS_PIPELINE);
     }

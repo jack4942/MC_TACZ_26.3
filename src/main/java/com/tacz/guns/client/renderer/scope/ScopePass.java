@@ -180,12 +180,19 @@ public final class ScopePass {
         SubmitNodeStorage storage = new SubmitNodeStorage();
         submitter.accept(storage);
 
+        // M114：模板段的 depth/stencil 附件改用独立 target，主目标保持纯深度 D32_FLOAT，
+        // 避免 Vulkan + OIT 下带 stencil 的主深度破坏云深度边界。颜色仍写主目标保持可见。
+        RenderTarget stencilTarget = ScopeStencilTarget.ensureForMain();
+        if (stencilTarget.getDepthTextureView() == null) {
+            return false;
+        }
+
         try (FeatureRenderDispatcher.PreparedFrame frame = dispatcher().prepareFrame(storage);
              RenderPass pass = RenderSystem.getDevice()
                      .createCommandEncoder()
                      .createRenderPass(() -> "tacz:scope/" + label,
                              main.getColorTextureView(), Optional.empty(),
-                             main.getDepthTextureView(), OptionalDouble.empty())) {
+                             stencilTarget.getDepthTextureView(), OptionalDouble.empty())) {
             RenderSystem.bindDefaultUniforms(pass);
             FeatureRenderDispatcher.renderAllFeatures(pass, frame);
         }

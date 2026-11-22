@@ -37,7 +37,17 @@ public final class MainRenderTargetConfig {
 
     @SubscribeEvent
     public static void onConfigureMainRenderTarget(ConfigureMainRenderTargetEvent event) {
-        event.enableStencil();
-        GunMod.LOGGER.info("[M62] ConfigureMainRenderTargetEvent: stencil enabled for scope template passes");
+        // M114：主目标保持 vanilla 的纯深度 D32_FLOAT。
+        // 实测（Vulkan + OIT）证明：主深度带 stencil 会让云 OIT 深度边界失效，
+        // 天空白云穿透山体/建筑。组合镜改由 ScopeStencilTarget 的独立
+        // D24_UNORM_S8_UINT 附件提供模板位，不再污染主目标。
+        //
+        // dev A/B：显式 -Dtacz.dev.forceMainStencil=true 可恢复旧行为做对照。
+        if (Boolean.getBoolean("tacz.dev.forceMainStencil")) {
+            event.enableStencil();
+            GunMod.LOGGER.info("[M114] ConfigureMainRenderTargetEvent: FORCED stencil (cloud A/B probe)");
+            return;
+        }
+        GunMod.LOGGER.info("[M114] ConfigureMainRenderTargetEvent: main depth kept D32_FLOAT; scope uses dedicated stencil target");
     }
 }

@@ -82,20 +82,22 @@ public class GunHudOverlay implements GuiLayer {
                 iGun.getCurrentAmmoCount(stack) + (iGun.hasBulletInBarrel(stack) && gunData.getBolt() != Bolt.OPEN_BOLT ? 1 : 0);
         ammoCount = Math.min(ammoCount, MAX_AMMO_COUNT);
         // 弹药颜色
+        // M112：26.3 GuiGraphicsExtractor#text 会先检查 ARGB.alpha(color) != 0，
+        // 旧版 6 位 RGB 常量的 alpha 恰好是 0，文字会被整段丢弃（右下角弹药数字消失）。
         int ammoCountColor;
         if (ammoCount < (cacheMaxAmmoCount * 0.25) && ammoCount < 10 || overheatLocked) {
             // 红色
-            ammoCountColor = 0xFF5555;
+            ammoCountColor = ARGB.opaque(0xFF5555);
         } else {
             // 如果背包直读并且使用虚拟备弹为青色，否则背包直读为黄色，其他为白色
-            ammoCountColor = useInventoryAmmo && useDummyAmmo ? 0x55FFFF : useInventoryAmmo ? 0xFFFF55 : 0xFFFFFF;
+            ammoCountColor = ARGB.opaque(useInventoryAmmo && useDummyAmmo ? 0x55FFFF : useInventoryAmmo ? 0xFFFF55 : 0xFFFFFF);
         }
         // 备弹颜色
         int inventoryAmmoCountColor;
         if (!useInventoryAmmo && useDummyAmmo) {
-            inventoryAmmoCountColor = 0x55FFFF;
+            inventoryAmmoCountColor = ARGB.opaque(0x55FFFF);
         } else {
-            inventoryAmmoCountColor = 0xAAAAAA;
+            inventoryAmmoCountColor = ARGB.opaque(0xAAAAAA);
         }
 
         // 当前枪械弹药数显示
@@ -142,7 +144,7 @@ public class GunHudOverlay implements GuiLayer {
         // 文本
         poseStack.pushMatrix();
         poseStack.scale(0.5f, 0.5f);
-        graphics.text(font, debugInfo, (int) ((width - 70) / 0.5f), (int) ((height - 29f) / 0.5f), 0xffaaaaaa);
+        graphics.text(font, debugInfo, (int) ((width - 70) / 0.5f), (int) ((height - 29f) / 0.5f), ARGB.opaque(0xAAAAAA));
         poseStack.popMatrix();
 
         // 图标渲染

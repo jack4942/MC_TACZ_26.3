@@ -17,6 +17,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.ARGB;
 
 public class AmmoQueryCategory implements IRecipeCategory<AmmoQueryEntry> {
     public static final RecipeType<AmmoQueryEntry> AMMO_QUERY = RecipeType.create(GunMod.MOD_ID, "ammo_query", AmmoQueryEntry.class);
@@ -38,10 +39,10 @@ public class AmmoQueryCategory implements IRecipeCategory<AmmoQueryEntry> {
     public void draw(AmmoQueryEntry entry, IRecipeSlotsView recipeSlotsView, GuiGraphicsExtractor guiGraphics, double mouseX, double mouseY) {
         Font font = Minecraft.getInstance().font;
         Component gunsLabel = Component.translatable("jei.tacz.ammo_query.guns", entry.getTotalGunCount());
-        guiGraphics.text(font, gunsLabel, (WIDTH - font.width(gunsLabel)) / 2, 22, 0x555555, false);
+        guiGraphics.text(font, gunsLabel, (WIDTH - font.width(gunsLabel)) / 2, 22, ARGB.opaque(0x555555), false);
         if (entry.getPageCount() > 1) {
             Component page = Component.translatable("jei.tacz.ammo_query.page", entry.getPageNumber(), entry.getPageCount());
-            guiGraphics.text(font, page, (WIDTH - font.width(page)) / 2, 145, 0x555555, false);
+            guiGraphics.text(font, page, (WIDTH - font.width(page)) / 2, 145, ARGB.opaque(0x555555), false);
         }
     }
 
