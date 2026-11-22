@@ -236,6 +236,12 @@ neoForge {
                 if (project.findProperty("taczWalkDiag")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.walkDiag", "true")
                 }
+                // M119: workbench block place/break/drop probe (3 x workbench_a, then b/c halves).
+                if (project.findProperty("taczTableProbe")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.tableProbe", "true")
+                    systemProperty("tacz.dev.keepAlive", "true")
+                    systemProperty("tacz.dev.autoExit", "true")
+                }
             }
             // M105: join a running dedicated server (host:port) for the online-chain probe.
             // Singleplayer shares the JVM, so the "client rebuilds its gun-pack cache from

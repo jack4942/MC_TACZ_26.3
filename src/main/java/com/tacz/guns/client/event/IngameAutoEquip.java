@@ -186,6 +186,11 @@ public final class IngameAutoEquip {
             tickWalkProbe(minecraft);
             return;
         }
+        // M119 dev：三个工作台方块的放置 / 破坏 / 掉落计数探针。
+        if (stage == 83) {
+            tickTableProbe(minecraft);
+            return;
+        }
         // M113 dev：云/stencil A/B —— 固定机位抬头看天，截图验证云是否被地形遮挡。
         if (stage == 80) {
             tickCloudProbe(minecraft);
@@ -219,6 +224,12 @@ public final class IngameAutoEquip {
             // M118 dev：走路 / 跑步抖动对照探针。
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.walkProbe")) {
                 stage = 82;
+                stageTicks = 0;
+                return;
+            }
+            // M119 dev：工作台掉落探针。
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.tableProbe")) {
+                stage = 83;
                 stageTicks = 0;
                 return;
             }
@@ -1641,6 +1652,167 @@ public final class IngameAutoEquip {
             default -> {
             }
         }
+    }
+
+    // ===== M119：工作台（workbench_a/b/c）放置 → 破坏 → 掉落计数探针 =====
+    // 目的：用户报告「3 个方块敲掉只掉 2 个物品」。这里用与服务端一致的放置/破坏路径
+    // （Block#getStateForPlacement + setPlacedBy / ServerPlayerGameMode#destroyBlock）
+    // 逐个样本统计物品落地的真实数量，把「方块数」和「物品数」分开量。
+    private static void tickTableProbe(Minecraft minecraft) {
+        if (stageTicks != 1) {
+            if (stageTicks == 60 && Boolean.getBoolean("tacz.dev.autoExit")) {
+                minecraft.stop();
+            }
+            return;
+        }
+        IntegratedServer server = minecraft.getSingleplayerServer();
+        if (server == null) {
+            return;
+        }
+        server.execute(() -> {
+            ServerPlayer sp = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+            if (sp == null) {
+                return;
+            }
+            // 生存模式：创造模式 preventsBlockDrops() 直接跳过掉落，测不出东西。
+            sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            sp.setHealth(sp.getMaxHealth());
+            net.minecraft.core.BlockPos base = sp.blockPosition();
+            var src = server.createCommandSourceStack();
+            String clear = String.format(java.util.Locale.ROOT,
+                    "fill %d %d %d %d %d %d minecraft:air",
+                    base.getX() - 14, base.getY(), base.getZ() + 2,
+                    base.getX() + 14, base.getY() + 5, base.getZ() + 26);
+            String floor = String.format(java.util.Locale.ROOT,
+                    "fill %d %d %d %d %d %d minecraft:stone",
+                    base.getX() - 14, base.getY() - 1, base.getZ() + 2,
+                    base.getX() + 14, base.getY() - 1, base.getZ() + 26);
+            server.getCommands().performPrefixedCommand(src.withSuppressedOutput(), clear);
+            server.getCommands().performPrefixedCommand(src.withSuppressedOutput(), floor);
+            GunMod.LOGGER.info("[M119] probe start: base={} clear={} floor={}", base, clear, floor);
+
+            net.minecraft.server.level.ServerLevel level = sp.level();
+            net.minecraft.world.level.block.Block a = com.tacz.guns.init.ModBlocks.WORKBENCH_111.get();
+            net.minecraft.world.level.block.Block b = com.tacz.guns.init.ModBlocks.WORKBENCH_211.get();
+            net.minecraft.world.level.block.Block c = com.tacz.guns.init.ModBlocks.WORKBENCH_121.get();
+
+            // 1) 三个 workbench_a 并排，逐个破坏 —— 纯 1x1x1 路径（最容易看出 3->2 的地方）。
+            for (int i = 0; i < 3; i++) {
+                net.minecraft.core.BlockPos pos = base.offset(-6 + i * 3, 0, 6);
+                if (!probePlace(level, pos, a, sp)) {
+                    GunMod.LOGGER.warn("[M119] A#{} placement failed at {}", i, pos);
+                    continue;
+                }
+                int n = probeBreakAndCount(level, pos, sp, base, "A#" + i);
+                GunMod.LOGGER.info("[M119] A#{} at {} -> drops={} (expected 1)", i, pos, n);
+            }
+
+            // 2) workbench_b（2x1x1，foot/head）：分别敲 foot 与 head。
+            for (int i = 0; i < 2; i++) {
+                net.minecraft.core.BlockPos pos = base.offset(-8, 0, 12 + i * 4);
+                if (!probePlace(level, pos, b, sp)) {
+                    GunMod.LOGGER.warn("[M119] B#{} placement failed at {}", i, pos);
+                    continue;
+                }
+                net.minecraft.world.level.block.state.BlockState st = level.getBlockState(pos);
+                net.minecraft.core.BlockPos headPos = pos.relative(
+                        st.getValue(com.tacz.guns.block.GunSmithTableBlockB.FACING));
+                GunMod.LOGGER.info("[M119] B#{} foot={} state={} head={} headState={}",
+                        i, pos, st, headPos, level.getBlockState(headPos));
+                net.minecraft.core.BlockPos target = (i == 0) ? pos : headPos;
+                int n = probeBreakAndCount(level, target, sp, base, "B#" + i + (i == 0 ? "-foot" : "-head"));
+                GunMod.LOGGER.info("[M119] B#{} broke {} -> drops={}", i, (i == 0 ? "foot" : "head"), n);
+                GunMod.LOGGER.info("[M119] B#{} after: foot={} head={}",
+                        i, level.getBlockState(pos), level.getBlockState(headPos));
+                if (level.getBlockState(pos).getBlock() == b) {
+                    level.removeBlock(pos, false);
+                }
+                if (level.getBlockState(headPos).getBlock() == b) {
+                    level.removeBlock(headPos, false);
+                }
+            }
+
+            // 3) workbench_c（1x2x1，lower/upper）：分别敲 lower 与 upper。
+            for (int i = 0; i < 2; i++) {
+                net.minecraft.core.BlockPos pos = base.offset(0, 0, 12 + i * 4);
+                if (!probePlace(level, pos, c, sp)) {
+                    GunMod.LOGGER.warn("[M119] C#{} placement failed at {}", i, pos);
+                    continue;
+                }
+                net.minecraft.core.BlockPos upper = pos.above();
+                GunMod.LOGGER.info("[M119] C#{} lower={} state={} upper={} upperState={}",
+                        i, pos, level.getBlockState(pos), upper, level.getBlockState(upper));
+                net.minecraft.core.BlockPos target = (i == 0) ? pos : upper;
+                int n = probeBreakAndCount(level, target, sp, base, "C#" + i + (i == 0 ? "-lower" : "-upper"));
+                GunMod.LOGGER.info("[M119] C#{} broke {} -> drops={}", i, (i == 0 ? "lower" : "upper"), n);
+                GunMod.LOGGER.info("[M119] C#{} after: lower={} upper={}",
+                        i, level.getBlockState(pos), level.getBlockState(upper));
+                if (level.getBlockState(pos).getBlock() == c) {
+                    level.removeBlock(pos, false);
+                }
+                if (level.getBlockState(upper).getBlock() == c) {
+                    level.removeBlock(upper, false);
+                }
+            }
+            GunMod.LOGGER.info("[M119] probe finished");
+        });
+    }
+
+    /** M119：走真实的「物品放置」路径（等价 BlockItem.place 的 state + setPlacedBy）。 */
+    private static boolean probePlace(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos,
+                                      net.minecraft.world.level.block.Block block, ServerPlayer sp) {
+        ItemStack stack = block.asItem().getDefaultInstance();
+        net.minecraft.world.phys.BlockHitResult hit = new net.minecraft.world.phys.BlockHitResult(
+                net.minecraft.world.phys.Vec3.atCenterOf(pos.below()),
+                net.minecraft.core.Direction.UP, pos.below(), false);
+        net.minecraft.world.item.context.BlockPlaceContext ctx =
+                new net.minecraft.world.item.context.BlockPlaceContext(sp, InteractionHand.MAIN_HAND, stack, hit);
+        net.minecraft.world.level.block.state.BlockState state = block.getStateForPlacement(ctx);
+        if (state == null) {
+            return false;
+        }
+        level.setBlock(pos, state, net.minecraft.world.level.block.Block.UPDATE_ALL);
+        block.setPlacedBy(level, pos, state, sp, stack);
+        return true;
+    }
+
+    /** M119：用服务端真实破坏流程（含 playerWillDestroy / 掉落结算）砸掉一个方块并统计掉落。 */
+    private static int probeBreakAndCount(net.minecraft.server.level.ServerLevel level,
+                                          net.minecraft.core.BlockPos pos, ServerPlayer sp,
+                                          net.minecraft.core.BlockPos center, String label) {
+        net.minecraft.world.level.block.state.BlockState before = level.getBlockState(pos);
+        // 先单独算一次战利品表产出：若这里就是 2，说明是 loot 表被解析/加载了两份，
+        // 与「另一半被连带移除」无关。
+        net.minecraft.world.level.block.entity.BlockEntity be =
+                before.hasBlockEntity() ? level.getBlockEntity(pos) : null;
+        var preview = net.minecraft.world.level.block.Block.getDrops(
+                before, level, pos, be, sp, ItemStack.EMPTY);
+        GunMod.LOGGER.info("[M119] loot preview {} -> {}", label,
+                preview.stream().map(s -> s.getItem() + "x" + s.getCount()).toList());
+        boolean ok = sp.gameMode.destroyBlock(pos);
+        GunMod.LOGGER.info("[M119] break {} at {} ok={} | target {} -> {}",
+                label, pos, ok, before, level.getBlockState(pos));
+        int n = countWorkbenchDrops(level, center);
+        return n;
+    }
+
+    private static int countWorkbenchDrops(net.minecraft.world.level.Level level,
+                                           net.minecraft.core.BlockPos center) {
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(center).inflate(28, 8, 28);
+        int n = 0;
+        for (net.minecraft.world.entity.item.ItemEntity e
+                : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box)) {
+            var key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(e.getItem().getItem());
+            if (key != null && key.getPath().startsWith("workbench_")) {
+                GunMod.LOGGER.info("[M119]   drop entity at ({},{},{}) id={} count={} components={}",
+                        String.format("%.2f", e.getX()), String.format("%.2f", e.getY()),
+                        String.format("%.2f", e.getZ()), key, e.getItem().getCount(),
+                        e.getItem().getComponents());
+                n += e.getItem().getCount();
+                e.discard();
+            }
+        }
+        return n;
     }
 
     /** M117：清空枪械相机动画四元数，给每组对照一个干净起点。 */

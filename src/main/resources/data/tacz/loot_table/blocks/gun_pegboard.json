@@ -9,11 +9,10 @@
           "name": "tacz:gun_pegboard"
         }
       ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
     }
-  ]
+  ],
+  "random_sequence": "tacz:blocks/gun_pegboard"
 }
