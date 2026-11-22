@@ -182,7 +182,10 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         if (firstPerson && isScope) {
             ScopeLensComposite.activate(scopeLens);
         }
-        if (firstPerson) {
+        // M121：模板序列默认关闭（26.3 没有 stencil 清除入口，跨帧残留会把枪体裁成
+        // 闪烁的轮廓线，详见 BedrockGunModel#submit）。关闭时瞄具按普通路径直接提交。
+        boolean stencilPassEnabled = firstPerson && Boolean.getBoolean("tacz.scopeStencilBody");
+        if (stencilPassEnabled) {
             if (isScope && isSight) {
                 recordBoth(matrixStack, transformType, renderType, light, overlay);
             } else if (isScope) {
@@ -191,7 +194,7 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
                 recordSight(matrixStack, transformType, renderType, light, overlay);
             }
         } else {
-            // 第三人称没有模板序列，直接提交即可
+            // 没有模板序列（第三人称，或 M121 关闭模板序列）：直接提交即可
             if (scopeBodyPath != null) {
                 submitPath(matrixStack, scopeBodyPath, renderType, light, overlay, alpha, collector);
             }
@@ -206,7 +209,7 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             }
         }
 
-        if (!firstPerson || (!isScope && !isSight)) {
+        if (!stencilPassEnabled || (!isScope && !isSight)) {
             super.submit(matrixStack, transformType, renderType, light, overlay, 1.0F, 1.0F, 1.0F, alpha, collector);
         } else if (isScope || isSight) {
             // 镜体其余部分也属于有序序列的最后一段

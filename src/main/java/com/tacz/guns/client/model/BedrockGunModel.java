@@ -396,7 +396,40 @@ public class BedrockGunModel extends BedrockAnimatedModel {
             com.tacz.guns.GunMod.LOGGER.info("[M63] gun submit: transform={}, scopeItem={}, hasScope={}, scopePosPath={}",
                     transformType, scopeItem, hasScope, scopePosPath != null);
         }
-        if (hasScope && scopePosPath != null && transformType.firstPerson()) {
+        // M121：模板序列只有在「瞄具自己会写模板值」时才有意义。
+        // {@code BedrockAttachmentModel#submit} 只在 {@code isScope} / {@code isSight} 时
+        // 记录 ocular_write / mask / division 段；否则本帧根本没有人往模板缓冲里写值。
+        // 旧条件只看「有瞄具 + 有 scope_pos 骨骼」，于是普通瞄具也会把枪体塞进
+        // `stencil EQUAL 0` 的 body 段 —— 模板缓冲里残留的是**上一帧**（甚至上一次开镜）的
+        // 镜片区域，镜头一动，枪体就只在零星像素上被画出来：实机表现为「只剩轮廓线条、
+        // 而且闪烁」。1.20.1 有 `RenderSystem.clearStencil(0)` 每帧清空，26.3 的移植没有。
+        boolean scopeRecordsStencil = false;
+        if (hasScope) {
+            IAttachment scopeAttachment = IAttachment.getIAttachmentOrNull(scopeItem);
+            if (scopeAttachment != null) {
+                scopeRecordsStencil = TimelessAPI
+                        .getClientAttachmentIndex(scopeAttachment.getAttachmentId(scopeItem))
+                        .map(index -> index.isScope() || index.isSight())
+                        .orElse(false);
+            }
+        }
+        // M121：**默认不走**模板裁剪的枪体段。
+        //
+        // 1.20.1 的写法是「开模板测试 → 画枪体 → `clearStencil(0)` + `glClear(GL_STENCIL_BUFFER_BIT)`」，
+        // 每帧把模板缓冲清干净。26.3 的 renderpearl API 没有提供 stencil 清除入口
+        // （`CommandEncoder` 只有 `clearColorTexture` / `clearDepthTexture`，
+        // `RenderPassDescriptor` 的 depth attachment 只能给 `OptionalDouble` 深度值），
+        // 而 `ScopeStencilTarget` 是跨帧复用的持久附件 —— 于是模板里残留的是**上一帧**的
+        // 镜片区域。镜头一动，`body` 段（`stencil EQUAL 0`）就只在零星像素上通过，
+        // 实机表现正是「枪只剩闪烁的轮廓线条」。已用 dev 探针取证：静止时枪体完整，
+        // 连按 12 帧转头后枪体碎成轮廓线。
+        //
+        // 所以：只有在显式开启 `-Dtacz.scopeStencilBody=true` 时才走模板序列，
+        // 其余情况枪体按普通路径提交（镜片内的枪体不再被裁掉，属于可接受的视觉退化）。
+        // 等 26.3 侧拿到可用的 stencil 清除手段后，再把这里的开关默认值翻回来。
+        boolean scopeStencilBody = Boolean.getBoolean("tacz.scopeStencilBody");
+        if (scopeStencilBody && hasScope && scopeRecordsStencil && scopePosPath != null
+                && transformType.firstPerson()) {
             devScopeBranch = 1;
             matrixStack.pushPose();
             for (BedrockPart bedrockPart : scopePosPath) {

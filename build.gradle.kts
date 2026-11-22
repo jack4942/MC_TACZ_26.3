@@ -248,6 +248,12 @@ neoForge {
                     systemProperty("tacz.dev.keepAlive", "true")
                     systemProperty("tacz.dev.autoExit", "true")
                 }
+                // M122: third-person hotbar-gun pose candidates (5 presets, screenshots).
+                if (project.findProperty("taczHotbarPoseProbe")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.hotbarPoseProbe", "true")
+                    systemProperty("tacz.dev.keepAlive", "true")
+                    systemProperty("tacz.dev.autoExit", "true")
+                }
             }
             // M105: join a running dedicated server (host:port) for the online-chain probe.
             // Singleplayer shares the JVM, so the "client rebuilds its gun-pack cache from

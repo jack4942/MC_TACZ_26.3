@@ -121,6 +121,8 @@ public final class IngameAutoEquip {
     private static int stage;
     private static int stageTicks;
     private static String pendingShot;
+    /** M122 dev：位姿拍摄前的 FOV，拍完复原。 */
+    private static int devPoseFovBackup = 70;
     /** M101 dev：资源重载验证的异步句柄与完成 tick（-1 未完成）。 */
     private static java.util.concurrent.CompletableFuture<Void> m101ReloadFuture;
     private static int m101ReloadDoneTick = -1;
@@ -196,6 +198,11 @@ public final class IngameAutoEquip {
             tickTpScopeProbe(minecraft);
             return;
         }
+        // M122 dev：挂枪位姿候选拍摄。
+        if (stage == 85) {
+            tickHotbarPoseProbe(minecraft);
+            return;
+        }
         // M113 dev：云/stencil A/B —— 固定机位抬头看天，截图验证云是否被地形遮挡。
         if (stage == 80) {
             tickCloudProbe(minecraft);
@@ -241,6 +248,12 @@ public final class IngameAutoEquip {
             // M120 dev：第三人称挂枪层开关 + 装附件后第一人称枪体消失。
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.tpScopeProbe")) {
                 stage = 84;
+                stageTicks = 0;
+                return;
+            }
+            // M122 dev：第三人称挂枪位姿候选拍摄（5 组预设）。
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.hotbarPoseProbe")) {
+                stage = 85;
                 stageTicks = 0;
                 return;
             }
@@ -1881,12 +1894,90 @@ public final class IngameAutoEquip {
                 }
             }
             default -> {
+                // M121：装瞄具后持续小幅转头。模板缓冲没有每帧清零时，上一帧镜片区域的
+                // 残留会把枪体裁成「闪烁的轮廓线」——静止时看不出来，一动就现形。
+                if (stageTicks >= 92 && stageTicks <= 103) {
+                    player.setYRot(player.getYRot() + 4.0F);
+                }
             }
         }
     }
 
-    private static void resetLayerCounters() {
-        HumanoidOffhandRender.devLayerCalls = 0;
+    /**
+     * M122 dev：挂枪位姿候选拍摄。同一机位连拍 5 组 `hotbar_show` 位姿，
+     * 用来给「从未被渲染过、因而从未被校对过」的枪包数值找一组合理的默认值。
+     */
+    private static void tickHotbarPoseProbe(Minecraft minecraft) {        LocalPlayer player = minecraft.player;
+        if (player == null) {
+            return;
+        }
+        IntegratedServer server = minecraft.getSingleplayerServer();
+        switch (stageTicks) {
+            case 1 -> {
+                if (server != null) {
+                    server.execute(() -> {
+                        ServerPlayer sp = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+                        if (sp == null) {
+                            return;
+                        }
+                        HolderLookup.Provider provider = server.registryAccess();
+                        sp.getInventory().setItem(0, buildGun(provider, "ak47"));
+                        sp.getInventory().setItem(1, buildGun(provider, "m4a1"));
+                        sp.getInventory().setSelectedSlot(1);
+                        sp.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                        sp.inventoryMenu.broadcastChanges();
+                    });
+                }
+                player.setYRot(180.0F);
+                player.setXRot(0.0F);
+                com.tacz.guns.config.client.RenderConfig
+                        .DISABLE_THIRD_PERSON_OFFHAND_AND_HOTBAR_GUN_RENDER.set(false);
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                // 854x480 的截图里角色只占几十像素，肉眼判不了贴合度。
+                // 把 FOV 压到 30 相当于 3 倍光学变焦，人形直接占满画面。
+                devPoseFovBackup = minecraft.options.fov().get();
+                minecraft.options.fov().set(30);
+                GunMod.LOGGER.info("[M122] pose probe armed, fov {} -> 30", devPoseFovBackup);
+            }
+            // M122b：第三人称相机太远，挂枪大半被躯干挡住，看不清贴合度。
+            // 改装界面（Z）的相机贴近角色背面且略高，正好能判位姿 —— 而实测该界面里
+            // hotbar 层仍在提交（layerCalls==frames, hotbarDrawn==frames），所以就在这里扫。
+            case 6 -> GunMod.LOGGER.info("[M122] FOV zoom armed, start sweep");
+            case 10 -> HumanoidOffhandRender.devHotbarPosePreset = 0;
+            case 13 -> pendingShot = "m122-pose-0";
+            case 16 -> HumanoidOffhandRender.devHotbarPosePreset = 1;
+            case 19 -> pendingShot = "m122-pose-1";
+            case 22 -> HumanoidOffhandRender.devHotbarPosePreset = 2;
+            case 25 -> pendingShot = "m122-pose-2";
+            case 28 -> HumanoidOffhandRender.devHotbarPosePreset = 3;
+            case 31 -> pendingShot = "m122-pose-3";
+            case 34 -> HumanoidOffhandRender.devHotbarPosePreset = 4;
+            case 37 -> pendingShot = "m122-pose-4";
+            case 40 -> HumanoidOffhandRender.devHotbarPosePreset = 5;
+            case 43 -> pendingShot = "m122-pose-5";
+            case 46 -> HumanoidOffhandRender.devHotbarPosePreset = 6;
+            case 49 -> pendingShot = "m122-pose-6";
+            case 52 -> HumanoidOffhandRender.devHotbarPosePreset = 7;
+            case 55 -> pendingShot = "m122-pose-7";
+            // 回到「不指定预设」的状态，拍一张真正会发布出去的默认位姿。
+            case 58 -> HumanoidOffhandRender.devHotbarPosePreset = -1;
+            case 62 -> pendingShot = "m122-default";
+            case 70 -> {
+                minecraft.options.fov().set(devPoseFovBackup);
+                GunMod.LOGGER.info("[M122] fov restored to {}", devPoseFovBackup);
+            }
+            case 78 -> {
+                GunMod.LOGGER.info("[M122] pose probe finished, presets={}", HumanoidOffhandRender.presetCount());
+                if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void resetLayerCounters() {        HumanoidOffhandRender.devLayerCalls = 0;
         HumanoidOffhandRender.devOffhandDrawn = 0;
         HumanoidOffhandRender.devHotbarDrawn = 0;
     }
@@ -2067,7 +2158,7 @@ public final class IngameAutoEquip {
     public static void resetFpFrameCounters(RenderFrameEvent.Pre event) {
         GunItemRendererWrapper.devFpCallsLastFrame = GunItemRendererWrapper.devFpCallsThisFrame;
         GunItemRendererWrapper.devFpCallsThisFrame = 0;
-        if (stage == 81 || stage == 84) {
+        if (stage == 81 || stage == 84 || stage == 85) {
             devProbeFrames++;
         }
     }

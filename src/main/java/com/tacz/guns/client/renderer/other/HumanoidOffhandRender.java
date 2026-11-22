@@ -96,16 +96,93 @@ public class HumanoidOffhandRender {
         });
     }
 
+    /**
+     * M122 dev：挂枪位姿预设（`hotbar_show` 从 1.20.1 起就没渲染过，枪包里的数值从未被目视校对）。
+     * 索引对应 {@link #PRESETS} 的行，每一行是 `px,py,pz,rx,ry,rz,s`；-1 表示用枪包原值。
+     */
+    public static int devHotbarPosePreset = -1;
+    /** M122 dev：上一次已打印的预设号，避免每帧刷屏。 */
+    private static int devPoseLogged = -1;
+    /** M122 dev：已经打过原点位移的预设号。 */
+    private static final java.util.Set<Integer> devPoseOriginLogged = new java.util.HashSet<>();
+
+    /** M122 dev：候选位姿。pos 单位是 1/16 格，rot 是角度，scale 是等比缩放。 */
+    private static final float[][] PRESETS = {
+            // 第 7 轮：默认位姿在 FOV30 特写下几乎被躯干吃掉，只剩枪托露出一点 ——
+            // 说明 0.5 的缩放下枪太小、pz 也仍偏浅。这轮同时抬 pz 与 scale。
+            {0, 18, 6, -180, 0, 40, 0.60f},    // 0
+            {0, 18, 7, -180, 0, 40, 0.60f},    // 1
+            {0, 18, 6, -180, 0, 40, 0.70f},    // 2
+            {0, 18, 7, -180, 0, 40, 0.70f},    // 3
+            {0, 20, 6, -180, 0, 40, 0.70f},    // 4
+            {0, 18, 6, -180, 0, 55, 0.70f},    // 5
+            {0, 16, 7, -180, 0, 40, 0.70f},    // 6
+            {0, 18, 7, -180, 0, 25, 0.70f},    // 7
+    };
+
+    /** M122 dev：候选组数，供探针排时序。 */
+    public static int presetCount() {
+        return PRESETS.length;
+    }
+
+    /**
+     * M122：挂枪默认位姿（mod 侧）。
+     *
+     * <p><b>为什么不再用枪包里的 `hotbar_show`</b>：这个字段从 1.20.1 起就没有真正渲染过
+     * （`Map&lt;String, LayerGunShow&gt;` 声明 + 整数键查询的错配，M120 已取证并修掉查询），
+     * 所以 70 个枪包里的 70 组数值**从来没有被人眼校过一次**。实测 ak47 的
+     * `pos[-3,20,3] rotate[-180,0,120]` 会把枪身一半埋进躯干、剩下半截斜着顶到脖子后面，
+     * 正是用户报的「位置歪 / 穿模」。
+     *
+     * <p>六个候选轮次（见 out/tp-layer-M120.md 第 7 节）实测出两条硬结论：
+     * <ul>
+     *   <li>`py` 越大挂得越高（py=24 ≈ 颈肩、20 ≈ 上背、14 ≈ 中背、10 ≈ 腰）；</li>
+     *   <li>`pz` 必须明显大于 3 才能脱离躯干 —— 躯干半深 0.125 格，pz=3 只有 0.1875 格，
+     *       枪身自身厚度就把它吃回去了，看起来就是「插进后背」。</li>
+     * </ul>
+     * 取 py=16（上背）、pz=6（离背约 0.3 格）、rz=30（轻微斜挎，不像原值 120° 那样竖到脖后）。
+     *
+     * <p>想回到枪包数值：`-Dtacz.dev.packHotbarPose=true`。
+     */
+    private static final float[] DEFAULT_HOTBAR_POSE = {0, 16, 7, -180, 0, 40, 0.60f};
+
+    /** M122：是否沿用枪包 `hotbar_show` 的原始数值（默认否，见 {@link #DEFAULT_HOTBAR_POSE}）。 */
+    private static final boolean USE_PACK_HOTBAR_POSE = Boolean.getBoolean("tacz.dev.packHotbarPose");
+
     private static void renderGunItem(LivingEntity entity, PoseStack matrixStack, SubmitNodeCollector collector, int packedLight, ItemStack itemStack, LayerGunShow offhandShow) {
         Vector3f pos = offhandShow.getPos();
         Vector3f rotate = offhandShow.getRotate();
         Vector3f scale = offhandShow.getScale();
+        float[] override = null;
+        if (devHotbarPosePreset >= 0 && devHotbarPosePreset < PRESETS.length) {
+            override = PRESETS[devHotbarPosePreset];
+        } else if (!USE_PACK_HOTBAR_POSE) {
+            override = DEFAULT_HOTBAR_POSE;
+        }
+        if (override != null) {
+            pos = new Vector3f(override[0], override[1], override[2]);
+            rotate = new Vector3f(override[3], override[4], override[5]);
+            scale = new Vector3f(override[6], override[6], override[6]);
+            if (devPoseLogged != devHotbarPosePreset) {
+                devPoseLogged = devHotbarPosePreset;
+                com.tacz.guns.GunMod.LOGGER.info("[M122] pose applied: source={}, pos=({}, {}, {}) rot=({}, {}, {}) scale={}",
+                        devHotbarPosePreset >= 0 ? "preset " + devHotbarPosePreset : "mod default",
+                        pos.x(), pos.y(), pos.z(), rotate.x(), rotate.y(), rotate.z(), scale.x());
+            }
+        }
         matrixStack.pushPose();
         matrixStack.translate(-pos.x() / 16f, 1.5 - pos.y() / 16f, pos.z() / 16f);
         matrixStack.scale(-scale.x(), -scale.y(), scale.z());
         Quaternionf rotation = new Quaternionf();
         MathUtil.toQuaternion((float) Math.toRadians(rotate.x), (float) Math.toRadians(rotate.y), (float) Math.toRadians(rotate.z), rotation);
         matrixStack.rotate(rotation);
+        if (devHotbarPosePreset >= 0 && devPoseLogged == devHotbarPosePreset
+                && !devPoseOriginLogged.contains(devHotbarPosePreset)) {
+            devPoseOriginLogged.add(devHotbarPosePreset);
+            org.joml.Matrix4f m = matrixStack.last().pose();
+            com.tacz.guns.GunMod.LOGGER.info("[M122] preset {} origin in layer space = ({}, {}, {})",
+                    devHotbarPosePreset, m.m30(), m.m31(), m.m32());
+        }
         // 26.3: ItemRenderer#renderStatic 与 Minecraft#getItemRenderer 均删除，
         // 改为「解析成 ItemStackRenderState 再提交」的两阶段写法（与原版 ItemInHandLayer 同款）。
         ItemStackRenderState itemState = new ItemStackRenderState();
