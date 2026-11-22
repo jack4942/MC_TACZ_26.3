@@ -121,6 +121,12 @@ public final class IngameAutoEquip {
     private static int stage;
     private static int stageTicks;
     private static String pendingShot;
+    /** M123：走路速率探针的上一次采样（walkDist / animPos / 坐标 / tick）。 */
+    private static float devWalkPrevWd;
+    private static float devWalkPrevPos;
+    private static double devWalkPrevX;
+    private static double devWalkPrevZ;
+    private static int devWalkPrevTick = -1;
     /** M122 dev：位姿拍摄前的 FOV，拍完复原。 */
     private static int devPoseFovBackup = 70;
     /** M101 dev：资源重载验证的异步句柄与完成 tick（-1 未完成）。 */
@@ -1650,15 +1656,20 @@ public final class IngameAutoEquip {
                 GunItemRendererWrapper.resetWalkDiag();
                 player.setYRot(0.0F);
                 player.setXRot(0.0F);
+                logWalkRate(player, "walk baseline");
                 GunMod.LOGGER.info("[M118] start WALK (keyUp down, 40 ticks) at {}", player.position());
                 minecraft.options.keyUp.setDown(true);
             }
+            case 30 -> logWalkRate(player, "walk +10t");
+            case 50 -> logWalkRate(player, "walk +30t");
             case 60 -> {
                 GunMod.LOGGER.info("[M118] start SPRINT (keyUp + keySprint, 40 ticks) at {} sprint={}",
                         player.position(), player.isSprinting());
                 minecraft.options.keySprint.setDown(true);
                 GunItemRendererWrapper.resetWalkDiag();
+                logWalkRate(player, "sprint baseline");
             }
+            case 90 -> logWalkRate(player, "sprint +30t");
             case 100 -> {
                 minecraft.options.keyUp.setDown(false);
                 minecraft.options.keySprint.setDown(false);
@@ -1676,6 +1687,41 @@ public final class IngameAutoEquip {
             default -> {
             }
         }
+    }
+
+    /**
+     * M123：打印「修复后的行走距离」与「walkAnimation.position」对实际位移的斜率。
+     *
+     * <p>1.20.1 的 {@code walkDist} 每 tick 增加 {@code 位移 * 0.6}；26.3 的
+     * {@code walkAnimation.position} 每 tick 增加 {@code min(位移 * 4, 1)}。
+     * 枪包 lua 把 walkDist 直接当动画相位（{@code (walkDist % 2) / 2}），
+     * 所以这两个量混用会让走路/奔跑的枪身摆动快 6.7 倍。
+     * 期望日志：walkDist/位移 ≈ 0.60，animPos/位移 ≈ 4.0，ratio 应稳定在 6.6~6.7。
+     */
+    private static void logWalkRate(LocalPlayer player, String label) {
+        float wd = -player.avatarState().getBackwardsInterpolatedWalkDistance(0.0F);
+        float pos = player.walkAnimation.position();
+        double x = player.getX(), z = player.getZ();
+        if (devWalkPrevTick >= 0) {
+            int dt = stageTicks - devWalkPrevTick;
+            double dist = Math.sqrt((x - devWalkPrevX) * (x - devWalkPrevX) + (z - devWalkPrevZ) * (z - devWalkPrevZ));
+            float dWd = wd - devWalkPrevWd;
+            float dPos = pos - devWalkPrevPos;
+            GunMod.LOGGER.info("[M123] {}: ticks={} dist={} | dWalkDist={} dAnimPos={} | perBlock wd={} pos={} | ratio(pos/wd)={}",
+                    label, dt, fmt3(dist), fmt3(dWd), fmt3(dPos),
+                    fmt3(dist > 1.0E-4 ? dWd / dist : 0.0),
+                    fmt3(dist > 1.0E-4 ? dPos / dist : 0.0),
+                    fmt3(dWd > 1.0E-4 ? dPos / dWd : 0.0));
+        }
+        devWalkPrevWd = wd;
+        devWalkPrevPos = pos;
+        devWalkPrevX = x;
+        devWalkPrevZ = z;
+        devWalkPrevTick = stageTicks;
+    }
+
+    private static String fmt3(double value) {
+        return String.format(java.util.Locale.ROOT, "%.3f", value);
     }
 
     // ===== M119：工作台（workbench_a/b/c）放置 → 破坏 → 掉落计数探针 =====

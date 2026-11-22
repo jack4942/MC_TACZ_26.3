@@ -21,6 +21,7 @@ import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.util.AttachmentDataUtils;
 import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Mth;
@@ -336,11 +337,37 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
     }
 
     /**
+     * M123：取「与 1.20.1 同量纲」的行走距离。
+     *
+     * <p>1.20.1：{@code Entity#walkDist} 每 tick 增加 {@code Mth.length(dx, dz) * 0.6}。
+     * <br>26.3：该字段没有消失，只是搬进了 {@code ClientAvatarState}——{@code LocalPlayer#aiStep}
+     * 每 tick 调 {@code addWalkedDistance(Mth.length(dx, dz) * 0.6f)}，量纲与旧版逐位一致，
+     * 连 vanilla 的视角 bobbing 都改用它（{@code ClientAvatarState#getInterpolatedWalkDistance}）。
+     *
+     * <p>移植时这里误用了 {@code WalkAnimationState#position()}：那是
+     * {@code min(位移 * 4, 1)} 的累积（见 {@code LivingEntity#updateWalkAnimation}），
+     * 约为 walkDist 的 <b>6.7 倍</b>。而枪包 lua 直接把它当相位用
+     * （{@code setAnimationProgress(track, (walkDist % 2.0) / 2.0)}，2.0 = 一个完整循环），
+     * 于是走路/奔跑的枪身摆动快了六七倍——表现就是「走一步抖好几下」。
+     */
+    private static float walkDistanceOf(Entity entity, float partialTicks) {
+        if (entity instanceof AbstractClientPlayer player) {
+            // 等价于 1.20.1 的 walkDist + (walkDist - walkDistO) * partialTicks
+            return -player.avatarState().getBackwardsInterpolatedWalkDistance(partialTicks);
+        }
+        if (entity instanceof LivingEntity living) {
+            // 非玩家实体没有 avatarState，按 0.6 / 4.0 把 position 折回旧量纲（近似）
+            return living.walkAnimation.position(partialTicks) * 0.15f;
+        }
+        return 0f;
+    }
+
+    /**
      * 在玩家当前的行走距离打上锚点。此后，getWalkDist() 将返回与此锚点的相对值
      */
     public void anchorWalkDist() {
         processCameraEntity(entity -> {
-            walkDistAnchor = entity instanceof LivingEntity living ? living.walkAnimation.position(partialTicks) : 0f;
+            walkDistAnchor = walkDistanceOf(entity, partialTicks);
             return null;
         });
     }
@@ -350,10 +377,7 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
      * @return 与锚点相对的行走距离。如果没有打锚点，则直接返回行走距离。
      */
     public float getWalkDist() {
-        return processCameraEntity(entity -> {
-            float currentWalkDist = entity instanceof LivingEntity living ? living.walkAnimation.position(partialTicks) : 0f;
-            return currentWalkDist - walkDistAnchor;
-        }).orElse(0f);
+        return processCameraEntity(entity -> walkDistanceOf(entity, partialTicks) - walkDistAnchor).orElse(0f);
     }
 
     /**

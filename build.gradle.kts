@@ -161,6 +161,9 @@ neoForge {
                 // M116: walk/jitter diagnostic — force movement input via KeyboardInputMixin + log bone state.
                 if (project.findProperty("taczWalkProbe")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.walkProbe", "true")
+                    // M123: 无人值守计时 -> 探针跑完自动退出
+                    systemProperty("tacz.dev.keepAlive", "true")
+                    systemProperty("tacz.dev.autoExit", "true")
                 }
                 if (project.findProperty("taczWalkDiag")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.walkDiag", "true")
