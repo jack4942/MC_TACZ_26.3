@@ -191,6 +191,11 @@ public final class IngameAutoEquip {
             tickTableProbe(minecraft);
             return;
         }
+        // M120 dev：第三人称挂枪层开关 A/B + 装附件后第一人称枪体消失。
+        if (stage == 84) {
+            tickTpScopeProbe(minecraft);
+            return;
+        }
         // M113 dev：云/stencil A/B —— 固定机位抬头看天，截图验证云是否被地形遮挡。
         if (stage == 80) {
             tickCloudProbe(minecraft);
@@ -230,6 +235,12 @@ public final class IngameAutoEquip {
             // M119 dev：工作台掉落探针。
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.tableProbe")) {
                 stage = 83;
+                stageTicks = 0;
+                return;
+            }
+            // M120 dev：第三人称挂枪层开关 + 装附件后第一人称枪体消失。
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.tpScopeProbe")) {
+                stage = 84;
                 stageTicks = 0;
                 return;
             }
@@ -1758,6 +1769,192 @@ public final class IngameAutoEquip {
         });
     }
 
+    /**
+     * M120 dev：两个待定问题的复现夹具。
+     *
+     * <p><b>A 段</b>（第三人称挂枪层）：槽 0 = ak47、槽 1 = m4a1 且选中、副手 = glock_17，
+     * 正是 {@code hotbar_show["0"]} + {@code offhand_show} 同时命中的组合。
+     * 先 {@code DisableThirdPersonOffhandAndHotbarGunRender=false} 拍背面/正面，
+     * 再运行期改成 {@code true} 拍同一机位，一眼看出「多出来的那把手枪」属于哪一层。
+     *
+     * <p><b>B 段</b>（装附件后第一人称枪体消失）：主手 ak47，先拍无附件基线，
+     * 再装握把（非瞄具，对照组）、再换装 ACOG 瞄具，装完 6 帧与 20 帧各拍一张。
+     * 之所以要两张：{@code BedrockGunModel#submit} 在「有瞄具 + 第一人称」时把枪体
+     * 转进 {@code ScopePass} 模板序列延后回放，若该序列回放失败或模板值残留，
+     * 枪体就会「提交了但没画出来」——时间差可以区分「一次也没画」与「画了几帧后消失」。
+     */
+    private static void tickTpScopeProbe(Minecraft minecraft) {
+        LocalPlayer player = minecraft.player;
+        if (player == null) {
+            return;
+        }
+        IntegratedServer server = minecraft.getSingleplayerServer();
+        switch (stageTicks) {
+            case 1 -> {
+                if (server != null) {
+                    server.execute(() -> {
+                        ServerPlayer sp = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+                        if (sp == null) {
+                            return;
+                        }
+                        HolderLookup.Provider provider = server.registryAccess();
+                        sp.getInventory().setItem(0, buildGun(provider, "ak47"));
+                        sp.getInventory().setItem(1, buildGun(provider, "m4a1"));
+                        sp.getInventory().setSelectedSlot(1);
+                        sp.setItemInHand(InteractionHand.OFF_HAND, buildGun(provider, "glock_17"));
+                        sp.inventoryMenu.broadcastChanges();
+                    });
+                }
+                player.setYRot(180.0F);
+                player.setXRot(0.0F);
+                com.tacz.guns.config.client.RenderConfig
+                        .DISABLE_THIRD_PERSON_OFFHAND_AND_HOTBAR_GUN_RENDER.set(false);
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                resetLayerCounters();
+                devProbeFrames = 0;
+                GunMod.LOGGER.info("[M120] A-armed: layerDisabled={}, camera=THIRD_PERSON_BACK",
+                        com.tacz.guns.config.client.RenderConfig
+                                .DISABLE_THIRD_PERSON_OFFHAND_AND_HOTBAR_GUN_RENDER.get());
+            }
+            case 8 -> pendingShot = "m120-tp-back-layerON";
+            case 14 -> {
+                logLayerState("TP back, layer ON");
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+                resetLayerCounters();
+                devProbeFrames = 0;
+            }
+            case 20 -> pendingShot = "m120-tp-front-layerON";
+            case 26 -> {
+                logLayerState("TP front, layer ON");
+                com.tacz.guns.config.client.RenderConfig
+                        .DISABLE_THIRD_PERSON_OFFHAND_AND_HOTBAR_GUN_RENDER.set(true);
+                resetLayerCounters();
+                devProbeFrames = 0;
+                GunMod.LOGGER.info("[M120] layer switched OFF: layerDisabled={}",
+                        com.tacz.guns.config.client.RenderConfig
+                                .DISABLE_THIRD_PERSON_OFFHAND_AND_HOTBAR_GUN_RENDER.get());
+            }
+            case 32 -> pendingShot = "m120-tp-front-layerOFF";
+            case 38 -> {
+                logLayerState("TP front, layer OFF");
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                resetLayerCounters();
+                devProbeFrames = 0;
+            }
+            case 44 -> pendingShot = "m120-tp-back-layerOFF";
+            case 50 -> {
+                logLayerState("TP back, layer OFF");
+                // B 段：回到第一人称，主手换成 ak47。
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                if (server != null) {
+                    server.execute(() -> {
+                        ServerPlayer sp = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+                        if (sp == null) {
+                            return;
+                        }
+                        sp.getInventory().setSelectedSlot(0);
+                        sp.inventoryMenu.broadcastChanges();
+                        GunMod.LOGGER.info("[M120] main hand -> {}", sp.getMainHandItem());
+                    });
+                }
+                GunItemRendererWrapper.devFpCallsThisFrame = 0;
+                GunItemRendererWrapper.devFpCallsLastFrame = 0;
+                com.tacz.guns.client.model.BedrockGunModel.devScopeBranch = 0;
+            }
+            case 58 -> pendingShot = "m120-fp-noscope";
+            case 62 -> logGunState("FP no attachment");
+            case 66 -> m120Attachment(server, "grip_cobra", null);
+            case 72 -> pendingShot = "m120-fp-grip";
+            case 76 -> logGunState("FP grip installed");
+            case 80 -> m120Attachment(server, "scope_acog_ta31", AttachmentType.GRIP);
+            case 86 -> pendingShot = "m120-fp-scope-early";
+            case 90 -> logGunState("FP scope +6f");
+            case 104 -> pendingShot = "m120-fp-scope-late";
+            case 108 -> logGunState("FP scope +20f");
+            case 112 -> m120Attachment(server, null, AttachmentType.SCOPE);
+            case 118 -> pendingShot = "m120-fp-scope-removed";
+            case 122 -> {
+                logGunState("FP scope removed");
+                GunMod.LOGGER.info("[M120] probe finished");
+                if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void resetLayerCounters() {
+        HumanoidOffhandRender.devLayerCalls = 0;
+        HumanoidOffhandRender.devOffhandDrawn = 0;
+        HumanoidOffhandRender.devHotbarDrawn = 0;
+    }
+
+    private static void logLayerState(String label) {
+        GunMod.LOGGER.info("[M120] {}: configDisabled={}, frames={}, layerCalls={}, offhandDrawn={}, hotbarDrawn={}",
+                label,
+                com.tacz.guns.config.client.RenderConfig
+                        .DISABLE_THIRD_PERSON_OFFHAND_AND_HOTBAR_GUN_RENDER.get(),
+                devProbeFrames, HumanoidOffhandRender.devLayerCalls,
+                HumanoidOffhandRender.devOffhandDrawn, HumanoidOffhandRender.devHotbarDrawn);
+    }
+
+    /** M120：打印第一人称枪体当前走的是「模板序列」还是「普通提交」，以及镜片段实际执行数。 */
+    private static void logGunState(String label) {
+        Minecraft minecraft = Minecraft.getInstance();
+        String attachments = "n/a";
+        if (minecraft.player != null && minecraft.player.getMainHandItem().getItem() instanceof IGun iGun) {
+            var provider = minecraft.level == null ? null : minecraft.level.registryAccess();
+            attachments = String.format(java.util.Locale.ROOT, "scope=%s, grip=%s, muzzle=%s",
+                    provider == null ? "?" : iGun.getAttachmentId(minecraft.player.getMainHandItem(), AttachmentType.SCOPE),
+                    provider == null ? "?" : iGun.getAttachmentId(minecraft.player.getMainHandItem(), AttachmentType.GRIP),
+                    provider == null ? "?" : iGun.getAttachmentId(minecraft.player.getMainHandItem(), AttachmentType.MUZZLE));
+        }
+        GunMod.LOGGER.info("[M120] {}: fpCalls(lastFrame)={}, scopeBranch={}, scopeSegments(lastFrame)={}, {}",
+                label, GunItemRendererWrapper.devFpCallsLastFrame,
+                com.tacz.guns.client.model.BedrockGunModel.devScopeBranch,
+                ScopePass.lastExecutedSegments(), attachments);
+    }
+
+    /**
+     * M120：在主手枪上装/卸附件（服务端线程执行，走正常的同步路径）。
+     *
+     * @param attachmentId 非 null 时安装该附件；null 时按 {@code remove} 卸载
+     */
+    private static void m120Attachment(IntegratedServer server, String attachmentId, AttachmentType remove) {
+        if (server == null) {
+            return;
+        }
+        server.execute(() -> {
+            ServerPlayer sp = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+            if (sp == null) {
+                return;
+            }
+            HolderLookup.Provider provider = server.registryAccess();
+            ItemStack gun = sp.getMainHandItem();
+            if (!(gun.getItem() instanceof IGun iGun)) {
+                GunMod.LOGGER.warn("[M120] main hand is not a gun: {}", gun);
+                return;
+            }
+            if (attachmentId != null) {
+                ItemStack attachment = com.tacz.guns.api.item.builder.AttachmentItemBuilder.create()
+                        .setId(Identifier.fromNamespaceAndPath("tacz", attachmentId))
+                        .build();
+                iGun.installAttachment(provider, gun, attachment);
+                GunMod.LOGGER.info("[M120] installed {} -> scope={}, grip={}", attachmentId,
+                        iGun.getAttachmentId(gun, AttachmentType.SCOPE),
+                        iGun.getAttachmentId(gun, AttachmentType.GRIP));
+            } else if (remove != null) {
+                iGun.unloadAttachment(provider, gun, remove);
+                GunMod.LOGGER.info("[M120] unloaded {} -> scope={}, grip={}", remove,
+                        iGun.getAttachmentId(gun, AttachmentType.SCOPE),
+                        iGun.getAttachmentId(gun, AttachmentType.GRIP));
+            }
+            sp.inventoryMenu.broadcastChanges();
+        });
+    }
+
     /** M119：走真实的「物品放置」路径（等价 BlockItem.place 的 state + setPlacedBy）。 */
     private static boolean probePlace(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos,
                                       net.minecraft.world.level.block.Block block, ServerPlayer sp) {
@@ -1870,7 +2067,7 @@ public final class IngameAutoEquip {
     public static void resetFpFrameCounters(RenderFrameEvent.Pre event) {
         GunItemRendererWrapper.devFpCallsLastFrame = GunItemRendererWrapper.devFpCallsThisFrame;
         GunItemRendererWrapper.devFpCallsThisFrame = 0;
-        if (stage == 81) {
+        if (stage == 81 || stage == 84) {
             devProbeFrames++;
         }
     }

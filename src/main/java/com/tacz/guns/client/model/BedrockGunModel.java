@@ -45,6 +45,16 @@ public class BedrockGunModel extends BedrockAnimatedModel {
     private static final Set<ItemDisplayContext> DEV_SUBMIT_LOGGED = EnumSet.noneOf(ItemDisplayContext.class);
     /** M66 dev：手部骨骼可见性诊断，每种 display context 打一次。 */
     private static final Set<ItemDisplayContext> DEV_HAND_NODES_LOGGED = EnumSet.noneOf(ItemDisplayContext.class);
+    /**
+     * M120 dev：本次第一人称提交走了哪条分支。
+     * <ul>
+     *   <li>0 = 本帧还没有第一人称提交；</li>
+     *   <li>1 = 走了 {@link com.tacz.guns.client.renderer.scope.ScopePass} 模板序列（枪体被延后到回放）；</li>
+     *   <li>2 = 走了普通 {@code super.submit}（直接进本帧收集器）。</li>
+     * </ul>
+     * 枪体「看得见/看不见」的分水岭就在这两个值上，所以单独留一个只读探针。
+     */
+    public static int devScopeBranch;
 
     protected final EnumMap<AttachmentType, List<BedrockPart>> refitAttachmentViewPath = Maps.newEnumMap(AttachmentType.class);
     private final EnumMap<AttachmentType, ItemStack> currentAttachmentItem = Maps.newEnumMap(AttachmentType.class);
@@ -387,6 +397,7 @@ public class BedrockGunModel extends BedrockAnimatedModel {
                     transformType, scopeItem, hasScope, scopePosPath != null);
         }
         if (hasScope && scopePosPath != null && transformType.firstPerson()) {
+            devScopeBranch = 1;
             matrixStack.pushPose();
             for (BedrockPart bedrockPart : scopePosPath) {
                 bedrockPart.translateAndRotateAndScale(matrixStack);
@@ -405,6 +416,9 @@ public class BedrockGunModel extends BedrockAnimatedModel {
             submitMuzzleFlash(matrixStack, new BedrockRenderContext(transformType, renderType, light, overlay,
                     red, green, blue, alpha, collector));
         } else {
+            if (transformType.firstPerson()) {
+                devScopeBranch = 2;
+            }
             submitShells(matrixStack, new BedrockRenderContext(transformType, renderType, light, overlay,
                     red, green, blue, alpha, collector));
             submitMuzzleFlash(matrixStack, new BedrockRenderContext(transformType, renderType, light, overlay,

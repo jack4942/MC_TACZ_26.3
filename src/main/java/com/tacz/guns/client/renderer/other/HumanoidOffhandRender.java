@@ -23,6 +23,8 @@ public class HumanoidOffhandRender {
     public static int devLayerCalls;
     public static int devOffhandDrawn;
     public static int devHotbarDrawn;
+    /** M120 dev：hotbar_show 运行时类型/键集合只打前 3 次，避免刷屏。 */
+    private static int devHotbarDiagCount;
 
     public static void renderGun(LivingEntity entity, PoseStack matrixStack, SubmitNodeCollector collector, int packedLight) {
         devLayerCalls++;
@@ -76,10 +78,19 @@ public class HumanoidOffhandRender {
             if (hotbarShow == null || hotbarShow.isEmpty()) {
                 return;
             }
-            if (!hotbarShow.containsKey(inventoryIndex)) {
+            // M120：字段声明是 Map<String, LayerGunShow>，但实际反序列化出来的是 fastutil 的
+            // Int2ObjectOpenHashMap（键是整数槽位）——按字符串键查会 ClassCastException
+            // （M120 实测崩溃日志已取证）。这里按整数键查，并对运行时类型做防御。
+            Object raw = ((java.util.Map<?, ?>) hotbarShow).get(inventoryIndex);
+            if (Boolean.getBoolean("tacz.dev.offhandLayer") && devHotbarDiagCount < 3) {
+                devHotbarDiagCount++;
+                com.tacz.guns.GunMod.LOGGER.info("[M120] hotbar_show runtime type={}, size={}, keys={}, lookup={} -> {}",
+                        hotbarShow.getClass().getName(), hotbarShow.size(), hotbarShow.keySet(),
+                        inventoryIndex, raw);
+            }
+            if (!(raw instanceof LayerGunShow gunShow)) {
                 return;
             }
-            LayerGunShow gunShow = hotbarShow.get(inventoryIndex);
             devHotbarDrawn++;
             renderGunItem(entity, matrixStack, collector, packedLight, itemStack, gunShow);
         });
