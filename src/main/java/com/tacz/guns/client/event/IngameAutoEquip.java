@@ -14,6 +14,7 @@ import com.tacz.guns.client.input.ShootKey;
 import com.tacz.guns.client.model.functional.MuzzleFlashRender;
 import com.tacz.guns.client.model.functional.ShellRender;
 import com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer;
+import com.tacz.guns.client.renderer.item.GunItemRendererWrapper;
 import com.tacz.guns.client.renderer.item.ItemAnimationRendererRegistry;
 import com.tacz.guns.client.renderer.other.HumanoidOffhandRender;
 import com.tacz.guns.client.renderer.scope.ScopePass;
@@ -175,6 +176,11 @@ public final class IngameAutoEquip {
             tickWorkbenchPreview(minecraft);
             return;
         }
+        // M117 dev：Z 键改装界面 + 相机滚转探针。
+        if (stage == 81) {
+            tickRefitProbe(minecraft);
+            return;
+        }
         // M113 dev：云/stencil A/B —— 固定机位抬头看天，截图验证云是否被地形遮挡。
         if (stage == 80) {
             tickCloudProbe(minecraft);
@@ -196,6 +202,12 @@ public final class IngameAutoEquip {
             // 保证两帧截图机位完全一致（用 -PtaczFpParticleOnly=true 启用）。
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.userBugDiag")) {
                 stage = 62;
+                stageTicks = 0;
+                return;
+            }
+            // M117 dev：Z 键改装界面 / 相机滚转探针，装备后立即进入。
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.refitProbe")) {
+                stage = 81;
                 stageTicks = 0;
                 return;
             }
@@ -1358,6 +1370,226 @@ public final class IngameAutoEquip {
             "wings_of_theve", "dodge_this", "invisible", "hunt_showdown",
             "sniper_showdown", "timeless_zero"
     };
+
+    /**
+     * M117 dev：Z 键改装界面（{@code GunRefitScreen}）+ 开火后画面滚转的联合探针。
+     *
+     * <p>要回答四个问题，全部靠日志而不是肉眼：
+     * <ol>
+     *   <li>{@code cameraAnimationObject.rotationQuaternion} 的模长是否随开火持续增长
+     *       —— 若增长，说明「开火后画面越来越斜」是四元数累积（ blends 走 compose 语义、
+     *       而 1.20.1 里每帧由 {@code BeforeRenderHandEvent} 消费后清零，26.3 该事件
+     *       <b>从未被投送</b>，清理点因此永久缺失）。</li>
+     *   <li>第一人称 {@code renderFirstPerson} 每帧调用几次 —— 2 次即「同一把枪画两遍」，
+     *       对应用户截图里第一人称枪模重影 / 第三人称「多一块贴图」。</li>
+     *   <li>开关改装界面前后 {@code RefitTransform} 的插值状态，以及关闭后枪体是否还在提交
+     *       —— 对应用户「配置完枪模型和贴图都不见了但还能射击」。</li>
+     *   <li>每帧 {@code openProgress / transformProgress} 是否真的回落到 0。</li>
+     * </ol>
+     */
+    private static void tickRefitProbe(Minecraft minecraft) {
+        LocalPlayer player = minecraft.player;
+        if (player == null || minecraft.level == null) {
+            return;
+        }
+        switch (stageTicks) {
+            case 1 -> {
+                IntegratedServer server = minecraft.getSingleplayerServer();
+                if (server != null) {
+                    server.execute(() -> {
+                        server.setDifficulty(net.minecraft.world.Difficulty.PEACEFUL, true);
+                        ServerPlayer sp = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+                        if (sp != null) {
+                            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                            sp.setHealth(sp.getMaxHealth());
+                        }
+                    });
+                }
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                player.setYRot(180.0F);
+                player.setXRot(0.0F);
+                System.setProperty("tacz.dev.inputDiag", "true");
+                GunItemRendererWrapper.devFpCallsLastFrame = 0;
+                GunMod.LOGGER.info("[M117] refit probe armed, handCamAnim={}",
+                        !Boolean.getBoolean("tacz.dev.noHandCamAnim"));
+            }
+            case 2 -> resetCameraAnim(player);
+            case 8 -> logRefitState(minecraft, "baseline");
+            case 10 -> pendingShot = "m117-1-hip";
+            case 14 -> logRefitState(minecraft, "hip");
+            // 开火：40 tick 连发。若相机四元数累积，这段时间里 roll 会一路变大。
+            // 第一段用 -PtaczNoHandCamAnim=true 跑（关闭 M117 修复），作为反证组。
+            case 20 -> {
+                com.tacz.guns.client.input.ShootKey.shootControllerTick(true);
+                GunMod.LOGGER.info("[M117] fire burst start (handCamAnim={})",
+                        !Boolean.getBoolean("tacz.dev.noHandCamAnim"));
+            }
+            case 21, 22, 23, 24, 25, 26, 27, 28, 29,
+                 31, 32, 33, 34, 35, 36, 37, 38, 39,
+                 41, 42, 43, 44,
+                 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59 ->
+                    com.tacz.guns.client.input.ShootKey.shootControllerTick(true);
+            case 30, 45 -> logRefitState(minecraft, "firing+" + (stageTicks - 20) + "t");
+            case 60 -> {
+                com.tacz.guns.client.input.ShootKey.shootControllerTick(false);
+                GunMod.LOGGER.info("[M117] fire burst stop");
+                logRefitState(minecraft, "fire-stop");
+            }
+            case 62 -> pendingShot = "m117-2-after-fire";
+            // 反证组拍完后，运行时打开修复，复跑同一段连发，确认滚转被吃回去。
+            case 66 -> {
+                System.clearProperty("tacz.dev.noHandCamAnim");
+                resetCameraAnim(player);
+                GunMod.LOGGER.info("[M117] handCamAnim re-enabled at runtime, quat cleared");
+            }
+            case 70 -> com.tacz.guns.client.input.ShootKey.shootControllerTick(true);
+            case 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90,
+                 91, 92, 93, 94, 95, 96, 97, 98, 99 -> com.tacz.guns.client.input.ShootKey.shootControllerTick(true);
+            case 100 -> {
+                com.tacz.guns.client.input.ShootKey.shootControllerTick(false);
+                logRefitState(minecraft, "fire-stop-fixed");
+            }
+            case 105 -> pendingShot = "m117-3-after-fire-fixed";
+            // 改装界面：重置模型提交/绘制计数，20 tick 后按帧数归一，判定是
+            // 「提交两次」（模型被画两遍）还是「提交一次、绘制两次」（通道重复）。
+            case 115 -> {
+                com.tacz.guns.client.model.bedrock.BedrockRenderContext.devSubmitCalls = 0;
+                com.tacz.guns.client.model.bedrock.BedrockRenderContext.devDrawCallbacks = 0;
+                com.tacz.guns.client.model.bedrock.BedrockRenderContext.devDrawFirstPerson = 0;
+                com.tacz.guns.client.model.bedrock.BedrockRenderContext.devDrawThirdPerson = 0;
+                devProbeFrames = 0;
+                minecraft.gui.setScreen(new com.tacz.guns.client.gui.GunRefitScreen());
+                GunMod.LOGGER.info("[M117] refit screen opened (screen={})",
+                        minecraft.gui.screen() == null ? "null" : minecraft.gui.screen().getClass().getSimpleName());
+            }
+            case 120, 130 -> logRefitState(minecraft, "refit-open+" + (stageTicks - 115) + "t");
+            case 135 -> {
+                GunMod.LOGGER.info("[M117] refit 20t: frames={}, submit={}, draw={}, drawFp={}, drawTp={} "
+                                + "=> per frame submit={}, draw={}",
+                        devProbeFrames,
+                        com.tacz.guns.client.model.bedrock.BedrockRenderContext.devSubmitCalls,
+                        com.tacz.guns.client.model.bedrock.BedrockRenderContext.devDrawCallbacks,
+                        com.tacz.guns.client.model.bedrock.BedrockRenderContext.devDrawFirstPerson,
+                        com.tacz.guns.client.model.bedrock.BedrockRenderContext.devDrawThirdPerson,
+                        devProbeFrames == 0 ? -1f : (float) com.tacz.guns.client.model.bedrock.BedrockRenderContext.devSubmitCalls / devProbeFrames,
+                        devProbeFrames == 0 ? -1f : (float) com.tacz.guns.client.model.bedrock.BedrockRenderContext.devDrawCallbacks / devProbeFrames);
+                pendingShot = "m117-4-refit-open";
+            }
+            case 140 -> {
+                boolean changed = com.tacz.guns.client.animation.screen.RefitTransform
+                        .changeRefitScreenView(com.tacz.guns.api.item.attachment.AttachmentType.MUZZLE);
+                if (minecraft.gui.screen() instanceof com.tacz.guns.client.gui.GunRefitScreen screen) {
+                    screen.init();
+                }
+                GunMod.LOGGER.info("[M117] refit view -> MUZZLE, changed={}", changed);
+            }
+            case 150, 160 -> logRefitState(minecraft, "refit-slot+" + (stageTicks - 140) + "t");
+            case 170 -> pendingShot = "m117-5-refit-slot";
+            case 175 -> {
+                // 走真实关闭路径：onClose() 会补发一次 ClientMessageLaserColor。
+                if (minecraft.gui.screen() instanceof com.tacz.guns.client.gui.GunRefitScreen screen) {
+                    screen.onClose();
+                } else {
+                    minecraft.gui.setScreen(null);
+                }
+                GunMod.LOGGER.info("[M117] refit screen closed");
+            }
+            case 185, 200 -> logRefitState(minecraft, "closed+" + (stageTicks - 175) + "t");
+            case 190 -> pendingShot = "m117-6-closed";
+            // 第三人称：验证「多一块贴图 / 碎片」是否与手持层重复提交有关。
+            case 205 -> {
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                com.tacz.guns.client.model.bedrock.BedrockRenderContext.devSubmitCalls = 0;
+                com.tacz.guns.client.model.bedrock.BedrockRenderContext.devDrawCallbacks = 0;
+                devProbeFrames = 0;
+                GunMod.LOGGER.info("[M117] camera -> THIRD_PERSON_BACK");
+            }
+            case 235 -> {
+                GunMod.LOGGER.info("[M117] tp 30t: frames={}, submit={}, draw={} => per frame submit={}, draw={}",
+                        devProbeFrames,
+                        com.tacz.guns.client.model.bedrock.BedrockRenderContext.devSubmitCalls,
+                        com.tacz.guns.client.model.bedrock.BedrockRenderContext.devDrawCallbacks,
+                        devProbeFrames == 0 ? -1f : (float) com.tacz.guns.client.model.bedrock.BedrockRenderContext.devSubmitCalls / devProbeFrames,
+                        devProbeFrames == 0 ? -1f : (float) com.tacz.guns.client.model.bedrock.BedrockRenderContext.devDrawCallbacks / devProbeFrames);
+                GunMod.LOGGER.info("[M117] tp samples: {}", com.tacz.guns.client.model.bedrock.BedrockRenderContext.devSamples);
+                pendingShot = "m117-7-tp-back";
+            }
+            case 245 -> minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+            case 265 -> pendingShot = "m117-8-tp-front";
+            case 275 -> {
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                GunMod.LOGGER.info("[M117] refit probe finished");
+                if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** M117：本段探针累计的渲染帧数（与 tick 数不同，用来把提交次数归一成「每帧」）。 */
+    private static int devProbeFrames;
+
+    /** M117：清空枪械相机动画四元数，给每组对照一个干净起点。 */
+    private static void resetCameraAnim(LocalPlayer player) {
+        TimelessAPI.getGunDisplay(player.getMainHandItem()).ifPresent(display -> {
+            if (display.getGunModel() != null) {
+                display.getGunModel().cleanCameraAnimationTransform();
+            }
+        });
+    }
+
+    /** M117：把「会让画面变斜 / 让枪消失 / 让枪画两遍」的全部状态打成一行。 */
+    private static void logRefitState(Minecraft minecraft, String label) {
+        LocalPlayer player = minecraft.player;
+        if (player == null) {
+            return;
+        }
+        ItemStack stack = player.getMainHandItem();
+        float[] quat = {0, 0, 0, 1};
+        float[] euler = {0, 0, 0};
+        boolean hasModel = false;
+        var displayOpt = TimelessAPI.getGunDisplay(stack);
+        if (displayOpt.isPresent() && displayOpt.get().getGunModel() != null) {
+            hasModel = true;
+            org.joml.Quaternionf q = displayOpt.get().getGunModel().getCameraAnimationObject().rotationQuaternion;
+            quat[0] = q.x();
+            quat[1] = q.y();
+            quat[2] = q.z();
+            quat[3] = q.w();
+            var e = com.tacz.guns.util.math.MathUtil.getEulerAngles(new org.joml.Matrix4f().rotation(q));
+            euler[0] = (float) Math.toDegrees(e.x());
+            euler[1] = (float) Math.toDegrees(e.y());
+            euler[2] = (float) Math.toDegrees(e.z());
+        }
+        GunMod.LOGGER.info("[M117] {} | quat=({},{},{},{}) euler=({},{},{})deg | fpCalls(lastFrame)={} | "
+                        + "refit: open={} transform={} type={} | hand={} model={} | cam={} pitch={} yaw={} roll={}",
+                label,
+                String.format("%.4f", quat[0]), String.format("%.4f", quat[1]),
+                String.format("%.4f", quat[2]), String.format("%.4f", quat[3]),
+                String.format("%.2f", euler[0]), String.format("%.2f", euler[1]), String.format("%.2f", euler[2]),
+                GunItemRendererWrapper.devFpCallsLastFrame,
+                String.format("%.3f", com.tacz.guns.client.animation.screen.RefitTransform.getOpeningProgress()),
+                String.format("%.3f", com.tacz.guns.client.animation.screen.RefitTransform.getTransformProgress()),
+                com.tacz.guns.client.animation.screen.RefitTransform.getCurrentTransformType(),
+                hasModel ? displayOpt.get().getGunModel().getRenderHand() : "n/a",
+                hasModel,
+                minecraft.options.getCameraType(),
+                String.format("%.2f", player.getXRot()),
+                String.format("%.2f", player.getYRot()),
+                String.format("%.2f", minecraft.gameRenderer.mainCamera().getRoll()));
+    }
+
+    /** M117 dev：每帧把「上一帧的第一人称提交次数」翻到 lastFrame，再清零本帧计数。 */
+    @SubscribeEvent
+    public static void resetFpFrameCounters(RenderFrameEvent.Pre event) {
+        GunItemRendererWrapper.devFpCallsLastFrame = GunItemRendererWrapper.devFpCallsThisFrame;
+        GunItemRendererWrapper.devFpCallsThisFrame = 0;
+        if (stage == 81) {
+            devProbeFrames++;
+        }
+    }
 
     private static AnimateGeoItemRenderer<?, ?> currentGunRenderer() {        LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {

@@ -158,6 +158,16 @@ neoForge {
                 if (project.findProperty("taczWorkbenchDiag")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.workbenchDiag", "true")
                 }
+                // M116: walk/jitter diagnostic — force movement input via KeyboardInputMixin + log bone state.
+                if (project.findProperty("taczWalkProbe")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.walkProbe", "true")
+                }
+                if (project.findProperty("taczWalkDiag")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.walkDiag", "true")
+                }
+                if (project.findProperty("taczWalkSprint")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.walkSprint", "true")
+                }
                 if (project.findProperty("taczEmptyHand")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.emptyHand", "true")
                 }
@@ -203,6 +213,17 @@ neoForge {
                 // M77: hide the flash and enlarge the smoke for the world-particle A/B.
                 if (project.findProperty("taczSmokeOnly")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.fpSmokeOnly", "true")
+                }
+                // M117: refit-screen (Z) + camera-roll probe. Opens GunRefitScreen, cycles an
+                // attachment slot, closes it, and logs the camera-animation quaternion, the
+                // per-frame first-person submit count and the refit interpolation state.
+                if (project.findProperty("taczRefitProbe")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.refitProbe", "true")
+                    systemProperty("tacz.dev.keepAlive", "true")
+                }
+                // M117: A/B switch for the missing hand camera-animation consumption.
+                if (project.findProperty("taczNoHandCamAnim")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.noHandCamAnim", "true")
                 }
             }
             // M105: join a running dedicated server (host:port) for the online-chain probe.

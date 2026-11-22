@@ -283,10 +283,22 @@ public class BedrockGunModel extends BedrockAnimatedModel {
 
     /**
      * 添加枪械自定义的文本显示
+     *
+     * <p>M117：与 1.20.1 对齐 —— 模型里没有这个定位骨骼时<b>不注册</b>。
+     * 1.20.1 的 {@code setFunctionalRenderer} 会给缺失的骨骼造一个合成
+     * {@code FunctionalBedrockPart} 塞进 {@code modelMap}，但它不是 root 的子节点，
+     * 渲染树遍历永远走不到，等于「静默跳过」；26.3 的 {@code submitPhaseRendererList}
+     * 是直接遍历注册表的，合成节点会以<b>模型原点</b>（第一人称即视点）为位姿被绘制，
+     * 实机表现是屏幕中央飘一行未本地化的 key。
      */
     public void setTextShowList(Map<String, TextShow> textShowList) {
-        textShowList.forEach((name, textShow) -> this.setSubmitPhaseRenderer(name,
-                bedrockPart -> new TextShowRender(this, textShow, currentGunItem), bedrockPart -> null));
+        textShowList.forEach((name, textShow) -> {
+            if (!modelMap.containsKey(name)) {
+                return;
+            }
+            this.setSubmitPhaseRenderer(name,
+                    bedrockPart -> new TextShowRender(this, textShow, currentGunItem), bedrockPart -> null);
+        });
         boolean hasRangefinder = textShowList.values().stream().anyMatch(textShow -> textShow.getRangefinder() != null);
         // M81 dev-only：夹具模式下即使枪模型没有定位骨骼也注册（会创建合成节点）。
         if ((hasRangefinder && modelMap.containsKey(RANGEFINDER_IMPACT_PREDICTION_NODE))

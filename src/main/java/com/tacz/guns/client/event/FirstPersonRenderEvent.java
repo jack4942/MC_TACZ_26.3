@@ -109,6 +109,21 @@ public class FirstPersonRenderEvent {
             try {
                 applyVanillaItemArmTransform(poseStack, arm, event.getEquipProgress());
                 applyVanillaSwing(poseStack, arm, event);
+                // M117：补回「手部相机动画」消费点。
+                // 1.20.1 里这段由 NeoForge 的 BeforeRenderHandEvent 投送（ItemInHandRenderer
+                // 内部），26.3 已无该投送点 —— 本仓只是把订阅留在 CameraSetupEvent 里，
+                // 事件永远不会触发。后果有两个，都会实机可见：
+                //   ① 第一人称枪体拿不到相机动画的那一份补偿旋转（世界跟着动画转、
+                //      枪不转，两者脱节）；
+                //   ② `cleanCameraAnimationTransform()` 从此不再被调用，而
+                //      `CameraRotateListener` 的 blend 分支走的是
+                //      「exp(log(a)+log(b))」= 四元数**相乘**语义，于是每帧都把上一帧的
+                //      残留再叠一次 —— 开火后画面相对水平面越来越斜，且永不回正。
+                // 放在与 1.20.1 相同的位置（原版手部定位 / 挥击之后、物品渲染之前）。
+                if (!Boolean.getBoolean("tacz.dev.noHandCamAnim")) {
+                    renderer.applyItemInHandCameraAnimation(
+                            new com.tacz.guns.api.client.event.BeforeRenderHandEvent(poseStack), stack, player);
+                }
                 renderer.renderFirstPerson(player, stack, transformType, poseStack,
                         event.getSubmitNodeCollector(), event.getPackedLight(), event.getPartialTick());
             } finally {
@@ -139,6 +154,11 @@ public class FirstPersonRenderEvent {
         poseStack.pushPose();
         try {
             applyVanillaItemArmTransform(poseStack, arm, event.getEquipProgress());
+            // M117：与主路径一致，保持「读一次 → 立刻清零」的每帧语义。
+            if (!Boolean.getBoolean("tacz.dev.noHandCamAnim")) {
+                renderer.applyItemInHandCameraAnimation(
+                        new com.tacz.guns.api.client.event.BeforeRenderHandEvent(poseStack), stack, player);
+            }
             renderer.renderFirstPerson(player, stack, ctx, poseStack,
                     event.getSubmitNodeCollector(), event.getPackedLight(), event.getPartialTick());
         } finally {

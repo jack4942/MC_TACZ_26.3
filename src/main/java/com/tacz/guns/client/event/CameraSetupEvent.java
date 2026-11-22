@@ -291,6 +291,12 @@ public class CameraSetupEvent {
         devRecoilCallsPerFrame = 0;
     }
 
+    /** M116：相机姿态异常检测状态（低噪常驻，正常游玩无日志）。 */
+    private static int m116CamDiagFrames;
+    private static float tac$lastPitch = Float.NaN;
+    private static float tac$lastYaw = Float.NaN;
+    private static int tac$camBurst;
+
     @SubscribeEvent
     public static void applyCameraRecoil(ViewportEvent.ComputeCameraAngles event) {
         LocalPlayer player = Minecraft.getInstance().player;
@@ -302,6 +308,21 @@ public class CameraSetupEvent {
             devRecoilCallsTotal++;
         }
         long timeTotal = GunTime.nowMillis() - shootTimeStamp;
+        // M116：相机姿态异常检测（低噪常驻）—— 开火后若 pitch/yaw 单帧跳变超过 3 度即记录，
+        // 用来判断用户报告的"开火后画面倾斜/抖动"是否为后坐力曲线未回正。正常游玩无日志。
+        if (shootTimeStamp >= 0 && m116CamDiagFrames++ >= 0) {
+            float pitch = player.getXRot();
+            float yaw = player.getYRot();
+            boolean jump = !Float.isNaN(tac$lastPitch) && (Math.abs(pitch - tac$lastPitch) > 3.0f || Math.abs(yaw - tac$lastYaw) > 3.0f);
+            if (jump && tac$camBurst < 30) {
+                com.tacz.guns.GunMod.LOGGER.warn(
+                        "[M116] cam JUMP dt={} pitch={} (prev={}) yaw={} (prev={}) xRotO={} yRotO={}",
+                        timeTotal, pitch, tac$lastPitch, yaw, tac$lastYaw, xRotO, yRotO);
+                tac$camBurst++;
+            }
+            tac$lastPitch = pitch;
+            tac$lastYaw = yaw;
+        }
         if (shootTimeStamp >= 0 && timeTotal >= 0 && pitchSplineFunction != null && pitchSplineFunction.isValidPoint(timeTotal)) {
             double value = pitchSplineFunction.value(timeTotal);
             // M7: optional Shoulder Surfing camera path disabled (26.3 API change).

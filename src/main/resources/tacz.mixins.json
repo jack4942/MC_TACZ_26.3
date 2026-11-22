@@ -21,6 +21,7 @@
     "client.GuiGraphicsExtractorAccessor",
     "client.HumanoidModelMixin",
     "client.ItemInHandLayerMixin",
+    "client.KeyboardInputMixin",
     "client.LanguageMixin",
     "client.LivingEntityRendererMixin",
     "client.LocalPlayerMixin",

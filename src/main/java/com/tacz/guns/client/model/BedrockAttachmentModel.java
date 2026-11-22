@@ -147,8 +147,14 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
      */
     public void setTextShowList(Map<String, TextShow> textShowList) {
         // M79：配件模型上的文字与测距落点同样改为提交期提交。
-        textShowList.forEach((name, textShow) -> this.setSubmitPhaseRenderer(name,
-                bedrockPart -> new TextShowRender(this, textShow, currentGunItem), bedrockPart -> null));
+        // M117：模型里没有该定位骨骼时不注册（否则合成节点会在模型原点飘一行 key，见 BedrockGunModel 同名方法）。
+        textShowList.forEach((name, textShow) -> {
+            if (!modelMap.containsKey(name)) {
+                return;
+            }
+            this.setSubmitPhaseRenderer(name,
+                    bedrockPart -> new TextShowRender(this, textShow, currentGunItem), bedrockPart -> null);
+        });
         boolean hasRangefinder = textShowList.values().stream().anyMatch(textShow -> textShow.getRangefinder() != null);
         if (hasRangefinder && modelMap.containsKey(RANGEFINDER_IMPACT_PREDICTION_NODE)) {
             this.setSubmitPhaseRenderer(RANGEFINDER_IMPACT_PREDICTION_NODE,

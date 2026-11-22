@@ -66,6 +66,15 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
     public static final Vector3f muzzleRenderOffset = new Vector3f();
     /** M70 dev：第一人称动画诊断限流计数，仅 tacz.dev.scopeSelfTest 下使用。 */
     private static int m70DiagFrames;
+    /** M116：走路抖动异常检测状态（低噪常驻，正常游玩无日志）。 */
+    private static int devWalkDiagFrames;
+    private static float tac$lastWalkDist = Float.NaN;
+    private static float tac$lastOffX;
+    private static float tac$lastOffY;
+    private static int tac$diagBurst;
+    /** M117 dev：本帧 / 上一帧第一人称提交次数（>1 说明同一把枪被画了两遍）。 */
+    public static int devFpCallsThisFrame;
+    public static int devFpCallsLastFrame;
 
     /**
      * M73：待归还的手部开关。改装界面打开时 {@code renderHand} 会被置 false，
@@ -215,6 +224,7 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             if (gunModel == null) {
                 return;
             }
+            devFpCallsThisFrame++;
 
             // M70：26.3 两阶段渲染下，BedrockModel.submitGeometry 只是登记惰性节点，
             // 骨骼树的遍历（含 FunctionalBedrockPart 捕获的手臂 pose）要等到帧末
@@ -289,6 +299,35 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
                 rootNode.offsetY += -xRot * 0.1F / 16F / 3F;
                 rootNode.additionalQuaternion.mul(Axis.XP.rotationDegrees(xRot * 0.05F));
                 rootNode.additionalQuaternion.mul(Axis.YP.rotationDegrees(yRot * 0.05F));
+            }
+            // M116：走路抖动异常检测（低噪常驻）—— 仅当 walkDist 或骨骼偏移出现非连续跳变时记录。
+            // 正常游玩无日志；一旦用户报告的"鬼畜抖动"发生，latest.log 会留下逐帧数据供定位。
+            if (devWalkDiagFrames++ >= 0) {
+                var m = display.getAnimationStateMachine();
+                final float[] wd = {Float.NaN};
+                if (m != null) {
+                    m.processContextIfExist(c -> {
+                        if (c instanceof com.tacz.guns.client.animation.statemachine.GunAnimationStateContext gc) {
+                            wd[0] = gc.getWalkDist();
+                        }
+                    });
+                }
+                float curOffX = rootNode == null ? 0f : rootNode.offsetX;
+                float curOffY = rootNode == null ? 0f : rootNode.offsetY;
+                boolean jump = (!Float.isNaN(wd[0]) && Math.abs(wd[0] - tac$lastWalkDist) > 1.2f)
+                        || Math.abs(curOffX - tac$lastOffX) > 0.15f
+                        || Math.abs(curOffY - tac$lastOffY) > 0.15f;
+                if (jump && tac$diagBurst < 20) {
+                    com.tacz.guns.GunMod.LOGGER.warn(
+                            "[M116] walk JUMP f={} pt={} walkDist={} (prev={}) rootOff=({},{}) (prev={},{}) walkPos={} speed={} sprint={}",
+                            devWalkDiagFrames, partialTick, wd[0], tac$lastWalkDist,
+                            curOffX, curOffY, tac$lastOffX, tac$lastOffY,
+                            player.walkAnimation.position(), player.walkAnimation.speed(), player.isSprinting());
+                    tac$diagBurst++;
+                }
+                tac$lastWalkDist = wd[0];
+                tac$lastOffX = curOffX;
+                tac$lastOffY = curOffY;
             }
             // 从渲染原点 (0, 24, 0) 移动到模型原点 (0, 0, 0)
             poseStack.translate(0, 1.5f, 0);
