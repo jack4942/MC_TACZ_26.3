@@ -31,6 +31,15 @@ public class HumanoidOffhandRender {
         if (RenderConfig.DISABLE_THIRD_PERSON_OFFHAND_AND_HOTBAR_GUN_RENDER.get()) {
             return;
         }
+        // M125：改装界面（Z）里玩家本体不参与绘制，1.20.1 的这层只在渲染实体时触发，
+        // 所以改装界面天然看不到挂枪。26.3 的 ItemInHandLayer 提交在改装界面里仍在跑，
+        // 挂枪被画在拉近的相机附近，就是用户报的「按 Z 时枪下方多出一块贴图」。
+        // 这里按同一语义补门禁：改装界面动画期间（含开/关 0.25s）不画**自己**的挂枪，
+        // 别人身上的挂枪照常（多人同屏时不该被我的界面连带隐藏）。
+        if (entity == Minecraft.getInstance().player
+                && com.tacz.guns.client.animation.screen.RefitTransform.isActive()) {
+            return;
+        }
         renderOffhandGun(entity, matrixStack, collector, packedLight);
         renderHotbarGun(entity, matrixStack, collector, packedLight);
     }
@@ -106,20 +115,25 @@ public class HumanoidOffhandRender {
     /** M122 dev：已经打过原点位移的预设号。 */
     private static final java.util.Set<Integer> devPoseOriginLogged = new java.util.HashSet<>();
 
-    /** M122 dev：候选位姿。pos 单位是 1/16 格，rot 是角度，scale 是等比缩放。 */
+    /** M125 dev：候选位姿。pos 单位是 1/16 格，rot 是角度，scale 是等比缩放。 */
     private static final float[][] PRESETS = {
-            // M124：用正/负 pz 各拍一张正面图定死了方向 —— pz 取**负**时整把枪横在胸前，
-            // 取**正**才是背后（origin 的世界 z 从 -4.53 抬到 -3.47，朝相机一侧）。
-            // 之前 pz=+7 方向本来是对的，问题出在高度偏低、贴得不够远、枪身偏侧。
-            // 这轮在 pz=8~10 区间把高度和倾角一起收口。
-            {0, 18, 8, -180, 0, 35, 0.62f},    // 0 = 基准
-            {0, 20, 8, -180, 0, 35, 0.62f},    // 1 = 更高
-            {-2, 18, 8, -180, 0, 35, 0.62f},   // 2 = 微左
-            {-2, 20, 8, -180, 0, 35, 0.62f},   // 3 = 更高 + 微左
-            {0, 18, 10, -180, 0, 35, 0.62f},   // 4 = 更靠后
-            {0, 18, 8, -180, 0, 25, 0.62f},    // 5 = 更平
-            {0, 18, 8, -180, 0, 45, 0.62f},    // 6 = 更斜
-            {-4, 19, 9, -180, 0, 30, 0.62f},   // 7 = 居中 + 抬高的综合档
+            // M125：上一轮（M124）定稿的 rz=35 + rx=-180 在用户实机上是「背后看不到、胸前有枪」，
+            // 说明 rx=-180 很可能把枪管从背后翻过来穿到了胸前。这轮把 rx 与 rz 两两正交拆开，
+            // 先看「不翻 x」与「翻 x」在同样 pz 下的区别，再挑倾角。
+            {0, 18, 6, 0, 0, 0, 0.62f},      // 0 = 无旋转基线（看枪模型原生朝向）
+            {0, 18, 6, -180, 0, 0, 0.62f},   // 1 = 只翻 x（M124 的 rx 单独看）
+            {0, 18, 6, 0, 0, 35, 0.62f},     // 2 = 斜挎（不翻 x）
+            {0, 18, 6, -180, 0, 35, 0.62f},  // 3 = 斜挎（翻 x）= M124 定稿
+            {0, 18, 6, 0, 0, 90, 0.62f},     // 4 = 竖着背
+            {0, 18, 6, 0, 0, -35, 0.62f},    // 5 = 反向斜挎
+            {0, 18, 6, 0, 180, 0, 0.62f},    // 6 = 绕 y 翻 180（左右镜像）
+            {0, 18, 6, 0, 180, 35, 0.62f},   // 7 = 绕 y 翻 180 + 斜挎
+            // M125b：枪包自带的 FIXED 朝向每把枪都不一样（ak47 自带 ~30° 斜，m4a1/kar98 基本水平），
+            // 所以「只用原生朝向」做不到一致的斜挎。这四组给一个统一的躯干平面内倾角再看。
+            {0, 18, 6, 0, 0, 30, 0.62f},     // 8 = 统一 +30°
+            {0, 18, 6, 0, 0, -30, 0.62f},    // 9 = 统一 -30°
+            {0, 18, 6, 0, 0, 50, 0.62f},     // 10 = 统一 +50°
+            {0, 18, 6, 0, 0, 0, 0.72f},      // 11 = 原生朝向但放大到 0.72
     };
 
     /** M122 dev：候选组数，供探针排时序。 */
@@ -146,7 +160,7 @@ public class HumanoidOffhandRender {
      *
      * <p>想回到枪包数值：`-Dtacz.dev.packHotbarPose=true`。
      */
-    private static final float[] DEFAULT_HOTBAR_POSE = {0, 18, 8, -180, 0, 35, 0.62f};
+    private static final float[] DEFAULT_HOTBAR_POSE = {0, 18, 6, 0, 0, 30, 0.62f};
 
     /** M122：是否沿用枪包 `hotbar_show` 的原始数值（默认否，见 {@link #DEFAULT_HOTBAR_POSE}）。 */
     private static final boolean USE_PACK_HOTBAR_POSE = Boolean.getBoolean("tacz.dev.packHotbarPose");

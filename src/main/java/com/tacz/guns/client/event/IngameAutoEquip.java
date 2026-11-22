@@ -1985,40 +1985,90 @@ public final class IngameAutoEquip {
                 devPoseFovBackup = minecraft.options.fov().get();
                 GunMod.LOGGER.info("[M122] pose probe armed, fov kept at {}", devPoseFovBackup);
             }
-            // M122b：第三人称相机太远，挂枪大半被躯干挡住，看不清贴合度。
-            // 改装界面（Z）的相机贴近角色背面且略高，正好能判位姿 —— 而实测该界面里
-            // hotbar 层仍在提交（layerCalls==frames, hotbarDrawn==frames），所以就在这里扫。
-            case 6 -> GunMod.LOGGER.info("[M122] FOV zoom armed, start sweep");
-            case 10 -> HumanoidOffhandRender.devHotbarPosePreset = 0;
-            case 13 -> pendingShot = "m122-pose-0";
-            case 16 -> HumanoidOffhandRender.devHotbarPosePreset = 1;
-            case 19 -> pendingShot = "m122-pose-1";
-            case 22 -> HumanoidOffhandRender.devHotbarPosePreset = 2;
-            case 25 -> pendingShot = "m122-pose-2";
-            case 28 -> HumanoidOffhandRender.devHotbarPosePreset = 3;
-            case 31 -> pendingShot = "m122-pose-3";
-            case 34 -> HumanoidOffhandRender.devHotbarPosePreset = 4;
-            case 37 -> pendingShot = "m122-pose-4";
-            case 40 -> HumanoidOffhandRender.devHotbarPosePreset = 5;
-            case 43 -> pendingShot = "m122-pose-5";
-            case 46 -> HumanoidOffhandRender.devHotbarPosePreset = 6;
-            case 49 -> pendingShot = "m122-pose-6";
-            case 52 -> HumanoidOffhandRender.devHotbarPosePreset = 7;
-            case 55 -> pendingShot = "m122-pose-7";
-            // 回到「不指定预设」的状态，拍一张真正会发布出去的默认位姿。
-            case 58 -> HumanoidOffhandRender.devHotbarPosePreset = -1;
-            case 62 -> pendingShot = "m122-default";
-            // M124：默认位姿已经把 pz 改成负值（挂到背后），必须再从正面确认一次
-            // 「胸/腰前面看不到那把枪」，否则等于把穿模搬到了前面。
-            case 68 -> minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
-            case 74 -> pendingShot = "m122-default-front";
-            case 80 -> minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
-            case 86 -> {
-                minecraft.options.fov().set(devPoseFovBackup);
-                GunMod.LOGGER.info("[M122] fov restored to {}", devPoseFovBackup);
+            // M125：把 FOV 压一点（55 而不是 30 —— 30 会把角色裁出画面），
+            // 并在脚下正前方 3 格放一块红混凝土当地面前标记，用来在截图里锚定「哪边是正面」。
+            case 2 -> {
+                if (server != null) {
+                    server.execute(() -> {
+                        var src = server.createCommandSourceStack().withSuppressedOutput();
+                        var cmds = server.getCommands();
+                        cmds.performPrefixedCommand(src, "execute at @p run setblock ^ ^-1 ^3 red_concrete");
+                        cmds.performPrefixedCommand(src, "execute at @p run setblock ^ ^-1 ^-3 blue_concrete");
+                    });
+                }
+                minecraft.options.fov().set(55);
+                GunMod.LOGGER.info("[M125] front/back ground markers placed, fov=55");
             }
-            case 92 -> {
-                GunMod.LOGGER.info("[M122] pose probe finished, presets={}", HumanoidOffhandRender.presetCount());
+            case 6 -> GunMod.LOGGER.info("[M125] pose sweep start");
+            // 先拍「无旋转基线」的背面 + 正面，确认枪模型的原生朝向与 pz 的语义。
+            case 10 -> HumanoidOffhandRender.devHotbarPosePreset = 0;
+            case 13 -> pendingShot = "m125-pose-0-back";
+            case 16 -> minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+            case 20 -> pendingShot = "m125-pose-0-front";
+            case 23 -> minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            case 26 -> HumanoidOffhandRender.devHotbarPosePreset = 1;
+            case 29 -> pendingShot = "m125-pose-1-back";
+            case 32 -> HumanoidOffhandRender.devHotbarPosePreset = 2;
+            case 35 -> pendingShot = "m125-pose-2-back";
+            case 38 -> HumanoidOffhandRender.devHotbarPosePreset = 3;
+            case 41 -> pendingShot = "m125-pose-3-back";
+            case 44 -> HumanoidOffhandRender.devHotbarPosePreset = 4;
+            case 47 -> pendingShot = "m125-pose-4-back";
+            case 50 -> HumanoidOffhandRender.devHotbarPosePreset = 5;
+            case 53 -> pendingShot = "m125-pose-5-back";
+            case 56 -> HumanoidOffhandRender.devHotbarPosePreset = 6;
+            case 59 -> pendingShot = "m125-pose-6-back";
+            case 62 -> HumanoidOffhandRender.devHotbarPosePreset = 7;
+            case 65 -> pendingShot = "m125-pose-7-back";
+            // 回到「不指定预设」的状态，拍一张真正会发布出去的默认位姿（背面 + 正面）。
+            case 68 -> HumanoidOffhandRender.devHotbarPosePreset = -1;
+            case 72 -> pendingShot = "m125-default-back";
+            case 76 -> minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+            case 82 -> pendingShot = "m125-default-front";
+            case 86 -> minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            case 90 -> {
+                // 后面的多枪型对照还要判倾角，继续保持 55 的视野。
+                minecraft.options.fov().set(55);
+                GunMod.LOGGER.info("[M125] fov kept at 55 for multi-gun pass");
+            }
+            // M125b：原生朝向每把枪都不一样，统一 +30°（preset 8）后逐枪验证是否都能斜挎。
+            case 88 -> {
+                HumanoidOffhandRender.devHotbarPosePreset = 8;
+                swapHotbarGun(server, "ak47");
+            }
+            case 92 -> pendingShot = "m125-rz30-ak47-back";
+            case 96 -> swapHotbarGun(server, "m4a1");
+            case 100 -> pendingShot = "m125-rz30-m4a1-back";
+            case 104 -> swapHotbarGun(server, "fn_evolys");
+            case 108 -> pendingShot = "m125-rz30-evolys-back";
+            case 112 -> swapHotbarGun(server, "kar98");
+            case 116 -> pendingShot = "m125-rz30-kar98-back";
+            // 斜挎定稿前必须从正面确认「胸前没有枪」，否则等于把穿模从背后搬到前面。
+            case 118 -> {
+                swapHotbarGun(server, "ak47");
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+            }
+            case 122 -> pendingShot = "m125-rz30-ak47-front";
+            case 126 -> minecraft.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            // M125：改装界面里「手里枪下方多一块」的回归验收 —— 挂枪层在 RefitTransform 激活期间应被门禁挡掉。
+            // 必须切回第一人称：改装界面展示的是第一人称手持枪，第三人称下相机不会进改装机位。
+            case 128 -> {
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                minecraft.gui.setScreen(new com.tacz.guns.client.gui.GunRefitScreen());
+                GunMod.LOGGER.info("[M125] refit screen opened for slab regression check");
+            }
+            case 160 -> pendingShot = "m125-refit-no-slab";
+            case 168 -> {
+                if (minecraft.gui.screen() instanceof com.tacz.guns.client.gui.GunRefitScreen screen) {
+                    screen.onClose();
+                } else {
+                    minecraft.gui.setScreen(null);
+                }
+                minecraft.options.fov().set(devPoseFovBackup);
+                GunMod.LOGGER.info("[M125] fov restored to {}", devPoseFovBackup);
+            }
+            case 176 -> {
+                GunMod.LOGGER.info("[M125] pose probe finished, presets={}", HumanoidOffhandRender.presetCount());
                 if (Boolean.getBoolean("tacz.dev.autoExit")) {
                     minecraft.stop();
                 }
@@ -2026,6 +2076,22 @@ public final class IngameAutoEquip {
             default -> {
             }
         }
+    }
+
+    /** M125：把快捷栏 0 格换成指定枪，用来验证同一组挂枪位姿对不同枪型是否都成立。 */
+    private static void swapHotbarGun(IntegratedServer server, String gunId) {
+        if (server == null) {
+            return;
+        }
+        server.execute(() -> {
+            ServerPlayer sp = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+            if (sp == null) {
+                return;
+            }
+            sp.getInventory().setItem(0, buildGun(server.registryAccess(), gunId));
+            sp.inventoryMenu.broadcastChanges();
+            GunMod.LOGGER.info("[M125] hotbar slot 0 -> {}", gunId);
+        });
     }
 
     private static void resetLayerCounters() {        HumanoidOffhandRender.devLayerCalls = 0;
