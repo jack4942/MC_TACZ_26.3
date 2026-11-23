@@ -257,6 +257,12 @@ neoForge {
                     systemProperty("tacz.dev.keepAlive", "true")
                     systemProperty("tacz.dev.autoExit", "true")
                 }
+                // M126: refit-screen property panel (top-left numbers) evidence run.
+                if (project.findProperty("taczRefitPropsProbe")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.refitPropsProbe", "true")
+                    systemProperty("tacz.dev.keepAlive", "true")
+                    systemProperty("tacz.dev.autoExit", "true")
+                }
             }
             // M105: join a running dedicated server (host:port) for the online-chain probe.
             // Singleplayer shares the JVM, so the "client rebuilds its gun-pack cache from

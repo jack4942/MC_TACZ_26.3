@@ -16,6 +16,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
@@ -58,7 +59,7 @@ public final class GunPropertyDiagrams {
             int barPositivelyColor = 0xFF_55FF55;
             int barNegativeColor = 0xFF_FF5555;
 
-            int fontColor = 0xCCCCCC;
+            int fontColor = ARGB.opaque(0xCCCCCC);
             int nameTextStartX = x + 5;
             int valueTextStartX = x + 210;
 

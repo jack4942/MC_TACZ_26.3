@@ -209,6 +209,11 @@ public final class IngameAutoEquip {
             tickHotbarPoseProbe(minecraft);
             return;
         }
+        // M126 dev：核实 Z 改装界面左上角的枪械属性图面板到底显示什么数值。
+        if (stage == 86) {
+            tickRefitPropsProbe(minecraft);
+            return;
+        }
         // M113 dev：云/stencil A/B —— 固定机位抬头看天，截图验证云是否被地形遮挡。
         if (stage == 80) {
             tickCloudProbe(minecraft);
@@ -260,6 +265,12 @@ public final class IngameAutoEquip {
             // M122 dev：第三人称挂枪位姿候选拍摄（5 组预设）。
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.hotbarPoseProbe")) {
                 stage = 85;
+                stageTicks = 0;
+                return;
+            }
+            // M126 dev：改装界面左上角属性图面板取证。
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.refitPropsProbe")) {
+                stage = 86;
                 stageTicks = 0;
                 return;
             }
@@ -2076,6 +2087,108 @@ public final class IngameAutoEquip {
             default -> {
             }
         }
+    }
+
+    /**
+     * M126 dev：核实「按 Z 的改装界面左上角到底显示什么数值」。
+     *
+     * <p>左上角那一块是 {@code GunPropertyDiagrams}，面板默认被
+     * {@code HIDE_GUN_PROPERTY_DIAGRAMS = true} 换成一颗「显示枪械属性图」按钮，
+     * 点开后才画射击模式 / 弹匣容量 / 跑射延迟 / 各配件修正条的数值文字。
+     * 这轮先拍「默认（只有按钮）」，再反射点开按钮拍「面板展开」，同时把每一行数值
+     * 原样写进日志 —— 截图能看排版，日志能拿准确字面值。
+     */
+    private static void tickRefitPropsProbe(Minecraft minecraft) {
+        LocalPlayer player = minecraft.player;
+        if (player == null) {
+            return;
+        }
+        IntegratedServer server = minecraft.getSingleplayerServer();
+        switch (stageTicks) {
+            case 1 -> {
+                if (server != null) {
+                    server.execute(() -> {
+                        ServerPlayer sp = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+                        if (sp == null) {
+                            return;
+                        }
+                        sp.getInventory().setItem(0, buildGun(server.registryAccess(), "ak47"));
+                        sp.getInventory().setSelectedSlot(0);
+                        sp.inventoryMenu.broadcastChanges();
+                    });
+                }
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                GunMod.LOGGER.info("[M126] refit props probe armed");
+            }
+            case 8 -> {
+                minecraft.gui.setScreen(new com.tacz.guns.client.gui.GunRefitScreen());
+                GunMod.LOGGER.info("[M126] refit screen opened (panel default state)");
+            }
+            case 16 -> pendingShot = "m126-refit-panel-hidden";
+            case 24 -> {
+                if (minecraft.gui.screen() instanceof com.tacz.guns.client.gui.GunRefitScreen screen) {
+                    try {
+                        var toggle = com.tacz.guns.client.gui.GunRefitScreen.class
+                                .getDeclaredMethod("switchHideButton");
+                        toggle.setAccessible(true);
+                        toggle.invoke(screen);
+                        GunMod.LOGGER.info("[M126] property panel toggled on, panelHeight={}",
+                                com.tacz.guns.client.gui.components.refit.GunPropertyDiagrams
+                                        .getHidePropertyButtonYOffset());
+                    } catch (Throwable t) {
+                        GunMod.LOGGER.error("[M126] toggle property panel failed", t);
+                    }
+                } else {
+                    GunMod.LOGGER.warn("[M126] refit screen gone before toggle");
+                }
+                dumpRefitPropertyRows(player);
+            }
+            case 32 -> pendingShot = "m126-refit-panel-shown";
+            case 42 -> {
+                if (minecraft.gui.screen() instanceof com.tacz.guns.client.gui.GunRefitScreen screen) {
+                    screen.onClose();
+                } else {
+                    minecraft.gui.setScreen(null);
+                }
+            }
+            case 48 -> {
+                GunMod.LOGGER.info("[M126] refit props probe finished");
+                if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** M126：把属性图面板每一行的字面值抄进日志，避免靠截图 OCR 猜数字。 */
+    private static void dumpRefitPropertyRows(LocalPlayer player) {
+        ItemStack gunItem = player.getMainHandItem();
+        IGun iGun = IGun.getIGunOrNull(gunItem);
+        if (iGun == null) {
+            GunMod.LOGGER.warn("[M126] no gun in hand, property panel draws only the background");
+            return;
+        }
+        var cacheProperty = com.tacz.guns.api.entity.IGunOperator
+                .fromLivingEntity(player).getCacheProperty();
+        Identifier gunId = iGun.getGunId(gunItem);
+        TimelessAPI.getCommonGunIndex(gunId).ifPresent(index -> {
+            var gunData = index.getGunData();
+            GunMod.LOGGER.info("[M126] gun={} fireMode={} ammoAmount={} sprintTime={}s cacheProperty={}",
+                    gunId, iGun.getFireMode(gunItem), gunData.getAmmoAmount(),
+                    gunData.getSprintTime(), cacheProperty != null);
+            if (cacheProperty == null) {
+                return;
+            }
+            com.tacz.guns.resource.modifier.AttachmentPropertyManager.getModifiers()
+                    .forEach((key, modifier) -> modifier
+                            .getPropertyDiagramsData(gunItem, gunData, cacheProperty)
+                            .forEach(data -> GunMod.LOGGER.info(
+                                    "[M126] row key={} title={} default='{}' plus='{}' minus='{}' modifier={}",
+                                    key, data.titleKey(), data.defaultString(),
+                                    data.positivelyString(), data.negativeString(), data.modifier())));
+        });
     }
 
     /** M125：把快捷栏 0 格换成指定枪，用来验证同一组挂枪位姿对不同枪型是否都成立。 */
