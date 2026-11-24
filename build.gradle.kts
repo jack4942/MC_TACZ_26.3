@@ -263,6 +263,13 @@ neoForge {
                     systemProperty("tacz.dev.keepAlive", "true")
                     systemProperty("tacz.dev.autoExit", "true")
                 }
+                // M127: first-person gun visibility after a hotbar switch, and the crosshair.
+                // M128：诊断日志已回退（根因定位完成），夹具保留用于回归验证。
+                if (project.findProperty("taczGunInHandProbe")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.gunInHandProbe", "true")
+                    systemProperty("tacz.dev.keepAlive", "true")
+                    systemProperty("tacz.dev.autoExit", "true")
+                }
             }
             // M105: join a running dedicated server (host:port) for the online-chain probe.
             // Singleplayer shares the JVM, so the "client rebuilds its gun-pack cache from

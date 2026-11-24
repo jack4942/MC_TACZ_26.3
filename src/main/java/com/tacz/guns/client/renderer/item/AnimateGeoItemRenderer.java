@@ -137,7 +137,7 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
             // D1-3：putAwayTime > 0 时不立刻 exit，交给 KeptGunRender 的窗口继续渲染并推进动画，
             // 截止后由 finishDeferredExit() 真正退出。putAwayTime == 0 保持原语义。
             if (putAwayTime > 0) {
-                markDeferredExit(putAwayTime);
+                markDeferredExit(stateMachine, putAwayTime);
                 KeptGunRender.keep(this, stack, putAwayTime + 50L);
             } else {
                 stateMachine.exit();
@@ -156,10 +156,33 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
         this.deferredExitAtNanos = System.nanoTime() + (putAwayTime + 50L) * 1_000_000L;
     }
 
+    /**
+     * D1-3：登记延迟退出截止时间，并**记住要退出的那个状态机**。
+     *
+     * <p>M128 修正：{@link #finishDeferredExit()} 原先读的是本类的 {@code stateMachine} 字段，
+     * 但该字段在枪械子类里从未被赋值 —— {@code GunItemRendererWrapper#getStateMachine(stack)}
+     * 是按 {@code GunDisplayInstance} 现查的，字段恒为 {@code null}。于是「延迟退出」整个
+     * 变成空操作：
+     * <ul>
+     *   <li>状态机永远停在 {@code final} 态，主轨上 {@code put_away} 的 runner 处于
+     *       {@code PLAY_ONCE_HOLD}，每帧把最后一帧（root 被转了约 140°、下移 7 个单位）
+     *       重新写进模型 —— 实机表现就是「切回枪后手上什么都没有」；</li>
+     *   <li>{@code needReInit()} 因为状态机仍是 initialized 而恒为 false，抬枪动画
+     *       再也不会播放，镜头怎么转枪都不回来。</li>
+     * </ul>
+     * 因此把状态机在登记窗口时一并存下来，退出时用它。
+     */
+    protected void markDeferredExit(@Nullable LuaAnimationStateMachine<CTX> machine, long putAwayTime) {
+        this.stateMachine = machine;
+        markDeferredExit(putAwayTime);
+    }
+
     /** D1-3：窗口到点，真正退出状态机（幂等）。 */
     public void finishDeferredExit() {
         this.deferredExitAtNanos = 0L;
         var stateMachine = this.stateMachine;
+        // M128：窗口结束、状态机已退出后不再持有引用，避免换枪后仍拽着旧状态机不放。
+        this.stateMachine = null;
         if (stateMachine != null && stateMachine.isInitialized()) {
             stateMachine.exit();
             stateMachine.setExitingTime(0L);

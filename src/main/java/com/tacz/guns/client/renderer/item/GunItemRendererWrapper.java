@@ -151,7 +151,9 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
 
     /** D1-3：登记延迟退出窗口（字段在基类）。 */
     private void keepForDeferredExit(ItemStack stack, long putAwayTime) {
-        markDeferredExit(putAwayTime);
+        // M128：必须把**这个物品解析出来的状态机**一起登记 —— 基类那个 stateMachine 字段
+        // 全仓没有赋值点，`getStateMachine(stack)` 才是枪械真正在用的那一个。
+        markDeferredExit(getStateMachine(stack), putAwayTime);
         KeptGunRender.keep(this, stack, putAwayTime + 50L);
     }
 

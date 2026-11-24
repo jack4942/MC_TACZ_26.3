@@ -41,17 +41,43 @@ public class RenderCrosshairEvent {
     private static long killTimestamp = -1L;
     private static long headShotTimestamp = -1L;
 
+    /** M127 dev：准星为什么没画出来 —— 每个提前返回点单独计数，探针读这些值。 */
+    public static int devFrames;
+    public static int devDrawn;
+    public static int devSkipPlayer;
+    public static int devSkipNoGun;
+    public static int devSkipReload;
+    public static int devSkipRefit;
+    public static int devSkipAim;
+    public static int devSkipAnim;
+    public static int devSkipCamera;
+
+    public static void devResetCounters() {
+        devFrames = 0;
+        devDrawn = 0;
+        devSkipPlayer = 0;
+        devSkipNoGun = 0;
+        devSkipReload = 0;
+        devSkipRefit = 0;
+        devSkipAim = 0;
+        devSkipAnim = 0;
+        devSkipCamera = 0;
+    }
+
     /**
      * 当玩家手上拿着枪时，播放特定动画、或瞄准时需要隐藏准心
      */
     @SubscribeEvent(receiveCanceled = true)
     public static void onRenderCrosshair(RenderGuiLayerEvent.Pre event) {
         if (event.getName().equals(VanillaGuiLayers.CROSSHAIR)) {
+            devFrames++;
             LocalPlayer player = Minecraft.getInstance().player;
             if (player == null || player.isSpectator()) {
+                devSkipPlayer++;
                 return;
             }
             if (!IGun.mainHandHoldGun(player)) {
+                devSkipNoGun++;
                 return;
             }
             // 全面替换成自己的
@@ -62,15 +88,18 @@ public class RenderCrosshairEvent {
             // 换弹进行时取消准心渲染
             ReloadState reloadState = IGunOperator.fromLivingEntity(player).getSynReloadState();
             if (reloadState.getStateType().isReloading()) {
+                devSkipReload++;
                 return;
             }
             // 打开枪械改装界面的时候，取消准心渲染
             if (isRefitScreen) {
+                devSkipRefit++;
                 return;
             }
             // 播放的动画需要隐藏准心时，取消准心渲染
             ItemStack stack = player.getMainHandItem();
             if (!(stack.getItem() instanceof IGun)) {
+                devSkipNoGun++;
                 return;
             }
 
@@ -84,18 +113,21 @@ public class RenderCrosshairEvent {
                     boolean shoulderSurfingForceShow = ShoulderSurfingCompat.showCrosshair();
                     // 两个强制都没有时，那么才允许隐藏
                     if (!forceShow && !shoulderSurfingForceShow) {
+                        devSkipAim++;
                         return;
                     }
                 }
 
                 AnimationStateMachine<?> animationStateMachine = gunIndex.getAnimationStateMachine();
                 if (animationStateMachine == null) {
-                    renderCrosshair(event.getGuiGraphics(), Minecraft.getInstance().getWindow());
+                    devDrawn += renderCrosshair(event.getGuiGraphics(), Minecraft.getInstance().getWindow()) ? 1 : 0;
                     return;
                 }
                 AnimationStateContext context = animationStateMachine.getContext();
                 if (context == null || !context.shouldHideCrossHair()) {
-                    renderCrosshair(event.getGuiGraphics(), window);
+                    devDrawn += renderCrosshair(event.getGuiGraphics(), window) ? 1 : 0;
+                } else {
+                    devSkipAnim++;
                 }
             });
         }
@@ -107,22 +139,26 @@ public class RenderCrosshairEvent {
         isRefitScreen = Minecraft.getInstance().gui.screen() instanceof GunRefitScreen;
     }
 
-    private static void renderCrosshair(GuiGraphicsExtractor graphics, Window window) {
+    private static boolean renderCrosshair(GuiGraphicsExtractor graphics, Window window) {
         Options options = Minecraft.getInstance().options;
         // 越肩视角可以强制显示准星
         boolean shoulderSurfingForceShow = ShoulderSurfingCompat.showCrosshair();
         if (!options.getCameraType().isFirstPerson() && !shoulderSurfingForceShow) {
-            return;
+            devSkipCamera++;
+            return false;
         }
         if (Minecraft.getInstance().gui.hud.isHidden()) {
-            return;
+            devSkipCamera++;
+            return false;
         }
         MultiPlayerGameMode gameMode = Minecraft.getInstance().gameMode;
         if (gameMode == null) {
-            return;
+            devSkipCamera++;
+            return false;
         }
         if (gameMode.getPlayerMode() == GameType.SPECTATOR) {
-            return;
+            devSkipPlayer++;
+            return false;
         }
         int width = window.getGuiScaledWidth();
         int height = window.getGuiScaledHeight();
@@ -132,6 +168,7 @@ public class RenderCrosshairEvent {
         float x = width / 2f - 8;
         float y = height / 2f - 8;
         graphics.blit(RenderPipelines.GUI_TEXTURED, location, (int) x, (int) y, 0, 0, 16, 16, 16, 16, ARGB.white(0.9F));
+        return true;
     }
 
     private static void renderHitMarker(GuiGraphicsExtractor graphics, Window window) {

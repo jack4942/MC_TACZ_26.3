@@ -214,6 +214,11 @@ public final class IngameAutoEquip {
             tickRefitPropsProbe(minecraft);
             return;
         }
+        // M127 dev：手持枪右键无准星 + 子弹→枪 切换后枪体消失。
+        if (stage == 87) {
+            tickGunInHandProbe(minecraft);
+            return;
+        }
         // M113 dev：云/stencil A/B —— 固定机位抬头看天，截图验证云是否被地形遮挡。
         if (stage == 80) {
             tickCloudProbe(minecraft);
@@ -271,6 +276,12 @@ public final class IngameAutoEquip {
             // M126 dev：改装界面左上角属性图面板取证。
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.refitPropsProbe")) {
                 stage = 86;
+                stageTicks = 0;
+                return;
+            }
+            // M127 dev：手持枪 / 切枪后的第一人称渲染与准星。
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.gunInHandProbe")) {
+                stage = 87;
                 stageTicks = 0;
                 return;
             }
@@ -2189,6 +2200,136 @@ public final class IngameAutoEquip {
                                     key, data.titleKey(), data.defaultString(),
                                     data.positivelyString(), data.negativeString(), data.modifier())));
         });
+    }
+
+    /**
+     * M127 dev：两条用户报的现象各拍一组对照证据。
+     *
+     * <ol>
+     *   <li>手持枪右键（ADS）没有准星 —— 先记录准星各分支的计数，再拿同一机位截图；</li>
+     *   <li>快捷栏从子弹切到枪，手上看不到枪 —— 切过去再切回来，每步截图并打印
+     *       渲染器 / 状态机 / 保持窗口 / draw 时间戳。</li>
+     * </ol>
+     */
+    private static void tickGunInHandProbe(Minecraft minecraft) {
+        LocalPlayer player = minecraft.player;
+        if (player == null) {
+            return;
+        }
+        IntegratedServer server = minecraft.getSingleplayerServer();
+        switch (stageTicks) {
+            case 1 -> {
+                if (server != null) {
+                    server.execute(() -> {
+                        ServerPlayer sp = server.getPlayerList().getPlayers().stream().findFirst().orElse(null);
+                        if (sp == null) {
+                            return;
+                        }
+                        sp.getInventory().setItem(0, buildGun(server.registryAccess(), "ak47"));
+                        sp.getInventory().setItem(1, com.tacz.guns.api.item.builder.AmmoItemBuilder.create()
+                                .setCount(64)
+                                .setId(Identifier.fromNamespaceAndPath("tacz", "762x39"))
+                                .build());
+                        sp.getInventory().setSelectedSlot(0);
+                        sp.inventoryMenu.broadcastChanges();
+                    });
+                }
+                minecraft.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                RenderCrosshairEvent.devResetCounters();
+                GunMod.LOGGER.info("[M127] gun-in-hand probe armed");
+            }
+            case 6 -> logInHandState(player, "hip-settled");
+            case 8 -> pendingShot = "m127-1-hip";
+            case 14 -> {
+                RenderCrosshairEvent.devResetCounters();
+                logInHandState(player, "before-aim");
+            }
+            case 16 -> aim(minecraft, true);
+            case 36 -> {
+                logInHandState(player, "ads");
+                pendingShot = "m127-2-ads";
+            }
+            case 44 -> {
+                aim(minecraft, false);
+                RenderCrosshairEvent.devResetCounters();
+            }
+            case 48 -> selectHotbarSlot(player, 1);
+            case 56 -> {
+                logInHandState(player, "on-ammo");
+                pendingShot = "m127-3-ammo";
+            }
+            case 62 -> {
+                selectHotbarSlot(player, 0);
+                RenderCrosshairEvent.devResetCounters();
+            }
+            case 70 -> {
+                logInHandState(player, "back-to-gun");
+                pendingShot = "m127-4-gun-back";
+            }
+            case 76 -> aim(minecraft, true);
+            case 96 -> {
+                logInHandState(player, "ads-again");
+                pendingShot = "m127-5-ads-back";
+            }
+            case 104 -> {
+                aim(minecraft, false);
+                logInHandState(player, "final");
+            }
+            // M128：再给 20 tick 让抬枪动画彻底落位，拍一张「稳定态」的腰射截图 ——
+            // 上面那张 m127-4 是在 draw 动画播到一半时拍的，只能证明「枪回来了」，
+            // 不能证明「站在正常位置」。
+            case 124 -> pendingShot = "m127-6-gun-settled";
+            case 128 -> {
+                logInHandState(player, "settled");
+                GunMod.LOGGER.info("[M127] gun-in-hand probe finished");
+                if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** M127：一条把「手上到底有没有枪、准星走到哪个分支」全摊开的状态快照。 */
+    private static void logInHandState(LocalPlayer player, String label) {
+        ItemStack item = player.getMainHandItem();
+        boolean displayPresent = TimelessAPI.getGunDisplay(item).isPresent();
+        AnimateGeoItemRenderer<?, ?> renderer = ItemAnimationRendererRegistry.get(item);
+        var machine = renderer == null ? null : renderer.getStateMachine(item);
+        LocalPlayerDataHolder data = IClientPlayerGunOperator.fromLocalPlayer(player).getDataHolder();
+        GunMod.LOGGER.info("[M127] {}: item={}x{}, display={}, renderer={}, machineInit={}, exitingTime={}, "
+                        + "needReInit={}, keepActive={}, drawTs={}, now={}, stateLock={}, timedLock={}, "
+                        + "isAim={}, aimProgress={}, fpCallsLast={}",
+                label, item.getItem(), item.getCount(),
+                displayPresent ? "present" : "null",
+                renderer == null ? "null" : renderer.getClass().getSimpleName(),
+                machine == null ? "n/a" : machine.isInitialized(),
+                machine == null ? -1L : machine.getExitingTime(),
+                renderer != null && renderer.needReInit(item),
+                com.tacz.guns.client.renderer.item.KeptGunRender.isActive(),
+                data.clientDrawTimestamp, GunTime.nowMillis(),
+                data.clientStateLock, data.isTimedStateLocked(),
+                data.clientIsAiming, data.clientAimingProgress,
+                GunItemRendererWrapper.devFpCallsLastFrame);
+        GunMod.LOGGER.info("[M127] {}: crosshair frames={}, drawn={}, skipAim={}, skipNoGun={}, skipReload={}, "
+                        + "skipRefit={}, skipAnim={}, skipCamera={}, skipPlayer={}",
+                label, RenderCrosshairEvent.devFrames, RenderCrosshairEvent.devDrawn,
+                RenderCrosshairEvent.devSkipAim, RenderCrosshairEvent.devSkipNoGun,
+                RenderCrosshairEvent.devSkipReload, RenderCrosshairEvent.devSkipRefit,
+                RenderCrosshairEvent.devSkipAnim, RenderCrosshairEvent.devSkipCamera,
+                RenderCrosshairEvent.devSkipPlayer);
+    }
+
+    /** M127：切快捷栏。必须<b>客户端</b>改选中格 —— 只改服务端不会同步回 LocalPlayer 的背包。 */
+    private static void selectHotbarSlot(LocalPlayer player, int slot) {
+        player.getInventory().setSelectedSlot(slot);
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.gameMode != null) {
+            minecraft.gameMode.ensureHasSentCarriedItem();
+        }
+        GunMod.LOGGER.info("[M127] hotbar selected slot -> {}, client item now {}",
+                slot, player.getMainHandItem().getItem());
     }
 
     /** M125：把快捷栏 0 格换成指定枪，用来验证同一组挂枪位姿对不同枪型是否都成立。 */
