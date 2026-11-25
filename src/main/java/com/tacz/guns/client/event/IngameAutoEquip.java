@@ -842,7 +842,7 @@ public final class IngameAutoEquip {
                     System.setProperty("tacz.dev.fpFlashScale", "0");
                     System.setProperty("tacz.dev.fpSmokeScale", "8");
                 } else {
-                    System.setProperty("tacz.dev.fpFlashScale", "12");
+                    System.setProperty("tacz.dev.fpFlashScale", System.getProperty("tacz.dev.probeFlashScale", "12"));
                 }
                 minecraft.player.setXRot(0.0F);
                 minecraft.player.setYRot(180.0F);
@@ -891,7 +891,7 @@ public final class IngameAutoEquip {
                     System.setProperty("tacz.dev.fpFlashScale", "0");
                     System.setProperty("tacz.dev.fpSmokeScale", "8");
                 } else {
-                    System.setProperty("tacz.dev.fpFlashScale", "12");
+                    System.setProperty("tacz.dev.fpFlashScale", System.getProperty("tacz.dev.probeFlashScale", "12"));
                 }
                 minecraft.player.setXRot(0.0F);
                 minecraft.player.setYRot(180.0F);

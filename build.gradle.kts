@@ -75,6 +75,14 @@ neoForge {
                 if (project.findProperty("taczFpParticleOnly")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.fpParticleOnly", "true")
                 }
+                // M131: dump billboard view-space size/position for the muzzle flash.
+                if (project.findProperty("taczBillboardDiag")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.billboardDiag", "true")
+                }
+                // M131: shoot the flash at its real gun-pack scale instead of the
+                // 12x probe magnification used for pixel forensics.
+                val probeFlashScale = project.findProperty("taczProbeFlashScale")?.toString()
+                if (probeFlashScale != null) systemProperty("tacz.dev.probeFlashScale", probeFlashScale)
                 // M83: put ammo boxes in several states in the hotbar for the model probe.
                 // M88: skip the third-person item transform and blow the gun up, for the pose probe.
                 if (project.findProperty("taczTpGunBoost")?.toString()?.toFloatOrNull() != null) {

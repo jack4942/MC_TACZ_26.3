@@ -132,7 +132,7 @@ public class FirstPersonParticleSystem {
     public void render(InteractionHand hand, PoseStack poseStack, BedrockRenderContext context,
                        float partialTick, float cameraPitch, float cameraRoll, @Nullable Matrix4f cameraRotation) {
         for (ParticleEmitterInstance emitter : emittersFor(hand)) {
-            ParticleRenderer.render(emitter, context, partialTick, cameraPitch, cameraRoll, cameraRotation);
+            ParticleRenderer.render(emitter, hand, context, partialTick, cameraPitch, cameraRoll, cameraRotation);
         }
     }
 

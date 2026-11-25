@@ -31,6 +31,12 @@ public final class BillboardHelper {
     private static final Vector3f TEMP_AXIS_Y = new Vector3f();
     private static final Vector3f TEMP_DIR = new Vector3f();
     private static final Vector4f TEMP_VERTEX = new Vector4f();
+    /** M131 dev：billboard 坐标诊断计数（`-Dtacz.dev.billboardDiag=true` 才写入）。 */
+    private static int devLogged;
+
+    private static String fmt(float value) {
+        return String.format("%.4f", value);
+    }
 
     private BillboardHelper() {}
 
@@ -44,8 +50,13 @@ public final class BillboardHelper {
                                         boolean localPos, boolean localRot,
                                         float cameraPitch, float cameraRoll,
                                         @Nullable Matrix4f cameraRotation,
-                                        Matrix4f modelView, Matrix4f pose) {
-        Matrix4f viewPose = BillboardTransforms.viewPose(modelView, pose);
+                                        Matrix4f modelView, Matrix4f pose, Matrix4f basePose) {
+        // M131：发射器变换是**枪体模型局部空间**的（MuzzleParticleManager 里
+        // basePoseInv × muzzleView）。视图空间必须先把 basePose 乘回去，否则
+        // 枪口坐标会被当成视图坐标 —— 实测火光落在 y=0.98（屏幕上方之外）。
+        // submissionPose 仍然只撤销 modelView：提交 pose 是单位矩阵，
+        // shader 最终得到 modelView × basePose × emitterTransform × particle。
+        Matrix4f viewPose = BillboardTransforms.viewPose(modelView, basePose).mul(pose);
 
         Matrix4f effectivePose;
         if (localPos && !particle.fpDetached) {
@@ -80,6 +91,15 @@ public final class BillboardHelper {
 
         float cx = TEMP_VIEW_POS.x, cy = TEMP_VIEW_POS.y, cz = TEMP_VIEW_POS.z;
         Matrix4f submissionPose = BillboardTransforms.viewToRender(modelView);
+        if (Boolean.getBoolean("tacz.dev.billboardDiag") && devLogged++ < 12) {
+            com.tacz.guns.GunMod.LOGGER.info(
+                    "[M131] billboard viewPos=({},{},{}) size=({},{}) spawnScale={} "
+                            + "modelViewT=({},{},{}) poseT=({},{},{}) emitterT=({},{},{})",
+                    fmt(cx), fmt(cy), fmt(cz), fmt(hw), fmt(hh), fmt(particle.spawnScale),
+                    fmt(modelView.m30()), fmt(modelView.m31()), fmt(modelView.m32()),
+                    fmt(pose.m30()), fmt(pose.m31()), fmt(pose.m32()),
+                    fmt(emitterTransform.m30()), fmt(emitterTransform.m31()), fmt(emitterTransform.m32()));
+        }
 
         vertex(consumer, submissionPose, light, particle,
                 cx - axisX.x * hw - axisY.x * hh, cy - axisX.y * hw - axisY.y * hh, cz - axisX.z * hw - axisY.z * hh,

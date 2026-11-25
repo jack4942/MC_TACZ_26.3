@@ -37,7 +37,8 @@ public final class ParticleRenderer {
      * 顶点在世界视图空间构造后由 BillboardHelper 撤销 ModelView，正好符合
      * 26.3 自定义几何节点「pose 为模型空间、着色器再乘 ModelView」的约定。
      */
-    public static void render(ParticleEmitterInstance emitter, BedrockRenderContext context,
+    public static void render(ParticleEmitterInstance emitter, net.minecraft.world.InteractionHand hand,
+                               BedrockRenderContext context,
                                float partialTick, float cameraPitch, float cameraRoll,
                                @Nullable Matrix4f cameraRotation) {
         List<ParticleInstance> particles = emitter.getParticles();
@@ -66,6 +67,8 @@ public final class ParticleRenderer {
 
         // 顶点已在 BillboardHelper 里从视图空间反算回模型空间，提交的 pose 取单位矩阵即可。
         PoseStack poseStack = new PoseStack();
+        Matrix4f capturedBase = com.tacz.guns.client.particle.MuzzleParticleManager.getBasePose(hand);
+        final Matrix4f basePose = capturedBase != null ? capturedBase : new Matrix4f();
 
         context.collector().submitCustomGeometry(poseStack, renderType, (pose, builder) -> {
             Matrix4f collectedPose = pose.pose();
@@ -73,7 +76,7 @@ public final class ParticleRenderer {
                 devQuads++;
                 BillboardHelper.renderBillboard(particle, builder, particleLight, mode,
                         emitterTransform, localPos, localRot, cameraPitch, cameraRoll,
-                        cameraRotation, modelView, collectedPose);
+                        cameraRotation, modelView, collectedPose, basePose);
             }
         });
     }
