@@ -107,8 +107,14 @@ public class FirstPersonRenderEvent {
             PoseStack poseStack = event.getPoseStack();
             poseStack.pushPose();
             try {
-                applyVanillaItemArmTransform(poseStack, arm, event.getEquipProgress());
+                if (Boolean.getBoolean("tacz.dev.armDiag")) {
+                    logArmPose("PRE ", poseStack, player, event);
+                }
+                applyVanillaItemArmTransform(poseStack);
                 applyVanillaSwing(poseStack, arm, event);
+                if (Boolean.getBoolean("tacz.dev.armDiag")) {
+                    logArmPose("POST", poseStack, player, event);
+                }
                 // M117：补回「手部相机动画」消费点。
                 // 1.20.1 里这段由 NeoForge 的 BeforeRenderHandEvent 投送（ItemInHandRenderer
                 // 内部），26.3 已无该投送点 —— 本仓只是把订阅留在 CameraSetupEvent 里，
@@ -153,7 +159,7 @@ public class FirstPersonRenderEvent {
         PoseStack poseStack = event.getPoseStack();
         poseStack.pushPose();
         try {
-            applyVanillaItemArmTransform(poseStack, arm, event.getEquipProgress());
+            applyVanillaItemArmTransform(poseStack);
             // M117：与主路径一致，保持「读一次 → 立刻清零」的每帧语义。
             if (!Boolean.getBoolean("tacz.dev.noHandCamAnim")) {
                 renderer.applyItemInHandCameraAnimation(
@@ -167,29 +173,66 @@ public class FirstPersonRenderEvent {
         event.setCanceled(true);
     }
 
+    /** M129 dev：第一人称基准坐标系诊断（`-Dtacz.dev.armDiag=true` 才写入）。 */
+    private static int devArmDiagFrames;
+    private static boolean devArmDiagGate;
+
     /**
-     * M66：补齐原版的第一人称物品定位变换。
+     * M129 dev：打印进入第一人称渲染时 {@code poseStack} 的平移分量。
      *
-     * <p><b>为什么需要</b>：1.21.1 的 {@code RenderHandEvent} 在
-     * {@code ItemInHandRenderer#renderArmWithItem} 内部、<b>原版已经做完
-     * {@code translate(±0.56, -0.52, -0.72)} 与挥动旋转之后</b>触发，TaCZ 的
-     * {@code AnimateGeoItemRenderer#renderFirstPerson} 正是按那个基准写的
-     * （它只额外做 {@code translate(0,1.5,0) + rotate(ZP,180)} 与枪包变换）。
-     *
-     * <p>26.3 把投送点提前到 {@code FirstPersonHandsAndItemsRenderer#submitHandsWithItems}，
-     * 即 {@code submitArmWithItem} <b>之前</b>，姿势栈里只有 view 旋转 + bob + 视角 x/y 旋转。
-     * 直接沿用旧逻辑会让整把枪（连同 {@code LeftHandRender} 里代理的左臂）停在视点原点
-     * 附近、按模型原始尺寸铺开 —— 实机表现为「枪巨大且贴脸、左右各一根柱状物」。
-     *
-     * <p>这里照抄 26.3 {@code FirstPersonHandsAndItemsRenderer} 的
-     * {@code applyItemArmTransform} / {@code swingArm} / {@code applyItemArmAttackTransform}，
-     * 只补「非使用中、普通物品」这一条最常用分支；投掷物/弓/盾等使用中动画不在此列
-     * （枪械不会走那些 {@code ItemUseAnimation}）。
+     * <p>判据：M129 实测 26.3 的投送点 PRE 恒为 {@code (0,0,0)}，即原版手部偏移
+     * 一次都没有施加；26.3 之前照抄的 {@code (0.56,-0.52,-0.72)} 是唯一的一遍，
+     * 也是「偏右、偏远、开镜对不上」的全部来源。保留本探针用于回归与微调。
      */
-    private static void applyVanillaItemArmTransform(PoseStack poseStack, HumanoidArm arm, float inverseArmHeight) {
-        int invert = arm == HumanoidArm.RIGHT ? 1 : -1;
-        poseStack.translate(invert * 0.56F, -0.52F + inverseArmHeight * -0.6F, -0.72F);
+    private static void logArmPose(String tag, PoseStack poseStack, LocalPlayer player, RenderHandEvent event) {
+        if (tag.startsWith("PRE")) {
+            devArmDiagGate = devArmDiagFrames++ % 10 == 0 && devArmDiagFrames < 500;
+        }
+        if (!devArmDiagGate) {
+            return;
+        }
+        var m = poseStack.last().pose();
+        float aim = com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator.fromLocalPlayer(player)
+                .getClientAimingProgress(event.getPartialTick());
+        GunMod.LOGGER.info("[M129] armDiag {} f={} t=({},{},{}) equip={} aim={}",
+                tag, devArmDiagFrames,
+                String.format("%.4f", m.m30()), String.format("%.4f", m.m31()),
+                String.format("%.4f", m.m32()),
+                String.format("%.4f", event.getEquipProgress()), String.format("%.3f", aim));
     }
+
+    /**
+     * M129：第一人称基准定位 —— 只沿视线推远，不做横向 / 纵向偏移。
+     *
+     * <p><b>1.20.1 与 26.3 的差别</b>：1.21.1 的 {@code RenderHandEvent} 在
+     * {@code ItemInHandRenderer#renderArmWithItem} 内部、原版已经做完
+     * {@code translate(±0.56, -0.52, -0.72)} 之后才投送；26.3 把投送点提前到
+     * {@code submitHandsWithItems}，姿势栈里只有视角旋转 + bob，平移分量为零
+     * （实测 PRE {@code t=(0,0,0)}）。
+     *
+     * <p><b>为什么不能直接照抄那三个数</b>：TaCZ 的枪不走原版「一格小物品」的布局，
+     * 它用 {@code idle_view} / {@code iron_view} 定位组自己把模型摆到镜头轴上。
+     * 基准里再叠 {@code x=±0.56}、{@code y=-0.52}，等于把整条瞄准轴搬离屏幕中心：
+     * 腰射看着「偏右、偏远、偏小」，开镜时机瞄永远对不到准星。实测
+     * {@code tacz.dev.armX=0.56} 时 ADS 终点仍在屏幕右下角；{@code x=y=0} 时
+     * 机瞄与准星严格重合。
+     *
+     * <p><b>为什么保留 z</b>：{@code z} 沿视线方向，只改变模型远近（看起来的大小），
+     * 不改变投影中心。去掉它，{@code idle_view} 反相后模型前缘落在 {@code z≈0}，
+     * 枪会顶到镜头上；保留 {@code -0.72} 后枪回到一臂距离，瞄准轴仍严格居中。
+     *
+     * <p>三个分量留了系统属性覆盖（{@code tacz.dev.armX/Y/Z}），供后续微调取证。
+     */
+    private static void applyVanillaItemArmTransform(PoseStack poseStack) {
+        // 原版的 ±0.56 / -0.52 - equip*0.6 不适用：横向偏移会破坏瞄准居中，
+        // 抬枪高度由 TaCZ 自己的 draw 动画负责。
+        poseStack.translate(DEV_ARM_X, DEV_ARM_Y, DEV_ARM_Z);
+    }
+
+    /** M129：第一人称基准偏移，默认只沿视线推远。 */
+    private static final float DEV_ARM_X = Float.parseFloat(System.getProperty("tacz.dev.armX", "0"));
+    private static final float DEV_ARM_Y = Float.parseFloat(System.getProperty("tacz.dev.armY", "0"));
+    private static final float DEV_ARM_Z = Float.parseFloat(System.getProperty("tacz.dev.armZ", "-0.72"));
 
     /** 26.3 {@code swingArm} + {@code applyItemArmAttackTransform}，仅 WHACK 挥击类型。 */
     private static void applyVanillaSwing(PoseStack poseStack, HumanoidArm arm, RenderHandEvent event) {

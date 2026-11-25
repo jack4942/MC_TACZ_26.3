@@ -270,6 +270,27 @@ neoForge {
                     systemProperty("tacz.dev.keepAlive", "true")
                     systemProperty("tacz.dev.autoExit", "true")
                 }
+                // M129 A/B: the first-person base offset. 26.3's RenderHandEvent fires
+                // before the vanilla applyItemArmTransform, so the port used to add
+                // translate(±0.56, -0.52, -0.72) by hand. That offset moves the whole
+                // sight axis off the screen centre: hip felt right-and-far, ADS never
+                // reached the reticle. Only z (along the view axis) is kept, because it
+                // changes apparent size without breaking the projection centre.
+                // Re-run the stage-87 probe with a hand-tuned offset, e.g.
+                //   -PtaczArmX=0 -PtaczArmY=0 -PtaczArmZ=0      (no offset at all)
+                //   -PtaczArmX=0 -PtaczArmY=0 -PtaczArmZ=-0.36  (half the push-back)
+                val armX = project.findProperty("taczArmX")?.toString()
+                val armY = project.findProperty("taczArmY")?.toString()
+                val armZ = project.findProperty("taczArmZ")?.toString()
+                if (armX != null || armY != null || armZ != null) {
+                    systemProperty("tacz.dev.gunInHandProbe", "true")
+                    systemProperty("tacz.dev.keepAlive", "true")
+                    systemProperty("tacz.dev.autoExit", "true")
+                    systemProperty("tacz.dev.armDiag", "true")
+                    if (armX != null) systemProperty("tacz.dev.armX", armX)
+                    if (armY != null) systemProperty("tacz.dev.armY", armY)
+                    if (armZ != null) systemProperty("tacz.dev.armZ", armZ)
+                }
             }
             // M105: join a running dedicated server (host:port) for the online-chain probe.
             // Singleplayer shares the JVM, so the "client rebuilds its gun-pack cache from
