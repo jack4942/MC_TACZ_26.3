@@ -142,6 +142,16 @@ neoForge {
                 if (project.findProperty("taczThermalFixture")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.thermalFixture", "true")
                 }
+                // M130: reuse the ADS lens probe with a different gun / attachment.
+                val probeScope = project.findProperty("taczScopeId")?.toString()
+                val probeGun = project.findProperty("taczGunId")?.toString()
+                if (probeScope != null) systemProperty("tacz.dev.scopeId", probeScope)
+                if (probeGun != null) systemProperty("tacz.dev.gunId", probeGun)
+                // M130: re-enable the ordered stencil segments that carve the ocular
+                // out of the scope body (off since M121).
+                if (project.findProperty("taczScopeStencil")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.scopeStencilBody", "true")
+                }
                 // M103: third-person offhand / hotbar gun layer fixture (D1-2).
                 if (project.findProperty("taczOffhandLayer")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.offhandLayer", "true")
@@ -276,20 +286,20 @@ neoForge {
                 // sight axis off the screen centre: hip felt right-and-far, ADS never
                 // reached the reticle. Only z (along the view axis) is kept, because it
                 // changes apparent size without breaking the projection centre.
-                // Re-run the stage-87 probe with a hand-tuned offset, e.g.
+                // Re-run either probe with a hand-tuned offset, e.g.
                 //   -PtaczArmX=0 -PtaczArmY=0 -PtaczArmZ=0      (no offset at all)
                 //   -PtaczArmX=0 -PtaczArmY=0 -PtaczArmZ=-0.36  (half the push-back)
+                // Arm-offset overrides are intentionally independent of any probe:
+                // they must work together with the ADS lens probe as well as the
+                // stage-87 gun-in-hand probe.
                 val armX = project.findProperty("taczArmX")?.toString()
                 val armY = project.findProperty("taczArmY")?.toString()
                 val armZ = project.findProperty("taczArmZ")?.toString()
+                if (armX != null) systemProperty("tacz.dev.armX", armX)
+                if (armY != null) systemProperty("tacz.dev.armY", armY)
+                if (armZ != null) systemProperty("tacz.dev.armZ", armZ)
                 if (armX != null || armY != null || armZ != null) {
-                    systemProperty("tacz.dev.gunInHandProbe", "true")
-                    systemProperty("tacz.dev.keepAlive", "true")
-                    systemProperty("tacz.dev.autoExit", "true")
                     systemProperty("tacz.dev.armDiag", "true")
-                    if (armX != null) systemProperty("tacz.dev.armX", armX)
-                    if (armY != null) systemProperty("tacz.dev.armY", armY)
-                    if (armZ != null) systemProperty("tacz.dev.armZ", armZ)
                 }
             }
             // M105: join a running dedicated server (host:port) for the online-chain probe.

@@ -2596,8 +2596,12 @@ public final class IngameAutoEquip {
             try {
                 HolderLookup.Provider provider = server.registryAccess();
                 int ammoCount = Integer.getInteger("tacz.dev.equipAmmo", 60);
+                // M130 dev：允许同一套 ADS 探针换枪 / 换瞄具，用来分别复现 C79 与手枪红点镜。
+                String forcedGun = System.getProperty("tacz.dev.gunId");
+                Identifier gunId = forcedGun == null || forcedGun.isBlank()
+                        ? GUN_ID : Identifier.fromNamespaceAndPath("tacz", forcedGun);
                 GunItemBuilder builder = GunItemBuilder.create()
-                        .setId(GUN_ID)
+                        .setId(gunId)
                         .setAmmoCount(ammoCount);
                 if (fireMode != null) {
                     builder.setFireMode(fireMode);
@@ -2606,7 +2610,10 @@ public final class IngameAutoEquip {
                 // ScopePass 完全不会被记录，用来分离「第一人称通道」与「镜片段回放」。
                 boolean noScope = Boolean.getBoolean("tacz.dev.noScope");
                 boolean thermalScope = Boolean.getBoolean("tacz.dev.thermalScope");
-                Identifier scopeId = thermalScope ? THERMAL_SCOPE_ID : SCOPE_ID;
+                String forcedScope = System.getProperty("tacz.dev.scopeId");
+                Identifier scopeId = forcedScope == null || forcedScope.isBlank()
+                        ? (thermalScope ? THERMAL_SCOPE_ID : SCOPE_ID)
+                        : Identifier.fromNamespaceAndPath("tacz", forcedScope);
                 if (!noScope) {
                     builder.putAttachment(AttachmentType.SCOPE, scopeId);
                 }
@@ -2626,7 +2633,7 @@ public final class IngameAutoEquip {
                 player.getInventory().setSelectedItem(gun);
                 player.inventoryMenu.broadcastChanges();
                 GunMod.LOGGER.info("[M63] auto-equipped {} with scope {} into hotbar slot {}",
-                        GUN_ID, scopeId, slot);
+                        gunId, scopeId, slot);
             } catch (Throwable t) {
                 GunMod.LOGGER.error("[M63] auto-equip failed", t);
             }

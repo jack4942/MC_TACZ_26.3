@@ -1,14 +1,18 @@
 package com.tacz.guns.client.event;
 
 import com.tacz.guns.GunMod;
+import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.animation.statemachine.AnimationStateMachine;
 import com.tacz.guns.api.client.other.KeepingItemRenderer;
 import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer;
 import com.tacz.guns.client.renderer.item.KeptGunRender;
+import com.tacz.guns.client.resource.index.ClientAttachmentIndex;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
 import net.minecraft.util.Mth;
@@ -110,7 +114,7 @@ public class FirstPersonRenderEvent {
                 if (Boolean.getBoolean("tacz.dev.armDiag")) {
                     logArmPose("PRE ", poseStack, player, event);
                 }
-                applyVanillaItemArmTransform(poseStack);
+                applyVanillaItemArmTransform(poseStack, stack);
                 applyVanillaSwing(poseStack, arm, event);
                 if (Boolean.getBoolean("tacz.dev.armDiag")) {
                     logArmPose("POST", poseStack, player, event);
@@ -159,7 +163,7 @@ public class FirstPersonRenderEvent {
         PoseStack poseStack = event.getPoseStack();
         poseStack.pushPose();
         try {
-            applyVanillaItemArmTransform(poseStack);
+            applyVanillaItemArmTransform(poseStack, stack);
             // M117：与主路径一致，保持「读一次 → 立刻清零」的每帧语义。
             if (!Boolean.getBoolean("tacz.dev.noHandCamAnim")) {
                 renderer.applyItemInHandCameraAnimation(
@@ -223,13 +227,37 @@ public class FirstPersonRenderEvent {
      *
      * <p>三个分量留了系统属性覆盖（{@code tacz.dev.armX/Y/Z}），供后续微调取证。
      */
-    private static void applyVanillaItemArmTransform(PoseStack poseStack) {
-        // 原版的 ±0.56 / -0.52 - equip*0.6 不适用：横向偏移会破坏瞄准居中，
-        // 抬枪高度由 TaCZ 自己的 draw 动画负责。
-        poseStack.translate(DEV_ARM_X, DEV_ARM_Y, DEV_ARM_Z);
+    private static void applyVanillaItemArmTransform(PoseStack poseStack, ItemStack stack) {
+        float x = DEV_ARM_X;
+        float y = DEV_ARM_Y;
+        // M130：真瞄具（isScope）在 ADS 时镜筒前端会落进视野中心，M129 的居中基准
+        // 让那个黑色多边形直接挡住前方。1.20.1 靠有序模板段把镜片区域从镜身里挖掉，
+        // 26.3 的模板序列自 M121 起默认关闭（打开会产生白色粒子残影），因此这里
+        // 对真瞄具恢复原版手部偏移，把镜筒推出视野；机瞄 / 红点镜仍走居中基准。
+        if (hasRealScope(stack) && !DEV_ARM_X_SET && !DEV_ARM_Y_SET) {
+            x = 0.56f;
+            y = -0.52f;
+        }
+        poseStack.translate(x, y, DEV_ARM_Z);
+    }
+
+    /** 主手是否装了真瞄具（而非机瞄 / 红点镜）。 */
+    private static boolean hasRealScope(ItemStack stack) {
+        if (!(stack.getItem() instanceof IGun gun)) {
+            return false;
+        }
+        Identifier scopeId = gun.getAttachmentId(stack, AttachmentType.SCOPE);
+        if (scopeId == null) {
+            return false;
+        }
+        return TimelessAPI.getClientAttachmentIndex(scopeId)
+                .map(ClientAttachmentIndex::isScope)
+                .orElse(false);
     }
 
     /** M129：第一人称基准偏移，默认只沿视线推远。 */
+    private static final boolean DEV_ARM_X_SET = System.getProperty("tacz.dev.armX") != null;
+    private static final boolean DEV_ARM_Y_SET = System.getProperty("tacz.dev.armY") != null;
     private static final float DEV_ARM_X = Float.parseFloat(System.getProperty("tacz.dev.armX", "0"));
     private static final float DEV_ARM_Y = Float.parseFloat(System.getProperty("tacz.dev.armY", "0"));
     private static final float DEV_ARM_Z = Float.parseFloat(System.getProperty("tacz.dev.armZ", "-0.72"));
