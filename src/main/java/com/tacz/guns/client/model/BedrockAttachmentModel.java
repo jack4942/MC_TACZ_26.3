@@ -2,6 +2,8 @@ package com.tacz.guns.client.model;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.tacz.guns.client.event.FirstPersonRenderEvent;
+import com.tacz.guns.client.model.bedrock.BedrockCube;
+import com.tacz.guns.client.model.bedrock.BedrockCubeBox;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
 import com.tacz.guns.client.model.bedrock.ModelRendererWrapper;
@@ -45,8 +47,20 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     protected List<List<BedrockPart>> ocularNodePaths;
     protected List<Boolean> isScopeOcular;
     protected List<List<BedrockPart>> divisionNodePaths;
-    /** M133：只含准星本体的分划骨骼路径（瞄准镜用，避开 {@code division} 里的遮黑星形板）。 */
-    protected @Nullable List<BedrockPart> illuminatedReticlePath;
+    /**
+     * M134：照明分划（准星本体）的骨骼路径，可能不止一条。
+     *
+     * <p>瞄准镜的 {@code division} 除了准星还挂着「镜外遮黑」大板（ACOG 是四块 100×100
+     * 的星形板，C79 外壳里也有同类的板），1.20.1 全靠模板把它们裁在目镜之外。模板序列
+     * 关闭后整棵提交会糊满屏幕，所以只画照明分划那一节。
+     *
+     * <p>各枪包的命名并不统一：{@code division_illuminated}、{@code group_illuminated}
+     * （C79）、{@code crosshair_illuminated}（Elcan）、{@code dot_illuminated}（8x）、
+     * {@code le_illuminated}（QMK152）… M133 只认第一种，结果除 ACOG 一类之外，
+     * 其余瞄准镜开镜后<b>没有任何瞄点</b>（C79 实测）。这里按名字里的 {@code illuminated}
+     * 通用解析：只要骨骼名含该词，且父链上没有别的 illumination 骨骼，就取它的路径。
+     */
+    protected List<List<BedrockPart>> illuminatedReticlePaths = new ArrayList<>();
     protected @Nullable List<List<BedrockPart>> laserBeamPaths;
 
     private @Nullable ItemStack currentGunItem;
@@ -108,10 +122,62 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
 
         scopeBodyPath = getPath(modelMap.get(SCOPE_BODY_NODE));
         ocularRingPath = getPath(modelMap.get(OCULAR_RING_NODE));
-        // M133：瞄准镜的 division 骨骼下挂着四块 100×100 的「镜外遮黑」星形板，1.20.1 全靠
-        // 模板把它们裁在目镜之外。模板关闭后整棵提交会糊满屏幕，所以只取准星本体那一节
-        // （division_illuminated：十字/箭标），它自己就是一个子骨骼。
-        illuminatedReticlePath = getPath(modelMap.get(DIVISION_NODE + "_illuminated"));
+        // M134：先按名字解析照明分划；没有照明分划的镜子（98k / aug_default 等）如果
+        // division 里没有超大遮黑板，就退回整棵 division 当作准星，否则宁可不画。
+        illuminatedReticlePaths = resolveIlluminatedReticles();
+        if (illuminatedReticlePaths.isEmpty()) {
+            for (List<BedrockPart> divisionPath : divisionNodePaths) {
+                if (maxCubeExtent(divisionPath.get(divisionPath.size() - 1)) <= DIVISION_PLATE_LIMIT) {
+                    illuminatedReticlePaths.add(divisionPath);
+                }
+            }
+        }
+    }
+
+    /** 超过这个尺寸（模型单位）的 cube 视为「镜外遮黑板」，不能当准星画。 */
+    private static final float DIVISION_PLATE_LIMIT = 40.0F;
+
+    /**
+     * 收集所有「照明分划」骨骼的路径。内层嵌套的不重复收集（外层遍历时已经会画到它）。
+     */
+    private List<List<BedrockPart>> resolveIlluminatedReticles() {
+        List<List<BedrockPart>> result = new ArrayList<>();
+        for (Map.Entry<String, ModelRendererWrapper> entry : modelMap.entrySet()) {
+            if (!entry.getKey().contains("illuminated")) {
+                continue;
+            }
+            BedrockPart part = entry.getValue().getModelRenderer();
+            boolean nested = false;
+            for (BedrockPart parent = part.getParent(); parent != null; parent = parent.getParent()) {
+                if (parent.name != null && parent.name.contains("illuminated")) {
+                    nested = true;
+                    break;
+                }
+            }
+            if (nested) {
+                continue;
+            }
+            List<BedrockPart> path = getPath(entry.getValue());
+            if (path != null) {
+                result.add(path);
+            }
+        }
+        return result;
+    }
+
+    /** 该骨骼子树里最大的一边（模型单位），用来判断分划里是否夹着整屏遮黑板。 */
+    private static float maxCubeExtent(BedrockPart part) {
+        float max = 0.0F;
+        for (BedrockCube cube : part.cubes) {
+            if (cube instanceof BedrockCubeBox box) {
+                max = Math.max(max, Math.max(box.maxX - box.minX,
+                        Math.max(box.maxY - box.minY, box.maxZ - box.minZ)));
+            }
+        }
+        for (BedrockPart child : part.children) {
+            max = Math.max(max, maxCubeExtent(child));
+        }
+        return max;
     }
 
     @Nullable
@@ -219,8 +285,8 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             // 裁在目镜之外；模板关闭后整块提交会让满屏变黑星，见 M133 实测。
             if (firstPerson && isSight) {
                 submitDivision(matrixStack, renderType, light, overlay, collector);
-            } else if (firstPerson && isScope && illuminatedReticlePath != null) {
-                // M133：瞄准镜走「只画准星本体 + 抵消第一人称基准偏移」这条路。
+            } else if (firstPerson && isScope && !illuminatedReticlePaths.isEmpty()) {
+                // M133/M134：瞄准镜走「只画照明分划 + 抵消第一人称基准偏移」这条路。
                 // 开镜满进度时原版准心会被 RenderCrosshairEvent 隐藏，若这里不画，
                 // 玩家在镜里没有任何瞄点。
                 submitScopeReticle(matrixStack, renderType, light, overlay, collector);
@@ -383,7 +449,9 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         stack.pushPose();
         stack.translate(FirstPersonRenderEvent.SCOPE_ADS_OFFSET_X * aim,
                 FirstPersonRenderEvent.SCOPE_ADS_OFFSET_Y * aim, 0.0F);
-        submitPathOn(stack, illuminatedReticlePath, renderType, light, overlay, 1.0F, collector);
+        for (List<BedrockPart> path : illuminatedReticlePaths) {
+            submitPathOn(stack, path, renderType, light, overlay, 1.0F, collector);
+        }
         stack.popPose();
     }
 
