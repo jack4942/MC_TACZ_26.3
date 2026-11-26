@@ -139,6 +139,27 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     private static final float DIVISION_PLATE_LIMIT = 40.0F;
 
     /**
+     * M138：分划面到镜体原点的最小距离（模型单位，1 格 = 16）。
+     *
+     * <p><b>为什么要这条门槛</b>：名字里带 {@code illuminated} 的骨骼有两类完全不同的东西 ——
+     * <ul>
+     *   <li><b>分划面</b>：摆在离相机很远的地方（ACOG {@code division_illuminated} z=-120、
+     *       C79 {@code group_illuminated} z=-98.9、AMG10 z=-213），这样没有视差；</li>
+     *   <li><b>镜体发光件</b>：{@code red_illuminated}（ACOG 顶部的导光管，z=-1.38）、
+     *       {@code lens_illuminated}（镜片辉光，z=-0.6～-12.7）、
+     *       {@code hud_illuminated}（UH-1 外罩，z=-2.5）—— 它们是壳体的一部分。</li>
+     * </ul>
+     * 两类都匹配名字，而 {@code submitScopeReticle} 用的是<b>未剔除</b>类型（否则分划会被
+     * {@code gun_clip} 剔掉），于是镜体发光件被当成分划画进了镜孔。ACOG 实测：镜内左上角
+     * 多出一条弯折的红色短棒，正是那根导光管。
+     *
+     * <p>16（1 格）把两类分开：全包扫描下镜体发光件最大 {@code |z|} 是 12.7
+     * （1873 6x 的 {@code lens_illuminated}），其余分划面最小是 17.5（REAP-IR）。
+     * 只靠距离判定，不依赖命名 —— 枪包的命名本来就不统一。
+     */
+    private static final float RETICLE_MIN_DISTANCE = 16.0F;
+
+    /**
      * 收集所有「照明分划」骨骼的路径。内层嵌套的不重复收集（外层遍历时已经会画到它）。
      */
     private List<List<BedrockPart>> resolveIlluminatedReticles() {
@@ -163,7 +184,29 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
                 result.add(path);
             }
         }
-        return result;
+        return filterByReticleDistance(result);
+    }
+
+    /**
+     * M138：只留下真正摆在远处的分划面，滤掉镜体自身的发光件（导光管 / 镜片辉光 / 外罩）。
+     *
+     * <p>判据见 {@link #RETICLE_MIN_DISTANCE}。**兜底**：若一个都没过门槛（1866 4x、1873 6x、
+     * AUG 这些镜子的 {@code lens_illuminated} 就是它们唯一的「分划」），原样返回 —— 宁可
+     * 保留现状，也不能让这些镜子开镜后没有瞄点。
+     */
+    private static List<List<BedrockPart>> filterByReticleDistance(List<List<BedrockPart>> candidates) {
+        List<List<BedrockPart>> far = new ArrayList<>();
+        for (List<BedrockPart> path : candidates) {
+            // 扁平层级下 path 只有一节；沿路径累加 z，兼容将来出现嵌套的情况。
+            float z = 0.0F;
+            for (BedrockPart part : path) {
+                z += part.z;
+            }
+            if (Math.abs(z) >= RETICLE_MIN_DISTANCE) {
+                far.add(path);
+            }
+        }
+        return far.isEmpty() ? candidates : far;
     }
 
     /** 该骨骼子树里最大的一边（模型单位），用来判断分划里是否夹着整屏遮黑板。 */
