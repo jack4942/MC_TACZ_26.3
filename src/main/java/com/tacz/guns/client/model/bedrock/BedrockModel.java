@@ -410,8 +410,21 @@ public class BedrockModel {
                 com.tacz.guns.GunMod.LOGGER.info("[M91] tp body: parts={}, drawable={}, roots={}",
                         parts, drawable, shouldRender.size());
             }
-            for (BedrockPart model : shouldRender) {
-                model.render(stack, builder, context);
+            // M132：绘制期抑制。提交与绘制是两阶段，绘制回调里改了状态要靠这里复位，
+            // 所以按「本次绘制」而不是「模型长期状态」来表达。
+            java.util.List<BedrockPart> suppressed = new java.util.ArrayList<>(4);
+            collectDrawSuppressions(context, suppressed);
+            for (BedrockPart part : suppressed) {
+                part.drawSuppressed = true;
+            }
+            try {
+                for (BedrockPart model : shouldRender) {
+                    model.render(stack, builder, context);
+                }
+            } finally {
+                for (BedrockPart part : suppressed) {
+                    part.drawSuppressed = false;
+                }
             }
         });
 
@@ -439,6 +452,15 @@ public class BedrockModel {
 
     /** M79：提交期功能渲染器钩子，默认无操作；见 {@code BedrockAnimatedModel} 的实现。 */
     protected void submitPhaseRenderers(PoseStack poseStack, BedrockRenderContext context) {
+    }
+
+    /**
+     * M132：绘制期几何抑制钩子。在<b>绘制回调内部</b>、遍历骨骼树之前调用，
+     * 把「这一段不该出顶点」的骨骼（含子树）填进 {@code sink}，回调结束自动复位。
+     *
+     * <p>默认不抑制。需要按本次绘制（而不是模型长期状态）屏蔽某棵子树的子类重写它。
+     */
+    protected void collectDrawSuppressions(BedrockRenderContext context, List<BedrockPart> sink) {
     }
 
     protected List<BedrockPart> getPath(@Nullable ModelRendererWrapper rendererWrapper) {

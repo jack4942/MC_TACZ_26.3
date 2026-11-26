@@ -201,6 +201,17 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             if (ocularRingPath != null) {
                 submitPath(matrixStack, ocularRingPath, renderType, light, overlay, alpha, collector);
             }
+            // M132：目镜遮罩面板在这里不画 —— 它的 UV 落在贴图的纯色不透明像素上
+            // （coyote/552 是 (15,18,18,255)），画出来就是一块挡住视野的黑片。
+            // 1.20.1 靠 renderOcularStencil 的 colorMask(false) 让它只写模板不出颜色，
+            // 26.3 模板序列关闭后改用绘制期抑制达到同样效果（见 collectDrawSuppressions）。
+            // 镜框与镜身照常提交。
+            //
+            // 红点/全息瞄具的分划（division）则需要显式补这一遍：它在构造期就被
+            // setHidden(true)，原先只在模板测试下单独绘制，模板关闭后会整个消失。
+            if (firstPerson && isSight) {
+                submitDivision(matrixStack, renderType, light, overlay, collector);
+            }
         }
 
         if (!isScope && !isSight && laserBeamPaths != null) {
@@ -326,6 +337,21 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         });
     }
 
+    /**
+     * M132：模板序列关闭时补画划分线（红点/全息瞄具的分划）。
+     *
+     * <p>1.20.1 里这些骨骼在构造期就被 {@code setHidden(true)}，只由
+     * {@code renderDivisionOnly} 在模板测试下单独一遍画出来；模板关闭后如果不补这一遍，
+     * 红点瞄具就只剩镜框、没有分划。这里按普通颜色通道提交，几何本身位于镜筒前方
+     * 很远处（coyote/552 在 z≈-51），投影后正好落在窗口中心。
+     */
+    private void submitDivision(PoseStack stack, RenderType renderType, int light, int overlay,
+                                SubmitNodeCollector collector) {
+        for (List<BedrockPart> path : divisionNodePaths) {
+            submitPathOn(stack, path, renderType, light, overlay, 1.0F, collector);
+        }
+    }
+
     /** 直接提交到调用方 collector（第三人称路径）。 */
     private void submitPath(PoseStack stack, List<BedrockPart> path, RenderType renderType,
                             int light, int overlay, float alpha, SubmitNodeCollector collector) {
@@ -347,6 +373,33 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             part.visible = previous;
         });
         poseStack.popPose();
+    }
+
+    /**
+     * M132：第一人称且模板序列关闭时，目镜遮罩面板只该「占位」不该出颜色。
+     *
+     * <p>1.20.1 的 {@code renderOcularStencil} 用 {@code colorMask(false)} 把 ocular
+     * 画成纯模板写入，之后 {@code renderTempPart} 把 {@code visible} 留成 false，
+     * 所以 {@code super.render} 不会再画它一遍。26.3 的模板序列自 M121 关闭后，
+     * ocular 变成普通不透明几何，而各大瞄准镜/红点镜的 ocular 面 UV 指向贴图的
+     * 纯色像素（coyote/552 是 (15,18,18,255)），整块镜片就成了一块黑片，
+     * 开镜看不到前方目标。这里在绘制回调内抑制 ocular 子树，只留镜框与镜身。
+     */
+    @Override
+    protected void collectDrawSuppressions(BedrockRenderContext context, List<BedrockPart> sink) {
+        if (!context.transformType().firstPerson()) {
+            return;
+        }
+        if (Boolean.getBoolean("tacz.scopeStencilBody")) {
+            // 模板序列打开时 ocular 由 write/mask 段自己处理，不能再抑制
+            return;
+        }
+        if (!isScope && !isSight) {
+            return;
+        }
+        for (List<BedrockPart> path : ocularNodePaths) {
+            sink.add(path.get(path.size() - 1));
+        }
     }
 
     private static class OcularWrapper {

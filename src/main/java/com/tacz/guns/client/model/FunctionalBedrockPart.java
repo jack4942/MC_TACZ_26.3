@@ -46,6 +46,10 @@ public class FunctionalBedrockPart extends BedrockPart {
 
     @Override
     public void render(PoseStack poseStack, VertexConsumer consumer, BedrockRenderContext context) {
+        // drawSuppressed 优先于 visible 与功能渲染器：提交方要的是「这一段完全不出顶点」。
+        if (this.drawSuppressed) {
+            return;
+        }
         int cubePackedLight = context.light();
         VertexConsumer cubeConsumer = consumer;
         if (illuminated) {

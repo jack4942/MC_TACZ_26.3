@@ -29,6 +29,16 @@ public class BedrockPart {
     public boolean illuminated = false;
     public boolean mirror;
     /**
+     * 绘制期抑制标记（含整棵子树）。
+     *
+     * <p>与 {@link #visible} 是两件事：{@code visible} 是模型的长期状态，而
+     * {@code submitPathOn} 会在绘制回调里把它临时打开，所以不能用它表达
+     * 「这一次提交不要颜色」。本标记只由提交方在<b>绘制回调内部</b>临时置位
+     * （见 {@code BedrockModel#submit} 的 {@code collectDrawSuppressions} 钩子），
+     * 绘制结束立刻复位，不影响下一次绘制。
+     */
+    public boolean drawSuppressed = false;
+    /**
      * 通常用于动画旋转。
      */
     public Quaternionf additionalQuaternion = new Quaternionf(0, 0, 0, 1);
@@ -55,6 +65,9 @@ public class BedrockPart {
      * 渲染类型 / 光照 / 色调都从 {@link BedrockRenderContext} 读取。
      */
     public void render(PoseStack poseStack, VertexConsumer consumer, BedrockRenderContext context) {
+        if (this.drawSuppressed) {
+            return;
+        }
         int cubePackedLight = context.light();
         VertexConsumer cubeConsumer = consumer;
         if (illuminated) {
@@ -87,6 +100,9 @@ public class BedrockPart {
      */
     public void compileTree(PoseStack poseStack, VertexConsumer consumer, int light, int overlay,
                             float red, float green, float blue, float alpha) {
+        if (this.drawSuppressed) {
+            return;
+        }
         int cubePackedLight = light;
         VertexConsumer cubeConsumer = consumer;
         if (illuminated) {
