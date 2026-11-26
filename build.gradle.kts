@@ -60,7 +60,15 @@ neoForge {
             // exactly the M60/M61 baseline: title screen only, self-test disabled.
             val quickPlayWorld = project.findProperty("taczQuickPlayWorld")?.toString()?.takeIf { it.isNotBlank() }
             if (quickPlayWorld != null) {
-                programArguments = listOf("--quickPlaySingleplayer", quickPlayWorld)
+                // M139: window size override for visual audits, e.g. -PtaczScreen=1920x1080.
+                // The default run window is 854x480, where the first-person gun is only
+                // ~200 px wide — far too small to judge texture/shading quality against
+                // 1.20.1 reference shots.
+                val screenArgs = project.findProperty("taczScreen")?.toString()
+                    ?.split('x')?.takeIf { it.size == 2 }
+                    ?.let { listOf("--width", it[0].trim(), "--height", it[1].trim()) }
+                    ?: emptyList()
+                programArguments = listOf("--quickPlaySingleplayer", quickPlayWorld) + screenArgs
                 systemProperty("tacz.dev.scopeSelfTest", "true")
                 // M67: 截图阶段机结束后正常停止客户端，dev 冒烟无需人工关窗口、
                 // 也不会被外层 timeout 判成 FAILED。默认 runClient 完全不受影响。
