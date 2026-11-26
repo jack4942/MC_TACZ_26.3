@@ -114,7 +114,7 @@ public class FirstPersonRenderEvent {
                 if (Boolean.getBoolean("tacz.dev.armDiag")) {
                     logArmPose("PRE ", poseStack, player, event);
                 }
-                applyVanillaItemArmTransform(poseStack, stack);
+                applyVanillaItemArmTransform(poseStack, stack, event.getPartialTick());
                 applyVanillaSwing(poseStack, arm, event);
                 if (Boolean.getBoolean("tacz.dev.armDiag")) {
                     logArmPose("POST", poseStack, player, event);
@@ -163,7 +163,7 @@ public class FirstPersonRenderEvent {
         PoseStack poseStack = event.getPoseStack();
         poseStack.pushPose();
         try {
-            applyVanillaItemArmTransform(poseStack, stack);
+            applyVanillaItemArmTransform(poseStack, stack, event.getPartialTick());
             // M117：与主路径一致，保持「读一次 → 立刻清零」的每帧语义。
             if (!Boolean.getBoolean("tacz.dev.noHandCamAnim")) {
                 renderer.applyItemInHandCameraAnimation(
@@ -227,18 +227,47 @@ public class FirstPersonRenderEvent {
      *
      * <p>三个分量留了系统属性覆盖（{@code tacz.dev.armX/Y/Z}），供后续微调取证。
      */
-    private static void applyVanillaItemArmTransform(PoseStack poseStack, ItemStack stack) {
+    private static void applyVanillaItemArmTransform(PoseStack poseStack, ItemStack stack,
+                                                    float partialTick) {
         float x = DEV_ARM_X;
         float y = DEV_ARM_Y;
         // M130：真瞄具（isScope）在 ADS 时镜筒前端会落进视野中心，M129 的居中基准
         // 让那个黑色多边形直接挡住前方。1.20.1 靠有序模板段把镜片区域从镜身里挖掉，
         // 26.3 的模板序列自 M121 起默认关闭（打开会产生白色粒子残影），因此这里
         // 对真瞄具恢复原版手部偏移，把镜筒推出视野；机瞄 / 红点镜仍走居中基准。
+        //
+        // M133：这个偏移原先不分状态地常开，于是「装了瞄准镜的枪」腰射又回到 M129
+        // 修掉的偏右下、偏小。改为按开镜进度线性引入：腰射严格居中（与机瞄一致），
+        // 满进度时与 M130 的取值完全相同（镜筒照旧退出视野），中间是平滑推移。
         if (hasRealScope(stack) && !DEV_ARM_X_SET && !DEV_ARM_Y_SET) {
-            x = 0.56f;
-            y = -0.52f;
+            float aim = scopeAimProgress(partialTick);
+            x = SCOPE_ADS_OFFSET_X * aim;
+            y = SCOPE_ADS_OFFSET_Y * aim;
         }
         poseStack.translate(x, y, DEV_ARM_Z);
+    }
+
+    /**
+     * M130 / M133：真瞄具在<b>满进度</b>开镜时用的基准偏移。
+     *
+     * <p>M130 引入它把镜筒前端推出视野（模板序列关闭后镜筒会挡住镜片）；M133 让它随
+     * 开镜进度线性引入，腰射恢复 M129 的居中基准。
+     *
+     * <p>{@code BedrockAttachmentModel} 提交瞄准镜准星时要按同一数值反向抵消 ——
+     * 开镜满进度时原版准心会被 {@code RenderCrosshairEvent} 隐藏，准星必须落在弹道上。
+     * 所以这两个常量是「第一人称真瞄具姿态」的唯一事实源，改这里就够了。
+     */
+    public static final float SCOPE_ADS_OFFSET_X = 0.56F;
+    public static final float SCOPE_ADS_OFFSET_Y = -0.52F;
+
+    /** 当前开镜进度（0=腰射，1=完全开镜）。供姿态与准星共用，避免两处取值不一致。 */
+    public static float scopeAimProgress(float partialTick) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return 0.0F;
+        }
+        return Mth.clamp(com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator
+                .fromLocalPlayer(player).getClientAimingProgress(partialTick), 0.0F, 1.0F);
     }
 
     /** 主手是否装了真瞄具（而非机瞄 / 红点镜）。 */

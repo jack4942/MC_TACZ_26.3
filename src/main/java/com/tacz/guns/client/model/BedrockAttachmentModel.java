@@ -1,6 +1,7 @@
 package com.tacz.guns.client.model;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.tacz.guns.client.event.FirstPersonRenderEvent;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
 import com.tacz.guns.client.model.bedrock.ModelRendererWrapper;
@@ -44,6 +45,8 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     protected List<List<BedrockPart>> ocularNodePaths;
     protected List<Boolean> isScopeOcular;
     protected List<List<BedrockPart>> divisionNodePaths;
+    /** M133：只含准星本体的分划骨骼路径（瞄准镜用，避开 {@code division} 里的遮黑星形板）。 */
+    protected @Nullable List<BedrockPart> illuminatedReticlePath;
     protected @Nullable List<List<BedrockPart>> laserBeamPaths;
 
     private @Nullable ItemStack currentGunItem;
@@ -105,6 +108,10 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
 
         scopeBodyPath = getPath(modelMap.get(SCOPE_BODY_NODE));
         ocularRingPath = getPath(modelMap.get(OCULAR_RING_NODE));
+        // M133：瞄准镜的 division 骨骼下挂着四块 100×100 的「镜外遮黑」星形板，1.20.1 全靠
+        // 模板把它们裁在目镜之外。模板关闭后整棵提交会糊满屏幕，所以只取准星本体那一节
+        // （division_illuminated：十字/箭标），它自己就是一个子骨骼。
+        illuminatedReticlePath = getPath(modelMap.get(DIVISION_NODE + "_illuminated"));
     }
 
     @Nullable
@@ -207,10 +214,16 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             // 26.3 模板序列关闭后改用绘制期抑制达到同样效果（见 collectDrawSuppressions）。
             // 镜框与镜身照常提交。
             //
-            // 红点/全息瞄具的分划（division）则需要显式补这一遍：它在构造期就被
-            // setHidden(true)，原先只在模板测试下单独绘制，模板关闭后会整个消失。
+            // 分划（division）只对红点/全息瞄具补这一遍。瞄准镜的 division 里除了准星，
+            // 还挂着四块 100×100 的「镜外遮黑」星形板（ACOG 实测），1.20.1 靠模板把它们
+            // 裁在目镜之外；模板关闭后整块提交会让满屏变黑星，见 M133 实测。
             if (firstPerson && isSight) {
                 submitDivision(matrixStack, renderType, light, overlay, collector);
+            } else if (firstPerson && isScope && illuminatedReticlePath != null) {
+                // M133：瞄准镜走「只画准星本体 + 抵消第一人称基准偏移」这条路。
+                // 开镜满进度时原版准心会被 RenderCrosshairEvent 隐藏，若这里不画，
+                // 玩家在镜里没有任何瞄点。
+                submitScopeReticle(matrixStack, renderType, light, overlay, collector);
             }
         }
 
@@ -352,6 +365,28 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         }
     }
 
+    /**
+     * M133：瞄准镜的准星本体。
+     *
+     * <p>两个理由不能直接复用 {@link #submitDivision}：
+     * <ul>
+     *   <li>{@code division} 下还挂着四块 100×100 的「镜外遮黑」星形板，1.20.1 由模板裁剪，
+     *       模板关闭后整棵提交会把屏幕糊成黑星（M133 实测）；</li>
+     *   <li>真瞄具在第一人称基准里带了 x/y 偏移（M130，把镜筒推出视野），准星若跟着偏移走，
+     *       开镜时就不在弹道上。这里按同一数值反向抵消，让它落回屏幕中心。</li>
+     * </ul>
+     * 姿势栈在模型原点处已被旋转 180°（基岩模型上下颠倒），负负得正，补偿量与视图偏移同号。
+     */
+    private void submitScopeReticle(PoseStack stack, RenderType renderType, int light, int overlay,
+                                    SubmitNodeCollector collector) {
+        float aim = FirstPersonRenderEvent.scopeAimProgress(1.0F);
+        stack.pushPose();
+        stack.translate(FirstPersonRenderEvent.SCOPE_ADS_OFFSET_X * aim,
+                FirstPersonRenderEvent.SCOPE_ADS_OFFSET_Y * aim, 0.0F);
+        submitPathOn(stack, illuminatedReticlePath, renderType, light, overlay, 1.0F, collector);
+        stack.popPose();
+    }
+
     /** 直接提交到调用方 collector（第三人称路径）。 */
     private void submitPath(PoseStack stack, List<BedrockPart> path, RenderType renderType,
                             int light, int overlay, float alpha, SubmitNodeCollector collector) {
@@ -389,6 +424,21 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     protected void collectDrawSuppressions(BedrockRenderContext context, List<BedrockPart> sink) {
         if (!context.transformType().firstPerson()) {
             return;
+        }
+        // M133 dev：按骨骼名试抑制（逗号分隔），用于定位「目镜后面那块黑板」到底是哪一节。
+        // 只在 dev 属性存在时生效，产品路径不受影响。
+        String devBones = System.getProperty("tacz.dev.suppressBones");
+        if (devBones != null && !devBones.isBlank()) {
+            for (String raw : devBones.split(",")) {
+                String name = raw.trim();
+                if (name.isEmpty()) {
+                    continue;
+                }
+                ModelRendererWrapper wrapper = modelMap.get(name);
+                if (wrapper != null) {
+                    sink.add(wrapper.getModelRenderer());
+                }
+            }
         }
         if (Boolean.getBoolean("tacz.scopeStencilBody")) {
             // 模板序列打开时 ocular 由 write/mask 段自己处理，不能再抑制

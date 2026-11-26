@@ -309,6 +309,11 @@ neoForge {
                 if (armX != null || armY != null || armZ != null) {
                     systemProperty("tacz.dev.armDiag", "true")
                 }
+                // M133: suppress attachment bones by name (comma separated) to locate which
+                // piece of the scope covers the lens. Dev-only forensic switch.
+                project.findProperty("taczSuppressBones")?.toString()?.let {
+                    systemProperty("tacz.dev.suppressBones", it)
+                }
             }
             // M105: join a running dedicated server (host:port) for the online-chain probe.
             // Singleplayer shares the JVM, so the "client rebuilds its gun-pack cache from
