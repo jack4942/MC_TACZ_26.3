@@ -57,6 +57,12 @@ import java.util.OptionalDouble;
  * 1.21.1 用目镜轮廓裁出的曲面作几何，天然不覆盖圆外；26.3 没有模板轮廓，只能靠这条遮罩
  * 来避免把枪体和周围世界一起刷黑（那正是「满进度开镜枪体完全不在画面里」的一半原因）。
  *
+ * <p><b>M137 目镜筒边环</b>：M136 把镜孔做成居中正圆后，画面里只剩一个悬空的圆 ——
+ * 1.20.1 那圈厚实的黑色筒壁不见了。原因是几何而非着色：全开镜时瞄具 {@code view} 节点
+ * 对齐到相机原点，目镜壳体面片正好落在近裁剪切面上被整块剪掉。眼距（把模型沿视线推远）
+ * 能推回壳体，但同时把整个枪体缩小、且远近随开镜进度漂移。这里改为在同一通道里画一条
+ * <b>与镜孔严格同心的解析环</b>（{@link #RIM_WIDTH_RATIO}），效果等价、参数稳定。
+ *
  * <p>激活条件：本帧由 {@code BedrockAttachmentModel} 登记了镜片配置、玩家正在 ADS、
  * 且 {@code -Dtacz.dev.noLens} 未设置。任何渲染异常只影响镜片，降级为「普通镜筒观感」，
  * 不会中断渲染帧。
@@ -103,7 +109,26 @@ public final class ScopeLensComposite {
             .build();
 
     /** 6 个 vec4：Screen / Lens / Tint / Optical / Vision / Time。std140 下每个 vec4 正好 16 字节。 */
-    private static final int UBO_SIZE = 6 * 16;
+    private static final int UBO_SIZE = 7 * 16;
+
+    /**
+     * M137：目镜筒边环宽度，单位是<b>镜孔半径的比例</b>（不是屏幕比例）。
+     *
+     * <p>0.09 对应半径的 9%：480p（半径约 100px）下约 9px，1080p（半径约 226px）下约 20px，
+     * 与 1.20.1 官方开镜截图里那圈筒壁的占比一致。改这个值不影响镜孔、
+     * 不影响几何剔除半径（那由 {@code radiusY} 决定），只改变环带厚度。
+     * 取值实测见 {@code out/scope-rim-M137.md}（0.055 偏细、0.13 起开始吃掉镜孔）。
+     *
+     * <p>可用 {@code -Dtacz.dev.rimWidth=<比例>} 覆盖（0 表示关掉边环，回退到 M136 观感）。
+     */
+    private static final float RIM_WIDTH_RATIO =
+            Float.parseFloat(System.getProperty("tacz.dev.rimWidth", "0.09"));
+
+    /** M137：筒壁底色（近黑，略偏冷），实际亮度由 shader 按受光方向在 0.62～0.96 间缩放。 */
+    private static final float RIM_R = 0.070f;
+    private static final float RIM_G = 0.072f;
+    private static final float RIM_B = 0.080f;
+
     /** 与 {@code GpuDevice#createBuffer} 的 usage 位一致（沿用 {@code GlobalSettingsUniform} 的值）。 */
     private static final int UBO_USAGE = 136;
 
@@ -264,12 +289,11 @@ public final class ScopeLensComposite {
     }
 
     private static void writeUbo(GpuBuffer ubo, int width, int height, ScopeLensConfig config, boolean thermalReady) {
-        // 屏幕空间的解析椭圆：纵向半径取 0.30，横向按宽高比换算，保证屏幕上是个正圆。
+        // 屏幕空间的解析椭圆：纵向半径取 0.21，横向按宽高比换算，保证屏幕上是个正圆。
         //
-        // M136：从 0.48 收到 0.30。0.48 的圆直径占屏幕高度 96%，几乎吃掉整屏 ——
-        // 枪体、镜筒全都落在圆内，逐像素剔除后画面里什么也不剩，也就谈不上
-        // 「目镜板剩下的一圈黑边」。0.30 对应直径 60% 屏高，与 1.20.1 官方开镜截图
-        // 里镜孔占比一致，同时把枪体/镜身留在圆外成为可见的边环。
+        // 0.48（M136 首选）的圆直径占屏幕高度 96%，几乎吃掉整屏 —— 枪体、镜筒全都落在
+        // 圆内，逐像素剔除后画面里什么也不剩；0.30 仍把镜身剔光。收到 0.21 后，
+        // 镜孔约占 42% 屏高，与 1.20.1 官方开镜截图的镜孔占比一致，枪体留在圆外。
         // 改这里必须同步 ScopeClipRenderTypes#HOLE_RADIUS_NDC（= radiusY * 2）。
         float radiusY = 0.21f;
         float radiusX = radiusY * (float) height / (float) width;
@@ -293,6 +317,8 @@ public final class ScopeLensComposite {
                     .putVec4(config.getVignetteWidth(), visionMode,
                             config.getVisionGain(), config.getVisionNoise())
                     .putVec4(sensorTime, thermalReady ? 1.0f : 0.0f, 0.0f, 0.0f)
+                    // M137：目镜筒边环（宽度按半径比例，rgb 为环底色）。
+                    .putVec4(RIM_WIDTH_RATIO, RIM_R, RIM_G, RIM_B)
                     .get();
             RenderSystem.getDevice().createCommandEncoder().writeToBuffer(ubo.slice(), data);
         }

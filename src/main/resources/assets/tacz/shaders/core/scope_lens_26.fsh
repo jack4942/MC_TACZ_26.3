@@ -20,7 +20,8 @@ layout(std140) uniform ScopeLens {
     vec4 Tint;     // rgb, strength
     vec4 Optical;  // distortion, aberration, edgeWidth, vignetteStrength
     vec4 Vision;   // vignetteWidth, visionMode, visionGain, visionNoise
-    vec4 Time;     // sensorTime, unused x3
+    vec4 Time;     // sensorTime, thermalReady, unused x2
+    vec4 Rim;      // ringWidth(半径比例), rgb(环底色)
 } lens;
 
 layout(location = 0) in vec2 texCoord;
@@ -130,5 +131,26 @@ void main() {
     // 1 像素级羽化，避免硬切边出现锯齿。
     float feather = max(2.0 * lens.Screen.w / max(lens.Lens.w, 0.00001), 0.0001);
     float inside = clamp((1.0 - radial) / feather, 0.0, 1.0);
-    fragColor = vec4(mix(plain, color * (1.0 - edge), inside), 1.0);
+
+    // M137：目镜筒边环。
+    //
+    // 1.20.1 的那圈黑边是「几何」：目镜壳体的面片正对相机，模板序列把镜孔从壳体里
+    // 挖掉，剩下的环自然是「筒壁」。26.3 没有模板序列（M121 起关闭），M136 改用逐像素
+    // 圆剔除代替，但壳体面片在全开镜时正好落在相机原点 = 近裁剪切面上，被 GPU 整块剪掉，
+    // 于是只剩一个悬空的圆，没有筒。眼距（把模型沿视线推远）能把它推回可见区，但代价是
+    // 整个枪体同时变小、且远近随开镜进度变化，观感不稳。
+    //
+    // 这里改用解析环：与镜孔严格同心、宽度按半径比例（随分辨率/窗口自适应），
+    // 内外缘各一级羽化。等价于把 1.20.1 的筒壁近似成一条环带 —— 视觉上就是原版那圈
+    // 黑边。Rim.x=0 时整段失效（回退到 M136 的「悬空圆」观感）。
+    float rimWidth = max(lens.Rim.x, 0.0);
+    float softRim = clamp((1.0 + rimWidth - radial) / (feather * 2.0), 0.0, 1.0);
+    float ringMask = clamp(softRim - inside, 0.0, 1.0);
+    // 筒壁的受光：上沿亮、下沿暗，模拟顶光擦过金属环口。
+    float up = clamp(-relative.y / max(lens.Lens.w, 0.00001), -1.0, 1.0);
+    vec3 rimColor = lens.Rim.yzw * (0.62 + 0.34 * max(up, 0.0));
+
+    vec3 result = mix(plain, rimColor, ringMask);
+    result = mix(result, color * (1.0 - edge), inside);
+    fragColor = vec4(result, 1.0);
 }
