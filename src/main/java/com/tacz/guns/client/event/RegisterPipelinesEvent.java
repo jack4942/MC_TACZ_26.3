@@ -5,6 +5,7 @@ import com.tacz.guns.GunMod;
 import com.tacz.guns.client.model.functional.BeamRenderer;
 import com.tacz.guns.client.model.functional.RangefinderImpactPredictionRender;
 import com.tacz.guns.client.renderer.block.DisplayGunRenderType;
+import com.tacz.guns.client.renderer.scope.ScopeClipRenderTypes;
 import com.tacz.guns.client.renderer.scope.ScopeLensComposite;
 import com.tacz.guns.client.renderer.scope.ScopeRenderTypes;
 import net.neoforged.api.distmarker.Dist;
@@ -37,5 +38,7 @@ public final class RegisterPipelinesEvent {
         event.registerPipeline(SnowStormParticle.ADDITIVE_PARTICLE_PIPELINE);
         // M67：瞄准镜片全屏合成（core/screenquad + 自定义 GLSL 330 片元 + std140 UBO）
         event.registerPipeline(ScopeLensComposite.LENS_PIPELINE);
+        // M136：开镜时的镜孔挖空（实体管线 + 逐像素圆剔除，替代 1.20.1 的模板序列）
+        event.registerPipeline(ScopeClipRenderTypes.CLIP_PIPELINE);
     }
 }

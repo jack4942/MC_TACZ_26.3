@@ -264,8 +264,14 @@ public final class ScopeLensComposite {
     }
 
     private static void writeUbo(GpuBuffer ubo, int width, int height, ScopeLensConfig config, boolean thermalReady) {
-        // 屏幕空间的解析椭圆：纵向半径取 0.48，横向按宽高比换算，保证屏幕上是个正圆。
-        float radiusY = 0.48f;
+        // 屏幕空间的解析椭圆：纵向半径取 0.30，横向按宽高比换算，保证屏幕上是个正圆。
+        //
+        // M136：从 0.48 收到 0.30。0.48 的圆直径占屏幕高度 96%，几乎吃掉整屏 ——
+        // 枪体、镜筒全都落在圆内，逐像素剔除后画面里什么也不剩，也就谈不上
+        // 「目镜板剩下的一圈黑边」。0.30 对应直径 60% 屏高，与 1.20.1 官方开镜截图
+        // 里镜孔占比一致，同时把枪体/镜身留在圆外成为可见的边环。
+        // 改这里必须同步 ScopeClipRenderTypes#HOLE_RADIUS_NDC（= radiusY * 2）。
+        float radiusY = 0.21f;
         float radiusX = radiusY * (float) height / (float) width;
         int tint = config.getTint();
         float r = ((tint >> 16) & 0xFF) / 255.0f;

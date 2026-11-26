@@ -244,6 +244,12 @@ public class FirstPersonRenderEvent {
         // 超过 2.5 倍镜 26.4° 的横向半视场，整把枪必然出画（用户反馈「满进度开镜
         // 枪体完全不在画面里」）；收到 22.6° 后镜筒前端仍落在镜孔圆（±14.4°）之外
         // 不会挡视线，同时枪体与瞄具外壳重新出现在画面右下角。
+        //
+        // M136：偏移在 M136 归零。M130–M135 这条偏移的本质是「用姿态绕开遮挡」，
+        // 代价是镜片合成通道那个屏幕居中的解析圆与真正的目镜错开 —— 官方 1.20.1
+        // 开镜截图里，目镜口径是<b>正对屏幕中心</b>的、外面还有一圈黑色边环；
+        // 偏移版永远做不出这个结构。M136 改为按原版机制把镜孔内的几何剔除
+        // （见 {@code ScopeClipRenderTypes}），中心姿态不再需要偏移，遮挡由剔除解决。
         if (hasRealScope(stack) && !DEV_ARM_X_SET && !DEV_ARM_Y_SET) {
             float aim = scopeAimProgress(partialTick);
             x = SCOPE_ADS_OFFSET_X * aim;
@@ -253,18 +259,39 @@ public class FirstPersonRenderEvent {
     }
 
     /**
-     * M130 / M133 / M135：真瞄具在<b>满进度</b>开镜时用的基准偏移。
+     * M130 / M133 / M135 / M136：真瞄具在<b>满进度</b>开镜时用的基准偏移。
      *
      * <p>M130 引入它把镜筒前端推出视野（模板序列关闭后镜筒会挡住镜片）；M133 让它随
-     * 开镜进度线性引入，腰射恢复 M129 的居中基准；M135 把数值收到「镜筒出镜孔、
-     * 枪体仍在画面内」的窗口（见 {@code applyVanillaItemArmTransform} 里的角度推算）。
+     * 开镜进度线性引入；M135 把数值收到「镜筒出镜孔、枪体仍在画面内」的窗口。
      *
-     * <p>{@code BedrockAttachmentModel} 提交瞄准镜准星时要按同一数值反向抵消 ——
-     * 开镜满进度时原版准心会被 {@code RenderCrosshairEvent} 隐藏，准星必须落在弹道上。
-     * 所以这两个常量是「第一人称真瞄具姿态」的唯一事实源，改这里就够了。
+     * <p><b>M136 起归零。</b>开镜时镜孔内的几何已被逐像素剔除
+     * （{@link com.tacz.guns.client.renderer.scope.ScopeClipRenderTypes}），
+     * 目镜可以正对屏幕中心，不再需要用姿态把镜筒推开 —— 而且只有居中，
+     * 目镜边缘才会与镜片合成通道的解析圆重合，形成原版那圈黑边环。
+     *
+     * <p>常量与补偿逻辑保留：{@code BedrockAttachmentModel} 提交镜内准星时按同一数值
+     * 反向抵消，将来若再次需要偏移，改这里一处即可两处同步。
      */
-    public static final float SCOPE_ADS_OFFSET_X = 0.28F;
-    public static final float SCOPE_ADS_OFFSET_Y = -0.26F;
+    public static final float SCOPE_ADS_OFFSET_X = 0.0F;
+    public static final float SCOPE_ADS_OFFSET_Y = 0.0F;
+
+    /**
+     * M136：本帧是否该执行「镜孔挖空」。
+     *
+     * <p>条件与镜片合成通道的门禁同源（装了真瞄具 + 正在开镜），但用连续的
+     * {@link #scopeAimProgress} 判定而不是 {@code isAim()}：几何剔除是逐像素的，
+     * 圆一旦出现就是满口径，用二值门禁会让镜筒在开镜动画第一帧整块消失，
+     * 观感上像掉帧。用一个极小的进度阈值，让剔除与镜片合成在同一帧开始。
+     */
+    public static boolean isScopeHoleActive(ItemStack stack) {
+        if (Boolean.getBoolean("tacz.dev.noScopeHole")) {
+            return false;
+        }
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        return hasRealScope(stack) && scopeAimProgress(1.0F) > 0.02F;
+    }
 
     /** 当前开镜进度（0=腰射，1=完全开镜）。供姿态与准星共用，避免两处取值不一致。 */
     public static float scopeAimProgress(float partialTick) {
@@ -277,7 +304,7 @@ public class FirstPersonRenderEvent {
     }
 
     /** 主手是否装了真瞄具（而非机瞄 / 红点镜）。 */
-    private static boolean hasRealScope(ItemStack stack) {
+    public static boolean hasRealScope(ItemStack stack) {
         if (!(stack.getItem() instanceof IGun gun)) {
             return false;
         }

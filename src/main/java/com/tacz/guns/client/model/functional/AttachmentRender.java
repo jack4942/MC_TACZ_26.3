@@ -8,9 +8,11 @@ import com.tacz.guns.client.model.BedrockAttachmentModel;
 import com.tacz.guns.client.model.BedrockGunModel;
 import com.tacz.guns.client.model.IFunctionalRenderer;
 import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
+import com.tacz.guns.client.event.FirstPersonRenderEvent;
 import com.tacz.guns.client.renderer.item.AttachmentItemRenderer;
 import com.tacz.guns.client.renderer.item.ItemPreviewRenderContext;
 import com.tacz.guns.client.resource.index.ClientAttachmentVariantIndex;
+import com.tacz.guns.client.renderer.scope.ScopeClipRenderTypes;
 import com.tacz.guns.client.resource.index.ClientSlotAdapterIndex;
 import com.tacz.guns.util.RenderDistance;
 import com.tacz.guns.util.SlotAdapterHelper;
@@ -92,7 +94,7 @@ public class AttachmentRender implements IFunctionalRenderer {
                         texture = lodModel.getRight();
                     }
                     float alpha = ItemPreviewRenderContext.alpha();
-                    RenderType renderType = ItemPreviewRenderContext.isPreview() ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityCutout(texture);
+                    RenderType renderType = attachmentRenderType(texture, gunItem, transformType);
                     model.submit(attachmentItem, gunItem, poseStack, transformType, renderType, light, overlay, alpha, collector);
                 }
             }, () -> {
@@ -103,6 +105,23 @@ public class AttachmentRender implements IFunctionalRenderer {
                         AttachmentItemRenderer.SLOT_ATTACHMENT_MODEL.render(BedrockRenderContext.newStack(pose), buffer, light, overlay));
             });
         }
+    }
+
+
+    /**
+     * M136：附件（瞄具）的第一人称渲染类型。
+     *
+     * <p>开镜时必须和枪体走同一套「镜孔挖空」类型：目镜板要被剔除出圆内，
+     * 剩下的部分才是原版那圈黑边环；镜筒、镜身也一样。预览 / 第三人称不受影响。
+     */
+    private static RenderType attachmentRenderType(Identifier texture, ItemStack gunItem, ItemDisplayContext ctx) {
+        if (ItemPreviewRenderContext.isPreview()) {
+            return RenderTypes.entityTranslucent(texture);
+        }
+        if (ctx.firstPerson() && FirstPersonRenderEvent.isScopeHoleActive(gunItem)) {
+            return ScopeClipRenderTypes.clipped(texture);
+        }
+        return RenderTypes.entityCutout(texture);
     }
 
     private static ClientSlotAdapterIndex getSlotAdapter(ItemStack gunItem, AttachmentType type, Identifier attachmentId) {
@@ -117,7 +136,7 @@ public class AttachmentRender implements IFunctionalRenderer {
             return;
         }
         float alpha = ItemPreviewRenderContext.alpha();
-        RenderType renderType = ItemPreviewRenderContext.isPreview() ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityCutout(texture);
+        RenderType renderType = attachmentRenderType(texture, gunItem, transformType);
         model.submit(ItemStack.EMPTY, gunItem, poseStack, transformType, renderType, light, overlay, alpha, collector);
     }
 
@@ -134,7 +153,7 @@ public class AttachmentRender implements IFunctionalRenderer {
             return;
         }
         float alpha = ItemPreviewRenderContext.alpha();
-        RenderType renderType = ItemPreviewRenderContext.isPreview() ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityCutout(texture);
+        RenderType renderType = attachmentRenderType(texture, gunItem, transformType);
         model.submit(attachmentItem, gunItem, poseStack, transformType, renderType, light, overlay, alpha, collector);
     }
 

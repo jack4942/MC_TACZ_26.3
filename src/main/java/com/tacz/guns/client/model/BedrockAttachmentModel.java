@@ -10,6 +10,7 @@ import com.tacz.guns.client.model.bedrock.ModelRendererWrapper;
 import com.tacz.guns.client.model.functional.BeamRenderer;
 import com.tacz.guns.client.model.functional.RangefinderImpactPredictionRender;
 import com.tacz.guns.client.model.functional.TextShowRender;
+import com.tacz.guns.client.renderer.scope.ScopeClipRenderTypes;
 import com.tacz.guns.client.renderer.scope.ScopeLensComposite;
 import com.tacz.guns.client.renderer.scope.ScopePass;
 import com.tacz.guns.client.renderer.scope.ScopeRenderTypes;
@@ -446,11 +447,14 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     private void submitScopeReticle(PoseStack stack, RenderType renderType, int light, int overlay,
                                     SubmitNodeCollector collector) {
         float aim = FirstPersonRenderEvent.scopeAimProgress(1.0F);
+        // M136：分划本来就该画在镜孔圆内，必须换回未剔除的类型 —— 否则它会跟着
+        // 枪体一起被 gun_clip 剔掉，M133/M134 补回来的瞄点会整块消失。
+        RenderType reticleType = ScopeClipRenderTypes.unclipped(renderType);
         stack.pushPose();
         stack.translate(FirstPersonRenderEvent.SCOPE_ADS_OFFSET_X * aim,
                 FirstPersonRenderEvent.SCOPE_ADS_OFFSET_Y * aim, 0.0F);
         for (List<BedrockPart> path : illuminatedReticlePaths) {
-            submitPathOn(stack, path, renderType, light, overlay, 1.0F, collector);
+            submitPathOn(stack, path, reticleType, light, overlay, 1.0F, collector);
         }
         stack.popPose();
     }
@@ -513,6 +517,12 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             return;
         }
         if (!isScope && !isSight) {
+            return;
+        }
+        // M136：开镜时目镜板必须留下 —— 镜孔圆内的部分被 gun_clip 剔掉后，
+        // 剩下的正是 1.20.1 那圈黑色镜筒边环。腰射 / 机瞄仍按 M132 的结论抑制，
+        // 保持「不开镜时镜片透光」的观感。
+        if (isScope && FirstPersonRenderEvent.isScopeHoleActive(currentGunItem)) {
             return;
         }
         for (List<BedrockPart> path : ocularNodePaths) {

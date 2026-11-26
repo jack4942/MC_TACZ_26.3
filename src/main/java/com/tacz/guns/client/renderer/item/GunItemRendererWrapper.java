@@ -14,6 +14,7 @@ import com.tacz.guns.client.animation.screen.RefitTransform;
 import com.tacz.guns.client.animation.statemachine.GunAnimationConstant;
 import com.tacz.guns.client.animation.statemachine.GunAnimationStateContext;
 import com.tacz.guns.client.event.CameraSetupEvent;
+import com.tacz.guns.client.event.FirstPersonRenderEvent;
 import com.tacz.guns.client.event.FirstPersonRenderGunEvent;
 import com.tacz.guns.client.model.BedrockGunModel;
 import com.tacz.guns.client.model.SlotModel;
@@ -21,6 +22,7 @@ import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.model.functional.MuzzleFlashRender;
 import com.tacz.guns.client.model.functional.ShellRender;
 import com.tacz.guns.client.particle.MuzzleParticleManager;
+import com.tacz.guns.client.renderer.scope.ScopeClipRenderTypes;
 import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.util.FirstPersonRenderMath;
 import com.tacz.guns.client.util.ItemSlotGeometry;
@@ -399,6 +401,12 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             RenderType renderType = display.enablesTransparency()
                     ? RenderTypes.entityTranslucent(display.getModelTexture())
                     : RenderTypes.entityCutout(display.getModelTexture());
+            // M136：开镜时枪体改走「镜孔挖空」类型。这里是第一人称枪体真正提交的地方
+            // （{@code AnimateGeoItemRenderer#getRenderType} 只覆盖另一条渲染路径），
+            // 落在镜孔圆内的几何被逐像素丢弃后，剩下的目镜板就是原版那圈黑边环。
+            if (!display.enablesTransparency() && FirstPersonRenderEvent.isScopeHoleActive(stack)) {
+                renderType = ScopeClipRenderTypes.clipped(display.getModelTexture());
+            }
             int modelLight = MuzzleParticleManager.getFirstPersonModelLight(stack, light);
             gunModel.submit(poseStack, stack, ctx, renderType, modelLight, OverlayTexture.NO_OVERLAY, collector);
             // 缓存枪口位置，为第一人称曳光弹渲染作准备

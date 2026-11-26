@@ -11,8 +11,10 @@ import com.tacz.guns.api.client.event.BeforeRenderHandEvent;
 import com.tacz.guns.api.item.IAnimationItem;
 import com.tacz.guns.client.animation.statemachine.GunAnimationConstant;
 import com.tacz.guns.client.animation.statemachine.ItemAnimationStateContext;
+import com.tacz.guns.client.event.FirstPersonRenderEvent;
 import com.tacz.guns.client.model.BedrockAnimatedModel;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
+import com.tacz.guns.client.renderer.scope.ScopeClipRenderTypes;
 import com.tacz.guns.client.sound.SoundPlayManager;
 import com.tacz.guns.util.math.MathUtil;
 import com.tacz.guns.util.time.GunTime;
@@ -79,7 +81,14 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
     }
 
     public RenderType getRenderType(ItemStack stack) {
-        return RenderTypes.entityCutout(getTextureLocation(stack));
+        Identifier texture = getTextureLocation(stack);
+        // M136：开镜时枪体走「镜孔挖空」类型 —— 落在镜孔圆内的几何整块 discard，
+        // 否则枪身与镜筒会把镜片合成通道填上的远景再盖住（那正是 M130 用姿态偏移
+        // 绕开的问题）。只有本方法（第一人称路径）会命中这个分支。
+        if (FirstPersonRenderEvent.isScopeHoleActive(stack)) {
+            return ScopeClipRenderTypes.clipped(texture);
+        }
+        return RenderTypes.entityCutout(texture);
     }
 
     public boolean needReInit(ItemStack stack) {
