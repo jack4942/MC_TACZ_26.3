@@ -121,5 +121,14 @@ void main() {
             color = ironbow(heat);              // 铁红
         }
     }
-    fragColor = vec4(color * (1.0 - edge), 1.0);
+    // M135：本通道是一条全屏三角形，但镜片效果只该落在解析圆内。
+    // 1.21.1 用目镜轮廓裁出的曲面作几何，天然不覆盖圆外；26.3 退化成解析椭圆后，
+    // 若直接整屏写 alpha=1 的黑色（vignette_strength=1 时 edge 在圆外恒为 1），
+    // 会把枪体、周围世界一起刷黑——这正是「满进度开镜枪体完全不在画面里」的真因。
+    // 所以圆外改为回写未畸变的原画面，效果等价于「只在圆内生效」。
+    vec3 plain = texture(InSampler, clampUv(uv)).rgb;
+    // 1 像素级羽化，避免硬切边出现锯齿。
+    float feather = max(2.0 * lens.Screen.w / max(lens.Lens.w, 0.00001), 0.0001);
+    float inside = clamp((1.0 - radial) / feather, 0.0, 1.0);
+    fragColor = vec4(mix(plain, color * (1.0 - edge), inside), 1.0);
 }

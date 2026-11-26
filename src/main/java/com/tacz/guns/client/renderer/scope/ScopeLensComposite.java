@@ -52,6 +52,11 @@ import java.util.OptionalDouble;
  * <b>尚未实现（A4）</b>：模板轮廓解析、热成像目镜（需要额外的实体重绘 target 与第二个 sampler）、
  * 多目镜分层合成。这些在 {@code out/scope-lens-composite-M67.md} 里逐条列明。
  *
+ * <p><b>M135 边界</b>：本通道是一条全屏三角形（{@code pass.draw(3, 1, 0, 0)}），但镜片效果必须
+ * 只落在解析圆内 —— 圆外回写未畸变的原画面，详见 {@code scope_lens_26.fsh} 的 {@code inside}。
+ * 1.21.1 用目镜轮廓裁出的曲面作几何，天然不覆盖圆外；26.3 没有模板轮廓，只能靠这条遮罩
+ * 来避免把枪体和周围世界一起刷黑（那正是「满进度开镜枪体完全不在画面里」的一半原因）。
+ *
  * <p>激活条件：本帧由 {@code BedrockAttachmentModel} 登记了镜片配置、玩家正在 ADS、
  * 且 {@code -Dtacz.dev.noLens} 未设置。任何渲染异常只影响镜片，降级为「普通镜筒观感」，
  * 不会中断渲染帧。

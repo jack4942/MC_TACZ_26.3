@@ -238,7 +238,12 @@ public class FirstPersonRenderEvent {
         //
         // M133：这个偏移原先不分状态地常开，于是「装了瞄准镜的枪」腰射又回到 M129
         // 修掉的偏右下、偏小。改为按开镜进度线性引入：腰射严格居中（与机瞄一致），
-        // 满进度时与 M130 的取值完全相同（镜筒照旧退出视野），中间是平滑推移。
+        // 满进度时用 {@link #SCOPE_ADS_OFFSET_X} / Y，中间是平滑推移。
+        //
+        // M135：偏移从 0.56/-0.52 收到 0.28/-0.26。原值把镜筒推到 37.9°，
+        // 超过 2.5 倍镜 26.4° 的横向半视场，整把枪必然出画（用户反馈「满进度开镜
+        // 枪体完全不在画面里」）；收到 22.6° 后镜筒前端仍落在镜孔圆（±14.4°）之外
+        // 不会挡视线，同时枪体与瞄具外壳重新出现在画面右下角。
         if (hasRealScope(stack) && !DEV_ARM_X_SET && !DEV_ARM_Y_SET) {
             float aim = scopeAimProgress(partialTick);
             x = SCOPE_ADS_OFFSET_X * aim;
@@ -248,17 +253,18 @@ public class FirstPersonRenderEvent {
     }
 
     /**
-     * M130 / M133：真瞄具在<b>满进度</b>开镜时用的基准偏移。
+     * M130 / M133 / M135：真瞄具在<b>满进度</b>开镜时用的基准偏移。
      *
      * <p>M130 引入它把镜筒前端推出视野（模板序列关闭后镜筒会挡住镜片）；M133 让它随
-     * 开镜进度线性引入，腰射恢复 M129 的居中基准。
+     * 开镜进度线性引入，腰射恢复 M129 的居中基准；M135 把数值收到「镜筒出镜孔、
+     * 枪体仍在画面内」的窗口（见 {@code applyVanillaItemArmTransform} 里的角度推算）。
      *
      * <p>{@code BedrockAttachmentModel} 提交瞄准镜准星时要按同一数值反向抵消 ——
      * 开镜满进度时原版准心会被 {@code RenderCrosshairEvent} 隐藏，准星必须落在弹道上。
      * 所以这两个常量是「第一人称真瞄具姿态」的唯一事实源，改这里就够了。
      */
-    public static final float SCOPE_ADS_OFFSET_X = 0.56F;
-    public static final float SCOPE_ADS_OFFSET_Y = -0.52F;
+    public static final float SCOPE_ADS_OFFSET_X = 0.28F;
+    public static final float SCOPE_ADS_OFFSET_Y = -0.26F;
 
     /** 当前开镜进度（0=腰射，1=完全开镜）。供姿态与准星共用，避免两处取值不一致。 */
     public static float scopeAimProgress(float partialTick) {
