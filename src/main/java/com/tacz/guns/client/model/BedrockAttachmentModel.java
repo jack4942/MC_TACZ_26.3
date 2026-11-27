@@ -2,8 +2,6 @@ package com.tacz.guns.client.model;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.tacz.guns.client.event.FirstPersonRenderEvent;
-import com.tacz.guns.client.model.bedrock.BedrockCube;
-import com.tacz.guns.client.model.bedrock.BedrockCubeBox;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
 import com.tacz.guns.client.model.bedrock.ModelRendererWrapper;
@@ -123,20 +121,15 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
 
         scopeBodyPath = getPath(modelMap.get(SCOPE_BODY_NODE));
         ocularRingPath = getPath(modelMap.get(OCULAR_RING_NODE));
-        // M134：先按名字解析照明分划；没有照明分划的镜子（98k / aug_default 等）如果
-        // division 里没有超大遮黑板，就退回整棵 division 当作准星，否则宁可不画。
+        // M134：先按名字解析照明分划（摆在「无穷远」的照明层）。
+        //
+        // M140：这里不再把 division 塞进 illuminatedReticlePaths。以前只有「整块提交」
+        // 一条路，所以得靠 DIVISION_PLATE_LIMIT=40 挡住那些 96～250 单位宽的板子 ——
+        // 代价是 1866 4x / 1873 6x / Retro 2x 这类镜子连准星一起被挡掉，退化成
+        // lens_illuminated 那点辉光。现在有「只保留圆内」的管线，division 可以像
+        // 1.20.1 的模板那样被裁进眼框，尺寸不再是问题，改由 submitScopeReticle 兜底。
         illuminatedReticlePaths = resolveIlluminatedReticles();
-        if (illuminatedReticlePaths.isEmpty()) {
-            for (List<BedrockPart> divisionPath : divisionNodePaths) {
-                if (maxCubeExtent(divisionPath.get(divisionPath.size() - 1)) <= DIVISION_PLATE_LIMIT) {
-                    illuminatedReticlePaths.add(divisionPath);
-                }
-            }
-        }
     }
-
-    /** 超过这个尺寸（模型单位）的 cube 视为「镜外遮黑板」，不能当准星画。 */
-    private static final float DIVISION_PLATE_LIMIT = 40.0F;
 
     /**
      * M138：分划面到镜体原点的最小距离（模型单位，1 格 = 16）。
@@ -190,9 +183,12 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     /**
      * M138：只留下真正摆在远处的分划面，滤掉镜体自身的发光件（导光管 / 镜片辉光 / 外罩）。
      *
-     * <p>判据见 {@link #RETICLE_MIN_DISTANCE}。**兜底**：若一个都没过门槛（1866 4x、1873 6x、
-     * AUG 这些镜子的 {@code lens_illuminated} 就是它们唯一的「分划」），原样返回 —— 宁可
-     * 保留现状，也不能让这些镜子开镜后没有瞄点。
+     * <p>判据见 {@link #RETICLE_MIN_DISTANCE}。
+     *
+     * <p><b>M140 去掉了「一个都不过就原样返回」的兜底</b>：那条兜底会让 1866 4x / 1873 6x /
+     * AUG 把 {@code lens_illuminated}（镜片辉光）当准星画 —— 玩家看到一团光，没有瞄点。
+     * 现在返回空即表示「这面镜子没有照明分划」，由 {@code submitScopeReticle} 退回
+     * {@code division} 板并裁进镜孔，那才是 1.20.1 的做法。
      */
     private static List<List<BedrockPart>> filterByReticleDistance(List<List<BedrockPart>> candidates) {
         List<List<BedrockPart>> far = new ArrayList<>();
@@ -206,22 +202,7 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
                 far.add(path);
             }
         }
-        return far.isEmpty() ? candidates : far;
-    }
-
-    /** 该骨骼子树里最大的一边（模型单位），用来判断分划里是否夹着整屏遮黑板。 */
-    private static float maxCubeExtent(BedrockPart part) {
-        float max = 0.0F;
-        for (BedrockCube cube : part.cubes) {
-            if (cube instanceof BedrockCubeBox box) {
-                max = Math.max(max, Math.max(box.maxX - box.minX,
-                        Math.max(box.maxY - box.minY, box.maxZ - box.minZ)));
-            }
-        }
-        for (BedrockPart child : part.children) {
-            max = Math.max(max, maxCubeExtent(child));
-        }
-        return max;
+        return far;
     }
 
     @Nullable
@@ -329,10 +310,11 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             // 裁在目镜之外；模板关闭后整块提交会让满屏变黑星，见 M133 实测。
             if (firstPerson && isSight) {
                 submitDivision(matrixStack, renderType, light, overlay, collector);
-            } else if (firstPerson && isScope && !illuminatedReticlePaths.isEmpty()) {
-                // M133/M134：瞄准镜走「只画照明分划 + 抵消第一人称基准偏移」这条路。
+            } else if (firstPerson && isScope) {
+                // M133/M134：瞄准镜走「只画分划 + 抵消第一人称基准偏移」这条路。
                 // 开镜满进度时原版准心会被 RenderCrosshairEvent 隐藏，若这里不画，
                 // 玩家在镜里没有任何瞄点。
+                // M140：不再要求「必须有照明分划」—— 没有的就退回 division 板（见方法内）。
                 submitScopeReticle(matrixStack, renderType, light, overlay, collector);
             }
         }
@@ -490,14 +472,26 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     private void submitScopeReticle(PoseStack stack, RenderType renderType, int light, int overlay,
                                     SubmitNodeCollector collector) {
         float aim = FirstPersonRenderEvent.scopeAimProgress(1.0F);
-        // M136：分划本来就该画在镜孔圆内，必须换回未剔除的类型 —— 否则它会跟着
-        // 枪体一起被 gun_clip 剔掉，M133/M134 补回来的瞄点会整块消失。
-        RenderType reticleType = ScopeClipRenderTypes.unclipped(renderType);
         stack.pushPose();
         stack.translate(FirstPersonRenderEvent.SCOPE_ADS_OFFSET_X * aim,
                 FirstPersonRenderEvent.SCOPE_ADS_OFFSET_Y * aim, 0.0F);
-        for (List<BedrockPart> path : illuminatedReticlePaths) {
-            submitPathOn(stack, path, reticleType, light, overlay, 1.0F, collector);
+        if (!illuminatedReticlePaths.isEmpty()) {
+            // M136：照明分划只有几单位宽、摆在「无穷远」，既不糊屏也不需要裁。
+            // 必须换回未剔除的类型，否则它会跟着枪体一起被 gun_clip 剔掉。
+            RenderType reticleType = ScopeClipRenderTypes.unclipped(renderType);
+            for (List<BedrockPart> path : illuminatedReticlePaths) {
+                submitPathOn(stack, path, reticleType, light, overlay, 1.0F, collector);
+            }
+        } else if (FirstPersonRenderEvent.isScopeHoleActive(currentGunItem)) {
+            // M140：没有照明分划的描准镜退回 division 板。它动辄 96～250 单位宽，
+            // 原版靠模板裁进眼框；这里用「只保留圆内」的管线裁出同一个形状。
+            // 少了这一步，1866 4x / 1873 6x / Retro 2x 只能拿镜片辉光当准星。
+            //
+            // 只在镜孔激活（真开镜）时画：division 板比屏幕还大，腰射时整块提交会糊住视野。
+            RenderType divisionType = ScopeClipRenderTypes.insideOf(renderType);
+            for (List<BedrockPart> path : divisionNodePaths) {
+                submitPathOn(stack, path, divisionType, light, overlay, 1.0F, collector);
+            }
         }
         stack.popPose();
     }

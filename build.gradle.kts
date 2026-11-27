@@ -163,6 +163,15 @@ neoForge {
                 val probeGun = project.findProperty("taczGunId")?.toString()
                 if (probeScope != null) systemProperty("tacz.dev.scopeId", probeScope)
                 if (probeGun != null) systemProperty("tacz.dev.gunId", probeGun)
+                // M140: gate for the scope-hole A/B. With it on, the first-person gun keeps its
+                // geometry (no hole cut) and the division-plate fallback is skipped — i.e. the
+                // pre-M140 look, useful when comparing one lens against another.
+                if (project.findProperty("taczNoScopeHole")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.noScopeHole", "true")
+                }
+                if (project.findProperty("taczNoHandRender")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.noHandRender", "true")
+                }
                 // M130: re-enable the ordered stencil segments that carve the ocular
                 // out of the scope body (off since M121).
                 if (project.findProperty("taczScopeStencil")?.toString()?.toBoolean() == true) {

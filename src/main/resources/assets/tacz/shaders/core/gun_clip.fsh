@@ -11,8 +11,11 @@
 // 26.3 的模板序列从 M121 起默认关闭，本移植改用几何剔除来等价：开镜时把落在
 // 镜孔圆内的枪体/镜身几何整块 discard 掉，剩下的目镜板自然成为那圈黑边环。
 // 圆的参数与镜片合成通道（assets/tacz/shaders/core/scope_lens_26.fsh 的
-// Lens.zw = uv 空间半径 0.48）保持同一份，换算到 NDC 就是 0.96。
+// Lens.zw = uv 空间半径 0.21）保持同一份，换算到 NDC 就是 0.42。
 // 宽高比从 ProjMat 反推，不依赖屏幕尺寸 uniform。
+//
+// M140：同一份着色器加 TACZ_CLIP_INSIDE 定义后语义反转为「只保留圆内」，
+// 给分划板用 —— 那就是 1.20.1 模板序列对 division 做的事。
 
 #include <minecraft:fog.glsl>
 #include <minecraft:dynamictransforms.glsl>
@@ -52,7 +55,7 @@ layout(location = 6) in vec2 texCoord0;
 #ifdef GLINT
 layout(location = 7) in vec2 texCoordGlint;
 #endif
-layout(location = 8) in vec2 vNdc;
+layout(location = 8) in vec4 vClipPos;
 
 #ifndef OIT_ALPHA_ONLY
 layout(location = 0) out vec4 fragColor;
@@ -84,12 +87,26 @@ vec4 calculateFinalColor(vec4 color) {
 }
 
 void main() {
-    // M136：镜孔圆内整块剔除。0.42 = 0.21(uv 半径) * 2(uv→NDC)；
-    // x 方向乘宽高比，把 NDC 的椭圆还原成屏幕上的正圆。
+    // 0.42 = 0.21(uv 半径) * 2(uv→NDC)；x 方向乘宽高比，把 NDC 的椭圆还原成屏幕上的正圆。
+    // M140：NDC 在片元里由裁剪空间坐标除 w 得到 —— 见 gun_clip.vsh 顶部关于
+    // 「比值不能插值」的说明。近裁剪保证 w > 0，但仍加个下限防 0 除。
     float clipAspect = ProjMat[1][1] / max(abs(ProjMat[0][0]), 1e-6);
-    if (length(vec2(vNdc.x * clipAspect, vNdc.y)) < 0.42) {
+    vec2 clipNdc = vClipPos.xy / max(vClipPos.w, 1e-6);
+    float clipRadius = length(vec2(clipNdc.x * clipAspect, clipNdc.y));
+#ifdef TACZ_CLIP_INSIDE
+    // M140：圆内保留。分划板（1.20.1 的 division，整块 96～250 单位宽）走这一条 ——
+    // 原版靠模板把它裁进眼框，这里用同一个解析圆裁出同样的形状。
+    // 少了这一条，分划板要么整块糊满屏幕，要么被尺寸上限整个挡掉 ——
+    // 1866 4x / 1873 6x / Retro 2x 就是后者，开镜只剩一片镜片辉光。
+    if (clipRadius >= 0.42) {
         discard;
     }
+#else
+    // M136：镜孔圆内整块剔除（枪体 / 镜身用）。
+    if (clipRadius < 0.42) {
+        discard;
+    }
+#endif
 
     vec4 color = texture(Sampler0, texCoord0);
 

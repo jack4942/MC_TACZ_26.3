@@ -2,8 +2,13 @@
 #extension GL_ARB_separate_shader_objects : require
 
 // M136：与 minecraft:core/entity 的顶点着色器逐行对应，唯一新增是
-// {@code vNdc} —— 把裁剪空间坐标透到片元阶段，供「镜孔圆剔除」在不依赖
+// {@code vClipPos} —— 把裁剪空间坐标透到片元阶段，供「镜孔圆剔除」在不依赖
 // 任何额外 uniform（如屏幕尺寸）的情况下做圆判定。
+//
+// M140：传下去的是<b>裁剪空间坐标本身</b>，不是算好的 NDC。NDC 是个比值，
+// 比值在光栅化插值里不成立：三角形一旦跨过近裁剪面（第一人称枪托就贴在相机上），
+// 插出来的 NDC 会把「圆内」错判成「圆外」，于是枪体在镜孔里留一块楔形。
+// 裁剪空间坐标是顶点位置的线性函数，插值精确，片元里再除 w 就得到真正的 NDC。
 // 之所以不用 Globals.ScreenSize：实体管线本身没有声明 GLOBALS 绑定组，
 // 加进去要靠「pass 一定绑过默认 uniform」这个未经证实的假设，风险高于收益。
 
@@ -52,12 +57,12 @@ layout(location = 6) out vec2 texCoord0;
 #ifdef GLINT
 layout(location = 7) out vec2 texCoordGlint;
 #endif
-// M136：归一化设备坐标（-1..1），镜孔圆剔除用。
-layout(location = 8) out vec2 vNdc;
+// M140：裁剪空间坐标，片元阶段除 w 得到 NDC。
+layout(location = 8) out vec4 vClipPos;
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
-    vNdc = gl_Position.w > 0.0 ? gl_Position.xy / gl_Position.w : vec2(0.0);
+    vClipPos = gl_Position;
 
     sphericalVertexDistance = fog_spherical_distance(Position);
     cylindricalVertexDistance = fog_cylindrical_distance(Position);

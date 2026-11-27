@@ -40,5 +40,7 @@ public final class RegisterPipelinesEvent {
         event.registerPipeline(ScopeLensComposite.LENS_PIPELINE);
         // M136：开镜时的镜孔挖空（实体管线 + 逐像素圆剔除，替代 1.20.1 的模板序列）
         event.registerPipeline(ScopeClipRenderTypes.CLIP_PIPELINE);
+        // M140：同一份着色器的反向语义「只保留圆内」，给分划板用（1.20.1 也是裁进眼框）
+        event.registerPipeline(ScopeClipRenderTypes.INSIDE_PIPELINE);
     }
 }

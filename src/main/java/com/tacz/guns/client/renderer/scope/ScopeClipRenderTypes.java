@@ -27,7 +27,7 @@ import java.util.Map;
  * （{@link ScopeLensComposite}）填上畸变后的远景。
  *
  * <p><b>圆的口径只认一处。</b>{@code scope_lens_26.fsh} 里 {@code Lens.zw} 的 uv 半径是
- * 0.48，换算到 NDC 就是 0.96；{@code gun_clip.fsh} 用同一个 0.96 判定。
+ * 0.21，换算到 NDC 就是 0.42；{@code gun_clip.fsh} 用同一个 0.42 判定。
  * 改镜孔大小必须两处同步，见本类常量 {@link #HOLE_RADIUS_NDC}。
  *
  * <p><b>为什么不用模板。</b>模板要「写一段 → 读一段」，在 26.3 里只能靠
@@ -62,9 +62,39 @@ public final class ScopeClipRenderTypes {
             .withColorTargetState(ColorTargetState.DEFAULT)
             .build();
 
+    /**
+     * M140：同一份着色器的<b>反向</b>语义 —— 只保留镜孔圆内。
+     *
+     * <p>给分划板（1.20.1 的 {@code division}）用。那张板子动辄 96～250 单位宽，
+     * 原版靠模板序列把它裁进眼框；模板在 26.3 关掉之后只有两条路：整块提交（糊满屏幕）
+     * 或者干脆不画（PSO-1 之外那些镜子就没有准星）。第二条路之前用
+     * {@code DIVISION_PLATE_LIMIT = 40} 硬挡着，等于把一半瞄具的准星也挡掉了。
+     * 用这条件裁出和原版一样的形状，板子多大都不再有关系。
+     */
+    public static final RenderPipeline INSIDE_PIPELINE = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+            .withLocation("pipeline/tacz_gun_clip_inside")
+            .withVertexShader(SHADER)
+            .withFragmentShader(SHADER)
+            .withShaderDefine("TACZ_CLIP_INSIDE")
+            .withShaderDefine("ALPHA_CUTOUT", 0.1F)
+            .withShaderDefine("PER_FACE_LIGHTING")
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
+            .withCull(false)
+            .withColorTargetState(ColorTargetState.DEFAULT)
+            .build();
+
     private static final Map<Identifier, RenderType> CLIPPED = new HashMap<>();
-    /** clipped → 未剔除的同纹理类型，供镜内分划使用（分划本来就该画在圆内）。 */
+    private static final Map<Identifier, RenderType> INSIDE = new HashMap<>();
+    /** clipped / inside → 未剔除的同纹理类型，供不需要裁剪的分划使用。 */
     private static final Map<RenderType, RenderType> PLAIN_OF_CLIPPED = new HashMap<>();
+    /**
+     * 三种类型（clipped / inside / plain）都能反查回纹理。
+     *
+     * <p>只登记 plain 是不够的：调用点拿到的是 {@link #clipped(Identifier)} 造的挖孔类型
+     * （开镜时 {@code AttachmentRender} 就是这么给的），按 plain 去查必然落空 ——
+     * M140 第一次实测就是这个结果：分划板按「圆外」画了出来，屏幕除了镜孔全黑。
+     */
+    private static final Map<RenderType, Identifier> TEXTURE_OF_RENDER = new HashMap<>();
 
     private ScopeClipRenderTypes() {
     }
@@ -84,15 +114,55 @@ public final class ScopeClipRenderTypes {
                 .createRenderSetup();
         RenderType built = RenderType.create("tacz:gun_clip/" + texture, setup);
         CLIPPED.put(texture, built);
-        PLAIN_OF_CLIPPED.put(built, RenderTypes.entityCutout(texture));
+        RenderType plain = RenderTypes.entityCutout(texture);
+        PLAIN_OF_CLIPPED.put(built, plain);
+        TEXTURE_OF_RENDER.put(built, texture);
+        TEXTURE_OF_RENDER.put(plain, texture);
         return built;
     }
 
     /**
-     * 把「挖孔」类型换回同纹理的普通实体类型。
+     * 拿（或建）该纹理的「只保留圆内」渲染类型。分划板用。
+     */
+    public static RenderType inside(Identifier texture) {
+        RenderType cached = INSIDE.get(texture);
+        if (cached != null) {
+            return cached;
+        }
+        RenderSetup setup = RenderSetup.builder(INSIDE_PIPELINE)
+                .withTexture("Sampler0", texture)
+                .useLightmap()
+                .useOverlay()
+                .affectsCrumbling()
+                .setOutline(RenderSetup.OutlineProperty.NONE)
+                .createRenderSetup();
+        RenderType built = RenderType.create("tacz:gun_clip_inside/" + texture, setup);
+        INSIDE.put(texture, built);
+        RenderType plain = RenderTypes.entityCutout(texture);
+        PLAIN_OF_CLIPPED.put(built, plain);
+        TEXTURE_OF_RENDER.put(built, texture);
+        TEXTURE_OF_RENDER.put(plain, texture);
+        return built;
+    }
+
+    /**
+     * 由调用方手上的 RenderType 反查同纹理的「只保留圆内」类型。
      *
-     * <p>镜内分划（{@code division_illuminated} 等）必须走这一条：它在圆内，
-     * 若跟着枪体一起被剔除就完全看不见了 —— M133/M134 补回来的瞄点会整块消失。
+     * <p>调用点（{@code BedrockAttachmentModel#submitScopeReticle}）只拿得到 RenderType，
+     * 而开镜时 {@code AttachmentRender} 给的是 {@link #clipped(Identifier)} 的产物 ——
+     * 所以 {@link #TEXTURE_OF_RENDER} 同时登记 clipped / inside / plain 三种，
+     * 任一种都能反查回纹理。查不到就原样返回，由调用方保证只在镜孔激活时走这一支。
+     */
+    public static RenderType insideOf(RenderType plain) {
+        Identifier texture = TEXTURE_OF_RENDER.get(plain);
+        return texture == null ? plain : inside(texture);
+    }
+
+    /**
+     * 把裁剪类型换回同纹理的普通实体类型。
+     *
+     * <p>照明分划（{@code division_illuminated} 等）走这一条：它本身就只有几单位宽、
+     * 摆在「无穷远」，既不糊屏也不需要裁 —— 保持 M137 已验收的样子。
      */
     public static RenderType unclipped(RenderType type) {
         return PLAIN_OF_CLIPPED.getOrDefault(type, type);
