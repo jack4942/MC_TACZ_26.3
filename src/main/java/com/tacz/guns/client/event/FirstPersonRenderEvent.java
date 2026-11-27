@@ -293,6 +293,26 @@ public class FirstPersonRenderEvent {
         return hasRealScope(stack) && scopeAimProgress(1.0F) > 0.02F;
     }
 
+    /**
+     * M141：真瞄具开镜时是否应当隐藏第一人称手臂。
+     *
+     * <p>手臂由 {@code LeftHandRender#submit} / {@code RightHandRender#submit} 经
+     * {@code RenderHelper.renderFirstPersonArm} 提交，用的是<b>原版皮肤 RenderType</b>，
+     * 无法换成 {@code gun_clip}。M136 把枪体在镜孔里挖空之后，唯独手臂仍能穿进镜片 ——
+     * m1866 的 ADS 姿态下右手直接顶到准星上，实机是一块棕色楔形。
+     * 1.20.1 的手臂同样不被模板裁剪；这里按「开镜就看不清手」的语义隐藏，腰射完全不受影响。
+     */
+    public static boolean hideArmsForScope() {
+        if (Boolean.getBoolean("tacz.dev.noScopeHole")) {
+            return false;
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return false;
+        }
+        return hasRealScope(player.getMainHandItem()) && scopeAimProgress(1.0F) > 0.02F;
+    }
+
     /** 当前开镜进度（0=腰射，1=完全开镜）。供姿态与准星共用，避免两处取值不一致。 */
     public static float scopeAimProgress(float partialTick) {
         LocalPlayer player = Minecraft.getInstance().player;

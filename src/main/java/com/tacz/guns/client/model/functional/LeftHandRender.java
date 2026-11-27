@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.tacz.guns.client.model.BedrockAnimatedModel;
 import com.tacz.guns.client.model.IFunctionalRenderer;
+import com.tacz.guns.client.event.FirstPersonRenderEvent;
 import com.tacz.guns.util.RenderHelper;
 import net.minecraft.client.Minecraft;
 import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
@@ -21,6 +22,10 @@ public class LeftHandRender implements IFunctionalRenderer {
     @Override
     public void submit(PoseStack poseStack, BedrockRenderContext context) {
         if (!context.transformType().firstPerson() || !bedrockGunModel.getRenderHand()) {
+            return;
+        }
+        // M141：真瞄具开镜时手臂走原版 RenderType，无法被镜孔挖掉，会穿进镜片。
+        if (FirstPersonRenderEvent.hideArmsForScope()) {
             return;
         }
         // M66 dev：用来判断第一人称里那些「柱状手臂」到底来自真实手臂还是模型自带骨骼。

@@ -381,6 +381,18 @@ public final class IngameAutoEquip {
                 stageTicks = 0;
             }
         } else if (stage == 3) {
+            // M141: HOLD_TO_AIM 下 AimKey 每个 ClientTickEvent.Post 都会按「右键/手柄是否按住」
+            // 同步 aim 状态；controllerAimDown 偶发被输入层清掉，于是 stage 3 的 aim(true)
+            // 在下一 tick 就回滚成腰射，截图拿到的是腰射机位（日志特征：
+            // aim diag after(true): isAim=true 之后紧跟 aim tick: isAim=false）。
+            // 在 ADS 等待期每 tick 重新按住并补一次 aim，只作用于 dev 探针，不改产品逻辑。
+            if (stageTicks >= AIM_DELAY_TICKS && minecraft.player != null) {
+                AimKey.setControllerAimDown(true);
+                var adsOperator = IClientPlayerGunOperator.fromLocalPlayer(minecraft.player);
+                if (!adsOperator.isAim()) {
+                    adsOperator.aim(true);
+                }
+            }
             // M67: 每 10 tick 采一次瞄准状态机分量，定位 isAim 被二次清空的位置。
             if (stageTicks % 10 == 0 && minecraft.player != null) {
                 LocalPlayerDataHolder data =

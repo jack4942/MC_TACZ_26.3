@@ -91,7 +91,13 @@ void main() {
     // M140：NDC 在片元里由裁剪空间坐标除 w 得到 —— 见 gun_clip.vsh 顶部关于
     // 「比值不能插值」的说明。近裁剪保证 w > 0，但仍加个下限防 0 除。
     float clipAspect = ProjMat[1][1] / max(abs(ProjMat[0][0]), 1e-6);
-    vec2 clipNdc = vClipPos.xy / max(vClipPos.w, 1e-6);
+    // M141：相机背后的几何（m1866 的木质枪托在开镜时整段落到 w<0）必须先丢掉。
+    // 之前用 max(w, 1e-6) 防除零，负 w 被钳成极小正数 → NDC 变得极大 → 被判成「圆外」
+    // 而保留下来，实机就是镜孔里那块棕色楔形。
+    if (vClipPos.w <= 0.0) {
+        discard;
+    }
+    vec2 clipNdc = vClipPos.xy / vClipPos.w;
     float clipRadius = length(vec2(clipNdc.x * clipAspect, clipNdc.y));
 #ifdef TACZ_CLIP_INSIDE
     // M140：圆内保留。分划板（1.20.1 的 division，整块 96～250 单位宽）走这一条 ——

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.tacz.guns.client.model.BedrockAnimatedModel;
 import com.tacz.guns.client.model.IFunctionalRenderer;
+import com.tacz.guns.client.event.FirstPersonRenderEvent;
 import com.tacz.guns.util.RenderHelper;
 import net.minecraft.client.Minecraft;
 import com.tacz.guns.client.model.bedrock.BedrockRenderContext;
@@ -21,6 +22,10 @@ public class RightHandRender implements IFunctionalRenderer {
     @Override
     public void submit(PoseStack poseStack, BedrockRenderContext context) {
         if (!context.transformType().firstPerson() || !bedrockGunModel.getRenderHand()) {
+            return;
+        }
+        // M141：右手补上和左手一致的 dev 开关；真瞄具开镜时也隐藏（见 LeftHandRender）。
+        if (Boolean.getBoolean("tacz.dev.noHandRender") || FirstPersonRenderEvent.hideArmsForScope()) {
             return;
         }
         poseStack.rotate(Axis.ZP.rotationDegrees(180f));
