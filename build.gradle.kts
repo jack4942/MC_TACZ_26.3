@@ -172,6 +172,8 @@ neoForge {
                 if (project.findProperty("taczNoHandRender")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.noHandRender", "true")
                 }
+                val probeModelFov = project.findProperty("taczModelFov")?.toString()
+                if (probeModelFov != null) systemProperty("tacz.dev.modelFov", probeModelFov)
                 // M130: re-enable the ordered stencil segments that carve the ocular
                 // out of the scope body (off since M121).
                 if (project.findProperty("taczScopeStencil")?.toString()?.toBoolean() == true) {

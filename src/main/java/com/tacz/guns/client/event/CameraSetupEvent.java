@@ -191,9 +191,12 @@ public class CameraSetupEvent {
             scopeItemId = iGun.getBuiltInAttachmentId(stack, AttachmentType.SCOPE);
         }
         Optional<GunDisplayInstance> gunDisplay = TimelessAPI.getGunDisplay(stack);
-        float modelFov = gunDisplay
-                .map(GunDisplayInstance::getModelFov)
-                .orElse(baseFov);
+        // M144 dev：1.20.1 的默认资源包没有 model_fov（=70），26.3 的包显式写了 60。
+        // 用一个探针覆盖值做同机位 A/B，判断"枪体不精细"是否来自这份 FOV 差异。
+        // 必须保持 final：下游 orElseGet/lerp 的 lambda 会捕获它。
+        float devModelFov = Float.parseFloat(System.getProperty("tacz.dev.modelFov", "0"));
+        final float modelFov = devModelFov > 0.0F ? devModelFov
+                : gunDisplay.map(GunDisplayInstance::getModelFov).orElse(baseFov);
         CompoundTag scopeTag = iGun.getAttachmentTag(stack, AttachmentType.SCOPE);
         int zoomNumber = AttachmentItemDataAccessor.getZoomNumberFromTag(scopeTag);
         Optional<ClientAttachmentVariantIndex> scopeVariant = TimelessAPI.getClientAttachmentVariantIndex(iGun.getAttachment(com.tacz.guns.client.util.ClientRegistryAccess.registries(), stack, AttachmentType.SCOPE));
