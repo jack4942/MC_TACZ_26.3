@@ -20,11 +20,8 @@
     }
   },
   "muzzle_flash": {
-    "type": "renew",
     "texture": "tacz:flash/common_muzzle_flash",
-    "scale": 0.35,
-    "smoke_scale": 1.25,
-    "initial_speed_scale": 1.5
+    "scale": 1
   },
   "iron_zoom": 1.66,
   "model_fov": 60,

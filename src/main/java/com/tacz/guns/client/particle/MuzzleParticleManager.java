@@ -72,7 +72,12 @@ public final class MuzzleParticleManager {
 
     /**
      * 解析一次开火的枪口粒子参数（第一人称与第三人称共用）。
-     * 返回 null 表示无需粒子（非 renew 枪）。
+     * 返回 null 表示无需粒子（非 renew 枪，或该枪走旧版四边形火光）。
+     * <p>
+     * M153：只要枪包给了火光贴图，枪口火光就做成 1.20.1 的四边形
+     * （见 {@link MuzzleFlash#rendersQuadFlash()}），这里返回 null —— 连带枪烟和
+     * 开火瞬间的方块光提亮一起不再发生，与 1.20.1 的表现一致。
+     * 只有 renew 且没有贴图的枪包才会真正生成粒子。
      * <p>
      * 4 个粒子 id（1p 闪光 / 1p 烟雾 / 3p 闪光 / 3p 烟雾）直接取 display 配置：
      * 未配置时字段保留 {@link MuzzleFlash} 中的默认常量；显式写 {@code null} 表示
@@ -85,7 +90,7 @@ public final class MuzzleParticleManager {
             return null;
         }
         MuzzleFlash muzzleFlash = display.getMuzzleFlash();
-        if (muzzleFlash == null || !muzzleFlash.isRenew()) {
+        if (muzzleFlash == null || !muzzleFlash.isRenew() || muzzleFlash.rendersQuadFlash()) {
             return null;
         }
         MuzzleAttachmentEffect effect = resolveAttachmentEffect(gunItem);

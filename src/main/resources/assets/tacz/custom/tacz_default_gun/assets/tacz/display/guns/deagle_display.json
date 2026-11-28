@@ -30,12 +30,8 @@
     "living_time": 1.0
   },
   "muzzle_flash": {
-    "type": "renew",
     "texture": "tacz:flash/common_muzzle_flash",
-    "scale": 0.7,
-    "smoke_scale": 1.35,
-    "initial_speed_scale": 1.35,
-    "smoke_particle_count": 20
+    "scale": 0.7
   },
   "sounds": {
     "draw": "tacz:deagle/deagle_draw",

@@ -26,12 +26,8 @@
     }
   },
   "muzzle_flash": {
-    "type": "renew",
     "texture": "tacz:flash/common_muzzle_flash",
-    "scale": 0.35,
-    "smoke_scale": 1.25,
-    "initial_speed_scale": 1.15,
-    "smoke_particle_count": 18
+    "scale": 0.35
   },
   "shell": {
     "initial_velocity": [-2.5, 4.5, -0.5],

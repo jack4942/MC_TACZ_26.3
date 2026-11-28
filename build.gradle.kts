@@ -194,11 +194,6 @@ neoForge {
                     systemProperty("tacz.dev.autoExit", "true")
                     systemProperty("tacz.dev.keepAlive", "true")
                 }
-                // M152: force the legacy quad muzzle flash on renew guns, to A/B the
-                // 1.20.1 look (bright textured star) against the 1.2.0 pack's particles.
-                if (project.findProperty("taczLegacyFlash")?.toString()?.toBoolean() == true) {
-                    systemProperty("tacz.dev.legacyMuzzleFlash", "true")
-                }
                 // M130: re-enable the ordered stencil segments that carve the ocular
                 // out of the scope body (off since M121).
                 if (project.findProperty("taczScopeStencil")?.toString()?.toBoolean() == true) {

@@ -127,6 +127,18 @@ public class MuzzleFlash {
         return getType() == Type.RENEW;
     }
 
+    /**
+     * 是否按 1.20.1 的四边形火光渲染。
+     * <p>
+     * 1.2.0 的 renew 把枪口火光交给 snowstorm 粒子，观感与 1.20.1 差异明显：多出枪烟、
+     * 火焰本身只有 20ms 生命，看着像「子弹先出、火光后冒」。这里统一规定 ——
+     * <b>只要给了火光贴图就走四边形</b>，与 1.20.1 完全一致；只有压根没给贴图的
+     * renew 枪包（拿不出四边形可画）才退回粒子表现。
+     */
+    public boolean rendersQuadFlash() {
+        return texture != null;
+    }
+
     public Identifier getTexture() {
         return texture;
     }

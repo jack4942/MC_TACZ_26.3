@@ -30,11 +30,8 @@
     "living_time": 1.0
   },
   "muzzle_flash": {
-    "type": "renew",
-    "scale": 0.4,
-    "smoke_scale": 1,
-    "initial_speed_scale": 1,
-    "smoke_particle_count": 18
+    "texture": "tacz:flash/common_muzzle_flash",
+    "scale": 0.4
   },
   "sounds": {
     "draw": "tacz:glock_17/glock17_draw",

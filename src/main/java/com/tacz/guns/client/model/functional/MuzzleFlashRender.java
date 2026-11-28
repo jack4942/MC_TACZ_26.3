@@ -44,9 +44,9 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
      * {@code passed} 只说明「标志位 + 时间窗都过了」，{@code doRender} 说明四边形被提交，
      * {@code quadDrawn} 说明绘制回调真的执行了 —— 三者相等才叫「火光真的进到顶点流」。
      *
-     * <p>M75 实测：官方枪包 68 把枪全部是 {@code "type": "renew"}，
-     * {@code if (muzzleFlash.isRenew()) return;} 让这条四边形路径在默认内容下**完全不可达**，
-     * 只有第三方 1.x 枪包会走到；用 {@code tacz.dev.legacyMuzzleFlash} 强制打开后才可复现。
+     * <p>M153：火光已经统一回到 1.20.1 的四边形（见 {@link MuzzleFlash#rendersQuadFlash()}），
+     * 这条路径在默认内容下就是唯一路径；只有 renew 且没有贴图的第三方枪包会走粒子。
+     * {@code tacz.dev.suppressMuzzleFlash} 可把四边形完全掐掉，供 A/B 求差使用。
      */
     private static int devSubmitCalls;
     private static int devGateBlocked;
@@ -203,11 +203,10 @@ public class MuzzleFlashRender implements IFunctionalRenderer {
             if (muzzleFlash == null) {
                 return;
             }
-            // renew 枪械的枪口火光由 snowstorm 粒子表现（第一人称 FP 粒子 / 第三人称锚点跟随世界粒子），
-            // 不再渲染旧四边形火光；default 枪械保留四边形火光（第一人称本机 + 第三人称按实体）
-            // M75 dev-only：`tacz.dev.legacyMuzzleFlash` 强制把 renew 枪械也走四边形路径 ——
-            // 官方枪包里 68 把枪全是 renew，这条路径在默认内容下不可达，只有第三方 1.x 枪包会走到。
-            if (muzzleFlash.isRenew() && !Boolean.getBoolean("tacz.dev.legacyMuzzleFlash")) {
+            // 枪口火光统一按 1.20.1 的四边形表现：只要配置了贴图就走这条路，与枪包写的
+            // type 无关。renew 且没有贴图的枪包拿不出四边形可画，交由粒子系统表现。
+            // dev-only：`tacz.dev.suppressMuzzleFlash` 掐掉四边形，用于和「开火光」帧求差。
+            if (!muzzleFlash.rendersQuadFlash() || Boolean.getBoolean("tacz.dev.suppressMuzzleFlash")) {
                 return;
             }
             ItemStack muzzleAttachment = bedrockGunModel.getCurrentAttachmentItem().get(AttachmentType.MUZZLE);

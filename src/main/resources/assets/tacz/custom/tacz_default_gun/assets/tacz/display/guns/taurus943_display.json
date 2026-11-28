@@ -30,12 +30,8 @@
     "living_time": 1.0
   },
   "muzzle_flash": {
-    "type": "renew",
     "texture": "tacz:flash/common_muzzle_flash",
-    "scale": 0.25,
-    "smoke_scale": 0.6,
-    "initial_speed_scale": 0.65,
-    "smoke_particle_count": 18
+    "scale": 0.25
   },
   "sounds": {
     "draw": "tacz:rhino357/rhino_draw",

@@ -690,15 +690,12 @@ public final class IngameAutoEquip {
                 stageTicks = 0;
             }
         } else if (stage == 58) {
-            // M75：旧四边形枪口火光（default 型）。官方枪包 68 把枪全是 renew，
-            // `MuzzleFlashRender` 里 `if (muzzleFlash.isRenew()) return;` 让这条路径在默认内容下
-            // 完全不可达 —— 只有第三方 1.x 枪包会走到。
+            // M75/M153：四边形枪口火光（现在是所有枪包的默认路径，见 MuzzleFlash#rendersQuadFlash）。
             // 判据：**不开火**（开火后坐会把相机甩到天上、枪口出画），只每 tick 手动喂 `onShoot()`
             // 维持 50ms 时间窗，机位完全静止；相邻两帧一开一关求差即可孤立出火光本身。
             if (stageTicks == 1) {
-                System.setProperty("tacz.dev.legacyMuzzleFlash", "true");
                 MuzzleFlashRender.devResetCounters();
-                GunMod.LOGGER.info("[M75] legacy muzzle flash forced on ak47, x15, no firing");
+                GunMod.LOGGER.info("[M75] quad muzzle flash probe on ak47, x15, no firing");
             }
             if (stageTicks >= 3 && stageTicks <= 16) {
                 // 不开火，只刷新时间戳；机位与枪械动画都保持静止。
@@ -708,16 +705,17 @@ public final class IngameAutoEquip {
                 pendingShot = "m75-5-flash-x15-on";
                 GunMod.LOGGER.info("[M75] requesting legacy flash screenshot (on)");
             } else if (stageTicks == 7) {
-                System.clearProperty("tacz.dev.legacyMuzzleFlash");
+                // 只有一个 suppress 开关能真正关掉火光，用来取「无火光」基线帧。
+                System.setProperty("tacz.dev.suppressMuzzleFlash", "true");
                 pendingShot = "m75-6-flash-x15-off";
                 GunMod.LOGGER.info("[M75] requesting legacy flash screenshot (off baseline)");
             } else if (stageTicks == 8) {
-                System.setProperty("tacz.dev.legacyMuzzleFlash", "true");
+                System.clearProperty("tacz.dev.suppressMuzzleFlash");
                 pendingShot = "m75-7-flash-x15-on2";
                 GunMod.LOGGER.info("[M75] requesting legacy flash screenshot (on again)");
             } else if (stageTicks == 20) {
                 GunMod.LOGGER.info("[M75] legacy flash static test: {}", MuzzleFlashRender.devStats());
-                System.clearProperty("tacz.dev.legacyMuzzleFlash");
+                System.clearProperty("tacz.dev.suppressMuzzleFlash");
                 stage = 59;
                 stageTicks = 0;
             }
