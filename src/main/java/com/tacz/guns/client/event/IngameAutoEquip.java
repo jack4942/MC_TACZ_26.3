@@ -134,6 +134,13 @@ public final class IngameAutoEquip {
     private static int m101ReloadDoneTick = -1;
     /** M101 dev：重载后 stateLock 解除、重新 ADS 发出的 tick（-1 未发出）。 */
     private static int m101AimSentTick = -1;
+    /**
+     * M149 dev：同一进程内扫手部 FOV 的标定台阶。跨进程两次启动的场景对不齐
+     * （整帧差约 10 灰度），枪体差分会淹在背景噪声里，所以只能一个进程里连拍。
+     */
+    private static final int[] DEV_FOV_SWEEP = {70, 60, 55, 50, 45, 40, 35, 30};
+    /** 每个台阶的停留 tick：二阶平滑器要收敛，5 tick 不够。 */
+    private static final int DEV_FOV_STEP_TICKS = 24;
 
     private IngameAutoEquip() {
     }
@@ -219,6 +226,11 @@ public final class IngameAutoEquip {
             tickGunInHandProbe(minecraft);
             return;
         }
+        // M149 dev：同一进程内扫手部 FOV（枪体尺寸标定）。
+        if (stage == 88) {
+            tickFovSweep(minecraft);
+            return;
+        }
         // M113 dev：云/stencil A/B —— 固定机位抬头看天，截图验证云是否被地形遮挡。
         if (stage == 80) {
             tickCloudProbe(minecraft);
@@ -282,6 +294,12 @@ public final class IngameAutoEquip {
             // M127 dev：手持枪 / 切枪后的第一人称渲染与准星。
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.gunInHandProbe")) {
                 stage = 87;
+                stageTicks = 0;
+                return;
+            }
+            // M149 dev：手部 FOV 扫描标定，装枪后立即进入。
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.fovSweep")) {
+                stage = 88;
                 stageTicks = 0;
                 return;
             }
@@ -1005,6 +1023,58 @@ public final class IngameAutoEquip {
                             GunMod.LOGGER.info("[M65] screenshot saved: {} ({})", out.getName(), component.getString()));
         } catch (Throwable t) {
             GunMod.LOGGER.error("[M65] screenshot failed", t);
+        }
+    }
+
+    /**
+     * M149 dev：在一个进程里把手部 FOV 从 70 逐级压到 30，每级停 24 tick 等二阶平滑器收敛后截一张。
+     * 场景（位置/朝向/时间/背景）全程不变，于是这组图可以直接反解「1.20.1 那一帧等价于多少 FOV」。
+     */
+    private static void tickFovSweep(Minecraft minecraft) {
+        if (minecraft.player == null) {
+            return;
+        }
+        // 机位钉死：悬空 + 抬头 70°，整屏只剩天空。枪体是深色，衬在均匀亮天空上才能用
+        // 单一亮度阈值切出来（隧道/地形的暗部会把阈值分割彻底搞坏，M148 已踩过）。
+        LocalPlayer sweepPlayer = minecraft.player;
+        if (stageTicks == 1) {
+            sweepPlayer.setNoGravity(true);
+            sweepPlayer.setYRot(0.0F);
+            sweepPlayer.setXRot(-70.0F);
+            sweepPlayer.setPos(sweepPlayer.getX(), 120.0D, sweepPlayer.getZ());
+            // 注意：不要用 Hud#toggle 关 HUD —— 26.3 把第一人称手部也门控在 isHudHidden 上，
+            // 一关 HUD 连枪和手臂一起消失（M149 实测）。HUD 区域改在量测时按窗口裁掉。
+        }
+        sweepPlayer.setDeltaMovement(0.0D, 0.0D, 0.0D);
+        sweepPlayer.setPos(sweepPlayer.getX(), 120.0D, sweepPlayer.getZ());
+        int elapsed = stageTicks - HIP_SETTLE_TICKS;
+        if (elapsed < 0) {
+            return;
+        }
+        int step = elapsed / DEV_FOV_STEP_TICKS;
+        int phase = elapsed % DEV_FOV_STEP_TICKS;
+        if (step >= DEV_FOV_SWEEP.length) {
+            System.clearProperty("tacz.dev.modelFov");
+            GunMod.LOGGER.info("[M149] fov sweep finished");
+            if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                minecraft.stop();
+            }
+            return;
+        }
+        int fov = DEV_FOV_SWEEP[step];
+        if (phase == 1) {
+            System.setProperty("tacz.dev.modelFov", Integer.toString(fov));
+        } else if (phase == DEV_FOV_STEP_TICKS - 8) {
+            GunMod.LOGGER.info("[M149] capture fov={} smoothed={}", fov,
+                    CameraSetupEvent.ITEM_MODEL_FOV_DYNAMICS.get());
+            pendingShot = "m149-fov-" + fov;
+        } else if (phase == DEV_FOV_STEP_TICKS - 5) {
+            // 紧接着拍同一帧的无枪背景板：枪体轮廓 = 有枪帧 - 背景板。
+            System.setProperty("tacz.dev.hideGun", "true");
+        } else if (phase == DEV_FOV_STEP_TICKS - 3) {
+            pendingShot = "m149-plate-" + fov;
+        } else if (phase == DEV_FOV_STEP_TICKS - 1) {
+            System.clearProperty("tacz.dev.hideGun");
         }
     }
 

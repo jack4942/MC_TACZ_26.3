@@ -174,6 +174,13 @@ neoForge {
                 }
                 val probeModelFov = project.findProperty("taczModelFov")?.toString()
                 if (probeModelFov != null) systemProperty("tacz.dev.modelFov", probeModelFov)
+                // M149: sweep the hand FOV inside one run, so the gun-size calibration
+                // is not poisoned by scene drift between two separate launches.
+                if (project.findProperty("taczFovSweep")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.fovSweep", "true")
+                    systemProperty("tacz.dev.keepAlive", "true")
+                    systemProperty("tacz.dev.autoExit", "true")
+                }
                 // M130: re-enable the ordered stencil segments that carve the ocular
                 // out of the scope body (off since M121).
                 if (project.findProperty("taczScopeStencil")?.toString()?.toBoolean() == true) {

@@ -230,6 +230,11 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
         if (!(stack.getItem() instanceof IGun)) {
             return;
         }
+        // M149 dev：出「背景板」。枪体屏幕尺寸只能靠「有枪帧 - 无枪帧」精确分割 ——
+        // 场景会随日光/小地图缓慢漂移，逐帧阈值分割量不准（M148 踩过）。只在探针里打开。
+        if (Boolean.getBoolean("tacz.dev.hideGun")) {
+            return;
+        }
 
         TimelessAPI.getGunDisplay(stack).ifPresent(display -> {
             BedrockGunModel gunModel = display.getGunModel();
