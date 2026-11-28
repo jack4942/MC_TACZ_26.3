@@ -141,6 +141,15 @@ public final class IngameAutoEquip {
     private static final int[] DEV_FOV_SWEEP = {70, 60, 55, 50, 45, 40, 35, 30};
     /** 每个台阶的停留 tick：二阶平滑器要收敛，5 tick 不够。 */
     private static final int DEV_FOV_STEP_TICKS = 24;
+    /**
+     * M150 dev：俯仰阶梯。第一人称枪体的位姿里有一组随视角走的项
+     * （{@code rotate(XP, xRot*-0.1)}、{@code tanh(xRot/25)*25}、{@code rootNode.offsetY} 等），
+     * 只在一处固定俯仰下量差异，分不清「基准平移不同」与「俯仰系数不同」。
+     * 这里把 pitch 逐档压下，每档都留一张有枪帧 + 同帧背景板。
+     */
+    private static final float[] DEV_POSE_PITCH = {0.0F, -20.0F, -40.0F, -60.0F};
+    /** 每档停留 tick：要等 setXRot 生效 + 平滑器收敛。 */
+    private static final int DEV_POSE_STEP_TICKS = 20;
 
     private IngameAutoEquip() {
     }
@@ -231,6 +240,11 @@ public final class IngameAutoEquip {
             tickFovSweep(minecraft);
             return;
         }
+        // M150 dev：同一进程内扫俯仰角（枪体位姿归因）。
+        if (stage == 89) {
+            tickPoseLadder(minecraft);
+            return;
+        }
         // M113 dev：云/stencil A/B —— 固定机位抬头看天，截图验证云是否被地形遮挡。
         if (stage == 80) {
             tickCloudProbe(minecraft);
@@ -300,6 +314,12 @@ public final class IngameAutoEquip {
             // M149 dev：手部 FOV 扫描标定，装枪后立即进入。
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.fovSweep")) {
                 stage = 88;
+                stageTicks = 0;
+                return;
+            }
+            // M150 dev：俯仰阶梯 + 背景板，分离「基准平移」与「俯仰系数」。
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.poseLadder")) {
+                stage = 89;
                 stageTicks = 0;
                 return;
             }
@@ -1078,8 +1098,68 @@ public final class IngameAutoEquip {
         }
     }
 
-    private static void aim(Minecraft minecraft, boolean aiming) {
-        if (!(minecraft.player instanceof LocalPlayer localPlayer)) {
+    /**
+     * M150 dev：俯仰阶梯。同一个进程、同一个机位，把 pitch 从 0 逐档压到 -60，
+     * 每档出一张「有枪帧」和一张同 tick 的「无枪背景板」（{@code tacz.dev.hideGun}）。
+     *
+     * <p>用途是把 M149 的 IoU 0.37 拆成两个可加的分量：
+     * <ul>
+     *   <li>若各档差异都是同一个平移（斜率 ≈ 0），差异来自进入渲染时的基准矩阵
+     *       —— 即 1.20.1 {@code ItemInHandRenderer} 的 {@code translate(±0.56, -1.12, -0.72)}
+     *       与端口 {@code applyVanillaItemArmTransform} 的差别；</li>
+     *   <li>若差异随 pitch 单调增大，差异来自 {@code renderFirstPerson} 里那组随视角走的项。</li>
+     * </ul>
+     *
+     * <p>高度固定在 Y=120：pitch=0 时下半屏是远景地形，差分仍能拿到干净轮廓；
+     * 同时避免站在洞里被墙面暗部污染阈值（M148 踩过）。
+     */
+    private static void tickPoseLadder(Minecraft minecraft) {
+        if (minecraft.player == null) {
+            return;
+        }
+        LocalPlayer ladderPlayer = minecraft.player;
+        if (stageTicks == 1) {
+            ladderPlayer.setNoGravity(true);
+            ladderPlayer.setYRot(0.0F);
+            ladderPlayer.setXRot(DEV_POSE_PITCH[0]);
+            GunMod.LOGGER.info("[M150] pose ladder arm=({},{},{}) pitch={}",
+                    System.getProperty("tacz.dev.armX", "0"),
+                    System.getProperty("tacz.dev.armY", "0"),
+                    System.getProperty("tacz.dev.armZ", "-0.72"),
+                    java.util.Arrays.toString(DEV_POSE_PITCH));
+        }
+        ladderPlayer.setDeltaMovement(0.0D, 0.0D, 0.0D);
+        ladderPlayer.setPos(ladderPlayer.getX(), 120.0D, ladderPlayer.getZ());
+        int elapsed = stageTicks - HIP_SETTLE_TICKS;
+        if (elapsed < 0) {
+            return;
+        }
+        int step = elapsed / DEV_POSE_STEP_TICKS;
+        int phase = elapsed % DEV_POSE_STEP_TICKS;
+        if (step >= DEV_POSE_PITCH.length) {
+            GunMod.LOGGER.info("[M150] pose ladder finished");
+            System.clearProperty("tacz.dev.hideGun");
+            if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                minecraft.stop();
+            }
+            return;
+        }
+        int pitch = (int) DEV_POSE_PITCH[step];
+        ladderPlayer.setXRot((float) pitch);
+        String tag = "m150-p" + Math.abs(pitch);
+        if (phase == 8) {
+            GunMod.LOGGER.info("[M150] capture pitch={} yaw={}", pitch, ladderPlayer.getYRot());
+            pendingShot = tag;
+        } else if (phase == 11) {
+            System.setProperty("tacz.dev.hideGun", "true");
+        } else if (phase == 14) {
+            pendingShot = tag + "-plate";
+        } else if (phase == 16) {
+            System.clearProperty("tacz.dev.hideGun");
+        }
+    }
+
+    private static void aim(Minecraft minecraft, boolean aiming) {        if (!(minecraft.player instanceof LocalPlayer localPlayer)) {
             return;
         }
         try {

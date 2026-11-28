@@ -221,9 +221,12 @@ public class FirstPersonRenderEvent {
      * {@code tacz.dev.armX=0.56} 时 ADS 终点仍在屏幕右下角；{@code x=y=0} 时
      * 机瞄与准星严格重合。
      *
-     * <p><b>为什么保留 z</b>：{@code z} 沿视线方向，只改变模型远近（看起来的大小），
-     * 不改变投影中心。去掉它，{@code idle_view} 反相后模型前缘落在 {@code z≈0}，
-     * 枪会顶到镜头上；保留 {@code -0.72} 后枪回到一臂距离，瞄准轴仍严格居中。
+     * <p><b>z（M150 改）</b>：M129 时认为「去掉 z，{@code idle_view} 反相后模型前缘落在
+     * {@code z≈0}，枪会顶到镜头」，于是加了 {@code -0.72} 的推远。M150 的同机位实测推翻了这个
+     * 权衡：那 0.72 格把整把枪推远到等效 1.75 格，枪体在屏幕上只剩 1/1.7 的大小 ——
+     * 这正是「枪体不如 1.20.1 精细」的唯一来源（同一套资产被压进更少的像素）。
+     * 改成 {@code z = 0} 后，轮廓面积/包围盒/质心与 1.20.1 的腰射帧在 5% 以内吻合，
+     * 且实机没有穿模。真瞄具开镜仍回到 {@code -0.72}，见 {@link #SCOPE_ADS_Z}。
      *
      * <p>三个分量留了系统属性覆盖（{@code tacz.dev.armX/Y/Z}），供后续微调取证。
      */
@@ -255,7 +258,14 @@ public class FirstPersonRenderEvent {
             x = SCOPE_ADS_OFFSET_X * aim;
             y = SCOPE_ADS_OFFSET_Y * aim;
         }
-        poseStack.translate(x, y, DEV_ARM_Z);
+        // M150：z 不再是常数。腰射保持 0（M129 的 -0.72 把枪整体推远了一臂，
+        // 是「枪体比 1.20.1 小一圈、显得不精细」的唯一来源，见 out/gun-pose-M150.md），
+        // 真瞄具开镜时按进度回到 M136 验收镜孔几何用的 -0.72。
+        float z = DEV_ARM_Z;
+        if (hasRealScope(stack) && !DEV_ARM_Z_SET) {
+            z = Mth.lerp(scopeAimProgress(partialTick), DEV_ARM_Z, SCOPE_ADS_Z);
+        }
+        poseStack.translate(x, y, z);
     }
 
     /**
@@ -337,12 +347,25 @@ public class FirstPersonRenderEvent {
                 .orElse(false);
     }
 
-    /** M129：第一人称基准偏移，默认只沿视线推远。 */
+    /** M150：第一人称基准偏移。M129 起 z 默认 0（去掉那一臂推远，见 applyVanillaItemArmTransform）。 */
     private static final boolean DEV_ARM_X_SET = System.getProperty("tacz.dev.armX") != null;
     private static final boolean DEV_ARM_Y_SET = System.getProperty("tacz.dev.armY") != null;
+    private static final boolean DEV_ARM_Z_SET = System.getProperty("tacz.dev.armZ") != null;
     private static final float DEV_ARM_X = Float.parseFloat(System.getProperty("tacz.dev.armX", "0"));
     private static final float DEV_ARM_Y = Float.parseFloat(System.getProperty("tacz.dev.armY", "0"));
-    private static final float DEV_ARM_Z = Float.parseFloat(System.getProperty("tacz.dev.armZ", "-0.72"));
+    private static final float DEV_ARM_Z = Float.parseFloat(System.getProperty("tacz.dev.armZ", "0"));
+
+    /**
+     * M150：真瞄具<b>满开镜</b>时回到 M136 验收过的推远量。
+     *
+     * <p>M136–M143 的 22 台瞄具审计、镜孔剔除与「目镜正对屏幕中心」全部是在
+     * 基准 z = -0.72 下验收的：那个距离上目镜板的外径刚好把镜孔解析圆包成一圈
+     * 均匀黑边。腰射改为 z = 0 后枪体放大约 1.7 倍，目镜板同样放大，若开镜也跟着
+     * 放大，镜孔圆相对变小、黑边环变厚，不同倍镜的口径比例就不再是审计过的那套。
+     * 因此按开镜进度把这个推远量线性引回来：腰射 0（枪体大小与 1.20.1 一致），
+     * 满进度 -0.72（镜片/目镜几何与 M136 验收一致）。
+     */
+    private static final float SCOPE_ADS_Z = -0.72F;
 
     /** 26.3 {@code swingArm} + {@code applyItemArmAttackTransform}，仅 WHACK 挥击类型。 */
     private static void applyVanillaSwing(PoseStack poseStack, HumanoidArm arm, RenderHandEvent event) {

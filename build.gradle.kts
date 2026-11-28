@@ -181,6 +181,12 @@ neoForge {
                     systemProperty("tacz.dev.keepAlive", "true")
                     systemProperty("tacz.dev.autoExit", "true")
                 }
+                // M150: pitch ladder with matched plate, to split "base translation differs"
+                // from "pitch coefficient differs" in the first-person gun pose.
+                if (project.findProperty("taczPoseLadder")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.poseLadder", "true")
+                    systemProperty("tacz.dev.autoExit", "true")
+                }
                 // M130: re-enable the ordered stencil segments that carve the ocular
                 // out of the scope body (off since M121).
                 if (project.findProperty("taczScopeStencil")?.toString()?.toBoolean() == true) {
@@ -333,6 +339,11 @@ neoForge {
                 if (armY != null) systemProperty("tacz.dev.armY", armY)
                 if (armZ != null) systemProperty("tacz.dev.armZ", armZ)
                 if (armX != null || armY != null || armZ != null) {
+                    systemProperty("tacz.dev.armDiag", "true")
+                }
+                // M150: log the first-person base translation without overriding it — used to
+                // confirm that the scope ADS really lerps z back to SCOPE_ADS_Z.
+                if (project.findProperty("taczArmDiag")?.toString()?.toBoolean() == true) {
                     systemProperty("tacz.dev.armDiag", "true")
                 }
                 // M133: suppress attachment bones by name (comma separated) to locate which
