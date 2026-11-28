@@ -121,6 +121,13 @@ public final class IngameAutoEquip {
     private static int stage;
     private static int stageTicks;
     private static String pendingShot;
+    /**
+     * M152 dev：逐帧连拍计数。`pendingShot` 一帧只消费一次，抓不到枪口火光
+     * （雪暴粒子只有几十毫秒）与飞行中的弹壳，所以另开一条按渲染帧推进的通道。
+     */
+    private static int frameBurstLeft;
+    private static int frameBurstIndex;
+    private static String frameBurstTag;
     /** M123：走路速率探针的上一次采样（walkDist / animPos / 坐标 / tick）。 */
     private static float devWalkPrevWd;
     private static float devWalkPrevPos;
@@ -245,6 +252,11 @@ public final class IngameAutoEquip {
             tickPoseLadder(minecraft);
             return;
         }
+        // M152 dev：开火瞬间的逐帧连拍（枪口火光 / 弹壳）。
+        if (stage == 91) {
+            tickFireProbe(minecraft);
+            return;
+        }
         // M113 dev：云/stencil A/B —— 固定机位抬头看天，截图验证云是否被地形遮挡。
         if (stage == 80) {
             tickCloudProbe(minecraft);
@@ -320,6 +332,12 @@ public final class IngameAutoEquip {
             // M150 dev：俯仰阶梯 + 背景板，分离「基准平移」与「俯仰系数」。
             if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.poseLadder")) {
                 stage = 89;
+                stageTicks = 0;
+                return;
+            }
+            // M152 dev：开火逐帧连拍（火光 / 弹壳），装枪后立即进入。
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.fireProbe")) {
+                stage = 91;
                 stageTicks = 0;
                 return;
             }
@@ -1024,11 +1042,34 @@ public final class IngameAutoEquip {
     /** 截图必须等一帧画完：{@code RenderFrameEvent.Post} 时主渲染目标仍有效。 */
     @SubscribeEvent
     public static void onFramePost(RenderFrameEvent.Post event) {
-        if (!ENABLED || pendingShot == null) {
+        if (!ENABLED) {
+            return;
+        }
+        // M152：逐帧连拍优先。枪口火光只活几十毫秒，靠 tick 级 pendingShot 抓不到
+        // 起始帧与熄火帧，也就无法判断「火光是不是比子弹晚」。
+        if (frameBurstLeft > 0 && frameBurstTag != null) {
+            String name = frameBurstTag + frameBurstIndex;
+            frameBurstIndex++;
+            frameBurstLeft--;
+            grabFrame(name);
+            return;
+        }
+        if (pendingShot == null) {
             return;
         }
         String name = pendingShot;
         pendingShot = null;
+        grabFrame(name);
+    }
+
+    /** M152 dev：连拍启动。frames 指渲染帧数（60fps 下 24 帧 ≈ 0.4s）。 */
+    public static void startFrameBurst(String tag, int frames) {
+        frameBurstTag = tag;
+        frameBurstIndex = 0;
+        frameBurstLeft = frames;
+    }
+
+    private static void grabFrame(String name) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.gameRenderer == null) {
             return;
@@ -1095,6 +1136,51 @@ public final class IngameAutoEquip {
             pendingShot = "m149-plate-" + fov;
         } else if (phase == DEV_FOV_STEP_TICKS - 1) {
             System.clearProperty("tacz.dev.hideGun");
+        }
+    }
+
+    /**
+     * M152 dev：开火瞬间的逐帧连拍。
+     *
+     * <p>要回答两个只能靠帧序列回答的问题：
+     * <ul>
+     *   <li><b>枪口火光是不是比子弹晚</b>：火光只活几十毫秒，tick 级截图（50ms 一格）
+     *       只能证明「这一格有/没有」，无法判断起始帧；这里按<b>渲染帧</b>连拍，
+     *       起拍点就在按下开火的同一 tick，于是「第几帧出现火光」可以直接读出来。</li>
+     *   <li><b>弹壳往哪一侧飞</b>：弹壳初速 5 格/秒、寿命 1 秒，连拍覆盖前 0.4 秒，
+     *       足够看清它在屏幕上相对枪身往左还是往右，以及出膛口的位置。</li>
+     * </ul>
+     *
+     * <p>机位沿用进入本阶段时的姿态（本探针不动相机），只按住开火。
+     */
+    private static void tickFireProbe(Minecraft minecraft) {
+        if (minecraft.player == null) {
+            return;
+        }
+        if (stageTicks == 1) {
+            equip(minecraft, FireMode.AUTO);
+            ShellRender.devResetCounters();
+            MuzzleFlashRender.devResetCounters();
+            GunMod.LOGGER.info("[M152] fire probe armed, fps={}", minecraft.getFps());
+        } else if (stageTicks == 24) {
+            // 先等拔枪动画走完（M152 实测第 6 帧枪还在拔，弹药 060 未变），否则连拍
+            // 拍到的是抬枪过程，既看不到火光也看不到弹壳。
+            ShootKey.shootControllerTick(true);
+            startFrameBurst("m152-fp-", 24);
+            GunMod.LOGGER.info("[M152] held fire + 24-frame burst started");
+        } else if (stageTicks >= 24 && stageTicks <= 52) {
+            ShootKey.shootControllerTick(true);
+        } else if (stageTicks == 56) {
+            ShootKey.shootControllerTick(false);
+            GunMod.LOGGER.info("[M152] shell: {}", ShellRender.devStats());
+            GunMod.LOGGER.info("[M152] flash quad: {}", MuzzleFlashRender.devStats());
+            GunMod.LOGGER.info("[M152] particles: {}",
+                    com.tacz.guns.client.particle.MuzzleParticleManager.devParticleStats());
+            if (Boolean.getBoolean("tacz.dev.autoExit")) {
+                GunMod.LOGGER.info("[M152] auto-exit");
+                minecraft.stop();
+            }
+            stage = 92;
         }
     }
 
