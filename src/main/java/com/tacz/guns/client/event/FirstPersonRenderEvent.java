@@ -260,9 +260,15 @@ public class FirstPersonRenderEvent {
         }
         // M150：z 不再是常数。腰射保持 0（M129 的 -0.72 把枪整体推远了一臂，
         // 是「枪体比 1.20.1 小一圈、显得不精细」的唯一来源，见 out/gun-pose-M150.md），
-        // 真瞄具开镜时按进度回到 M136 验收镜孔几何用的 -0.72。
+        // 开镜时按进度回到 M136 验收镜孔几何用的 -0.72。
+        //
+        // M151：这条插值原先只对真瞄具（isScope）生效，机瞄 / 红点镜开镜时仍停在 0 ——
+        // 实测裸 m4a1 开镜整把枪填满下半屏、机匣占画面宽度近 1/3，比 M129–M149
+        // 一直交到手上的样子大了 1.7 倍。原因在 {@code iron_sight_view} 这类姿态本身
+        // 就把模型往镜头方向拉，再叠一个不推远的基准就直接糊脸。开镜推远对所有枪生效，
+        // 与「腰射贴 1.20.1、开镜保持 M136 验收位」一致。
         float z = DEV_ARM_Z;
-        if (hasRealScope(stack) && !DEV_ARM_Z_SET) {
+        if (!DEV_ARM_Z_SET) {
             z = Mth.lerp(scopeAimProgress(partialTick), DEV_ARM_Z, SCOPE_ADS_Z);
         }
         poseStack.translate(x, y, z);
@@ -356,7 +362,7 @@ public class FirstPersonRenderEvent {
     private static final float DEV_ARM_Z = Float.parseFloat(System.getProperty("tacz.dev.armZ", "0"));
 
     /**
-     * M150：真瞄具<b>满开镜</b>时回到 M136 验收过的推远量。
+     * M150：开镜<b>满进度</b>时的推远量，即 M136 验收过的那套几何所在的基准。
      *
      * <p>M136–M143 的 22 台瞄具审计、镜孔剔除与「目镜正对屏幕中心」全部是在
      * 基准 z = -0.72 下验收的：那个距离上目镜板的外径刚好把镜孔解析圆包成一圈
@@ -364,6 +370,9 @@ public class FirstPersonRenderEvent {
      * 放大，镜孔圆相对变小、黑边环变厚，不同倍镜的口径比例就不再是审计过的那套。
      * 因此按开镜进度把这个推远量线性引回来：腰射 0（枪体大小与 1.20.1 一致），
      * 满进度 -0.72（镜片/目镜几何与 M136 验收一致）。
+     *
+     * <p>M151 起对<b>所有枪</b>生效，不再只限 {@code isScope}：机瞄 / 红点镜的
+     * {@code iron_sight_view} 姿态本就把模型拉向镜头，若开镜也不推远，整把枪会糊到脸上。
      */
     private static final float SCOPE_ADS_Z = -0.72F;
 
