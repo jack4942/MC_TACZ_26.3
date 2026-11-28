@@ -2630,6 +2630,10 @@ public final class IngameAutoEquip {
                     builder.putAttachment(AttachmentType.SCOPE, scopeId);
                 }
                 ItemStack gun = builder.build(provider);
+                // M148 dev：确认 noScope 真的生效 —— 之前只打印 scopeId，不论是否装镜都会打出 ACOG，
+                // 无法区分「装镜的枪」与「裸枪」，导致 A/B 截图的可比性无法自证。
+                GunMod.LOGGER.info("[M148] built gun id={} noScope={} components={}",
+                        gunId, noScope, gun.getComponents());
                 if (gun.isEmpty()) {
                     GunMod.LOGGER.warn("[M63] auto-equip: GunItemBuilder returned EMPTY for {} "
                             + "(gun index or item type missing?)", GUN_ID);
