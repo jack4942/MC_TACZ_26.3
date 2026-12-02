@@ -310,6 +310,29 @@ public class FirstPersonRenderEvent {
     }
 
     /**
+     * M159：镜内准星是否该画。
+     *
+     * <p>1.20.1 的 division 是目镜里的几何，会跟着瞄具模型走 —— 换弹动画把镜筒压下去时，
+     * 准星跟着离开画面。端口从 M133 起把它钉在屏幕中心（几何放在无穷远 + 反向抵消基准偏移），
+     * 于是换弹/收瞄时枪已经在画面下方，红色分划却还悬在正中（实测截图）。
+     * 只在开镜进度足够高、且没在换弹时画，等效成 1.20.1 里准星随镜筒退场。
+     */
+    public static boolean isScopeReticleActive(ItemStack stack) {
+        if (!isScopeHoleActive(stack)) {
+            return false;
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return false;
+        }
+        if (com.tacz.guns.api.entity.IGunOperator.fromLivingEntity(player)
+                .getSynReloadState().getStateType().isReloading()) {
+            return false;
+        }
+        return scopeAimProgress(1.0F) >= 0.75F;
+    }
+
+    /**
      * M141：真瞄具开镜时是否应当隐藏第一人称手臂。
      *
      * <p>手臂由 {@code LeftHandRender#submit} / {@code RightHandRender#submit} 经

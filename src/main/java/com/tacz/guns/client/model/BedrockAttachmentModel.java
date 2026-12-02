@@ -497,7 +497,10 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         stack.translate(FirstPersonRenderEvent.SCOPE_ADS_OFFSET_X * aim,
                 FirstPersonRenderEvent.SCOPE_ADS_OFFSET_Y * aim, 0.0F);
         boolean scopeHoleActive = FirstPersonRenderEvent.isScopeHoleActive(currentGunItem);
-        if (!illuminatedReticlePaths.isEmpty() && scopeHoleActive) {
+        // M159：分划也走门禁。1.20.1 里它是目镜内的几何，跟镜筒一起离开；端口的镜内画面
+        // 是屏幕空间伪造的，分划钉在屏幕中心 —— 换弹/收瞄时枪在下压，准星却还悬着。
+        boolean reticleActive = FirstPersonRenderEvent.isScopeReticleActive(currentGunItem);
+        if (!illuminatedReticlePaths.isEmpty() && reticleActive) {
             // M136：照明分划只有几单位宽、摆在「无穷远」，既不糊屏也不需要裁。
             // 必须换回未剔除的类型，否则它会跟着枪体一起被 gun_clip 剔掉。
             // M155：只在真开镜时画。1.20.1 里分划由模板裁进镜孔，腰射不可见；
@@ -506,7 +509,7 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             for (List<BedrockPart> path : illuminatedReticlePaths) {
                 submitPathOn(stack, path, reticleType, light, overlay, 1.0F, collector);
             }
-        } else if (scopeHoleActive) {
+        } else if (reticleActive) {
             // M140：没有照明分划的描准镜退回 division 板。它动辄 96～250 单位宽，
             // 原版靠模板裁进眼框；这里用「只保留圆内」的管线裁出同一个形状。
             // 少了这一步，1866 4x / 1873 6x / Retro 2x 只能拿镜片辉光当准星。
