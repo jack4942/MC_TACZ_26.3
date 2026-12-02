@@ -200,6 +200,21 @@ neoForge {
                     systemProperty("tacz.dev.scopeExitProbe", "true")
                     systemProperty("tacz.dev.keepAlive", "true")
                 }
+                // M158: A/B the analytic rim ring. 0 removes it so the frame is whatever
+                // the ocular geometry itself draws — the check for "does the port really
+                // have per-scope frame shapes, or only one circle?".
+                val probeRim = project.findProperty("taczScopeRim")?.toString()
+                if (probeRim != null) systemProperty("tacz.dev.rimWidth", probeRim)
+                // M158: skip the lens composite entirely, leaving only the geometric hole.
+                // Tells apart "the circular edge is the composite's own falloff" from
+                // "the circular edge is the ocular geometry".
+                if (project.findProperty("taczNoLens")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.noLens", "true")
+                }
+                // M158: paint the ocular silhouette magenta so its real coverage is visible.
+                if (project.findProperty("taczMaskDebug")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.maskDebug", "true")
+                }
                 // M130: re-enable the ordered stencil segments that carve the ocular
                 // out of the scope body (off since M121).
                 if (project.findProperty("taczScopeStencil")?.toString()?.toBoolean() == true) {

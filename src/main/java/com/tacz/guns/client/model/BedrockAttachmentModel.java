@@ -9,6 +9,7 @@ import com.tacz.guns.client.model.functional.BeamRenderer;
 import com.tacz.guns.client.model.functional.RangefinderImpactPredictionRender;
 import com.tacz.guns.client.model.functional.TextShowRender;
 import com.tacz.guns.client.renderer.scope.ScopeClipRenderTypes;
+import com.tacz.guns.client.renderer.scope.ScopeFrameShape;
 import com.tacz.guns.client.renderer.scope.ScopeLensComposite;
 import com.tacz.guns.client.renderer.scope.ScopePass;
 import com.tacz.guns.client.renderer.scope.ScopeRenderTypes;
@@ -69,6 +70,13 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     private boolean isSight = false;
     private ScopeLensConfig scopeLens = new ScopeLensConfig();
     private float scopeViewRadiusModifier = 1;
+    /**
+     * M158：镜框形状（超椭圆指数 + 宽高比），由目镜几何在加载期算出。
+     *
+     * <p>见 {@link ScopeFrameShape}：端口的开镜姿态到不了 1.20.1 的眼点位置，
+     * 目镜剪影不能直接当遮罩，只能把「圆筒 / 方盒 / 扁镜」这个形状特征提出来。
+     */
+    private ScopeFrameShape frameShape = ScopeFrameShape.ROUND;
 
     public BedrockAttachmentModel(BedrockModelPOJO pojo, BedrockVersion version) {
         super(pojo, version);
@@ -129,6 +137,8 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         // lens_illuminated 那点辉光。现在有「只保留圆内」的管线，division 可以像
         // 1.20.1 的模板那样被裁进眼框，尺寸不再是问题，改由 submitScopeReticle 兜底。
         illuminatedReticlePaths = resolveIlluminatedReticles();
+        // M158：目镜几何已就位，取出镜框形状（圆筒→圆、方盒→圆角方、扁镜→宽框）。
+        frameShape = ScopeFrameShape.of(ocularNodePaths);
     }
 
     /**
@@ -289,7 +299,7 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         // M67：第一人称装了真瞄准镜时登记镜片配置；绘制期还要再判 ADS，
         // 否则腰射也会出现圆孔/暗角。机械瞄具（isSight）不启用镜片特效。
         if (firstPerson && isScope) {
-            ScopeLensComposite.activate(scopeLens);
+            ScopeLensComposite.activate(scopeLens, frameShape);
         }
         // M121：模板序列默认关闭（26.3 没有 stencil 清除入口，跨帧残留会把枪体裁成
         // 闪烁的轮廓线，详见 BedrockGunModel#submit）。关闭时瞄具按普通路径直接提交。

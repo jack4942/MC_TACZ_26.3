@@ -94,6 +94,11 @@ public final class ScopeLensComposite {
             .build();
 
     /**
+     * M158：镜框形状（超椭圆）。不额外绑纹理 —— 形状是加载期从目镜几何量出来的两个数
+     * （指数 + 宽高比），走 UBO 的 {@code Mask} 槽位，见 {@link ScopeFrameShape}。
+     */
+
+    /**
      * 全屏合成管线。刻意不带 {@code GLOBALS_SNIPPET}：本 shader 不用 {@code Globals}，
      * 也不调用 {@code RenderSystem.bindDefaultUniforms(pass)}，与原版
      * {@code RenderPipelines.INTEGRATE_DEPTH} 的形状完全一致。
@@ -110,8 +115,8 @@ public final class ScopeLensComposite {
             .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
             .build();
 
-    /** 7 个 vec4：Screen / Lens / Tint / Optical / Vision / Time / Rim。std140 下每个 vec4 正好 16 字节。 */
-    private static final int UBO_SIZE = 7 * 16;
+    /** 8 个 vec4：Screen / Lens / Tint / Optical / Vision / Time / Rim / Mask。std140 下每个 vec4 正好 16 字节。 */
+    private static final int UBO_SIZE = 8 * 16;
 
     /**
      * M157：镜内画面的最低开镜进度。
@@ -152,6 +157,15 @@ public final class ScopeLensComposite {
     private static final float RIM_G = 0.072f;
     private static final float RIM_B = 0.080f;
 
+    /**
+     * M158：镜框外径（以镜孔半径为 1）。决定框有多厚 —— 1.18 对应半径的 18%。
+     *
+     * <p>与 M137 的环宽不同：环宽只描述「一条与圆同心的带子」，而这里的外轮廓可以是
+     * 圆角方框（Elcan）、椭圆（C79）或圆（ACOG），厚度是轮廓到镜孔的距离。
+     */
+    private static final float RIM_OUTER_SCALE =
+            Float.parseFloat(System.getProperty("tacz.dev.rimOuter", "1.15"));
+
     /** 与 {@code GpuDevice#createBuffer} 的 usage 位一致（沿用 {@code GlobalSettingsUniform} 的值）。 */
     private static final int UBO_USAGE = 136;
 
@@ -166,6 +180,8 @@ public final class ScopeLensComposite {
     /** M67 定位用：ADS 期间只打前几条门禁状态，避免每帧刷屏。 */
     private static boolean activateLogged;
     private static int aimDiagCount;
+    /** M158：本帧镜框形状（由瞄具模型在提交时带进来）。 */
+    private static ScopeFrameShape activeShape = ScopeFrameShape.ROUND;
 
     private ScopeLensComposite() {
     }
@@ -179,15 +195,16 @@ public final class ScopeLensComposite {
      * 由 {@code BedrockAttachmentModel#submit} 在第一人称镜片段登记时调用。
      * 只保存引用，真正的激活判定（是否 ADS）留到绘制期。
      */
-    public static void activate(ScopeLensConfig config) {
+    public static void activate(ScopeLensConfig config, ScopeFrameShape shape) {
         if (config != null) {
             active = config;
-            if (Boolean.getBoolean("tacz.dev.scopeSelfTest") && !activateLogged) {
-                activateLogged = true;
-                GunMod.LOGGER.info("[M67] lens config registered from attachment model: distortion={}, vignette={}",
-                        config.getDistortion(), config.getVignetteStrength());
-            }
+            activeShape = shape == null ? ScopeFrameShape.ROUND : shape;
         }
+    }
+
+    /** 兼容旧调用点（没有形状信息时按正圆处理）。 */
+    public static void activate(ScopeLensConfig config) {
+        activate(config, ScopeFrameShape.ROUND);
     }
 
     /** 供 dev 自检查询。 */
@@ -253,7 +270,10 @@ public final class ScopeLensComposite {
         }
 
         try {
-            renderLens(minecraft, main, active, progress, viewFade);
+            // M158：传 fade（进度淡出 × 换弹淡出）而不是 viewFade。镜框外径按 1/progress
+            // 补宽来盖住枪体挖孔，进度越低盘越大；不乘这里的话，收瞄到 p≈0.4 时会甩出
+            // 一块占满半屏的黑/色圆盘。1.20.1 的黑区始终只有目镜板那么大。
+            renderLens(minecraft, main, active, progress, fade);
         } catch (Throwable t) {
             // 一次完整栈 + 后续 debug：任何单帧失败都退化成「没有镜片特效」，
             // 枪体/镜筒/世界照常可见，绝不让整个渲染帧崩掉。
@@ -296,6 +316,8 @@ public final class ScopeLensComposite {
                 GunMod.LOGGER.info("[M102] thermal target rendered: ready={}", thermalReady);
             }
         }
+        // M158：目镜剪影（由 ScopeLensRenderer 在本通道之前画好）。就绪时镜框形状改由它决定，
+        // 解析环退化成「只负责盖住枪体挖孔的一圈」，不再主导观感。
         writeUbo(ubo, width, height, config, thermalReady, progress, fade);
 
         GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
@@ -375,6 +397,10 @@ public final class ScopeLensComposite {
                     .putVec4(sensorTime, thermalReady ? 1.0f : 0.0f, progress, fade)
                     // M137：目镜筒边环（宽度按半径比例，rgb 为环底色）。
                     .putVec4(RIM_WIDTH_RATIO, RIM_R, RIM_G, RIM_B)
+                    // M158：镜框形状 —— x=超椭圆指数（2 圆 / 6 方），y=宽高比，
+                    // z=外径（以镜孔半径为单位），w=dev 调试染色开关。
+                    .putVec4(activeShape.exponent(), activeShape.aspect(), RIM_OUTER_SCALE,
+                            Boolean.getBoolean("tacz.dev.maskDebug") ? 1.0f : 0.0f)
                     .get();
             RenderSystem.getDevice().createCommandEncoder().writeToBuffer(ubo.slice(), data);
         }

@@ -22,6 +22,7 @@ layout(std140) uniform ScopeLens {
     vec4 Vision;   // vignetteWidth, visionMode, visionGain, visionNoise
     vec4 Time;     // sensorTime, thermalReady, aimProgress, viewFade
     vec4 Rim;      // ringWidth(半径比例), rgb(环底色)
+    vec4 Mask;     // x=超椭圆指数, y=宽高比, z=外径, w=调试染色
 } lens;
 
 layout(location = 0) in vec2 texCoord;
@@ -150,13 +151,33 @@ void main() {
     float progress = max(lens.Time.z, 0.02);
     // M157：镜内画面整体可见度。换弹时 1.20.1 的镜筒会随模型离开，这里只能淡出等效。
     float viewFade = clamp(lens.Time.w, 0.0, 1.0);
-    float rimWidth = max(lens.Rim.x, 0.0);
-    float rimOuter = max(1.0 + rimWidth, 1.0 / progress);
-    float softRim = clamp((rimOuter - radial) / (feather * 2.0), 0.0, 1.0);
+    // M158：镜框轮廓不再是一条与镜孔同心的环，而是「超椭圆减去镜孔圆」。
+    //
+    // 1.20.1 的镜框是目镜板减去镜孔圆，外轮廓等于目镜几何的剪影 —— 圆筒镜是圆，
+    // 方盒镜（Elcan / 全息）是方，扁镜（C79 / AMG-10）是宽椭圆。端口从 M136 起只有
+    // 一条解析环，所以 68 把瞄具全长一个样（用户报的第 ③ 条）。
+    //
+    // 真几何剪影在本移植里不可用：ADS 姿态下目镜投影半径只有镜孔的 37%（见
+    // ScopeFrameShape 的说明），拿它当遮罩会缩成中间一个小点。所以改成把
+    // 「有多方、有多宽」两个特征量出来，用超椭圆 |x/a|^n + |y|^n = 1 还原：
+    // n=2 是圆/椭圆，n 越大越接近圆角方框，a 是宽高比。
+    float exponent = max(lens.Mask.x, 2.0);
+    float aspect = max(lens.Mask.y, 1.0);
+    // 外径取三者最大值：M137 的环宽、M158 的形状外径、以及「盖住枪体挖孔」所需的 1/progress。
+    float rimOuter = max(max(1.0 + max(lens.Rim.x, 0.0), lens.Mask.z), 1.0 / progress);
+    vec2 shaped = vec2(abs(relative.x / max(lens.Lens.z, 0.00001)) / aspect,
+                       abs(relative.y / max(lens.Lens.w, 0.00001)));
+    float contour = pow(pow(shaped.x, exponent) + pow(shaped.y, exponent), 1.0 / exponent);
+    // contour: 0=镜孔中心，1=超椭圆边缘；内缘 = 镜孔圆（radial=1）。
+    float softRim = clamp((rimOuter - contour) / (feather * 2.0), 0.0, 1.0);
     float ringMask = clamp(softRim - inside, 0.0, 1.0) * viewFade;
+    // M158 dev：把镜框整块染成品红，确认形状（-PtaczMaskDebug）。
     // 筒壁的受光：上沿亮、下沿暗，模拟顶光擦过金属环口。
     float up = clamp(-relative.y / max(lens.Lens.w, 0.00001), -1.0, 1.0);
     vec3 rimColor = lens.Rim.yzw * (0.62 + 0.34 * max(up, 0.0));
+    if (lens.Mask.w > 0.5) {
+        rimColor = vec3(1.0, 0.0, 1.0);
+    }
 
     vec3 result = mix(plain, rimColor, ringMask);
     result = mix(result, color * (1.0 - edge), inside * viewFade);
