@@ -116,6 +116,9 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     private static @Nullable ItemStack devPreviewStack;
     private static int devSubmitLogs;
 
+    /** M156：正式环境也最多留 3 条工作台空表诊断，避免刷屏。 */
+    private static int M156_EMPTY_LOGS;
+
     public static void setDevPreviewStack(@Nullable ItemStack stack) {
         devPreviewStack = stack;
         if (Boolean.getBoolean("tacz.dev.workbenchPreview")) {
@@ -160,6 +163,9 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             return;
         }
         final boolean diag = Boolean.getBoolean("tacz.dev.workbenchDiag");
+        // M156：空工作台是致命可见缺陷，不能只在 dev 开关下才留证据。
+        // 这里保留一个极低噪声的常开埋点：dev 模式每次都打，正式环境最多打 3 次。
+        final boolean emptyDiag = M156_EMPTY_LOGS < 3;
         Map<Identifier, List<Identifier>> recipes = Maps.newLinkedHashMap();
         Map<Identifier, TabConfig> recipeKeys = Maps.newLinkedHashMap();
 
@@ -175,10 +181,13 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             if (diag) {
                 com.tacz.guns.GunMod.LOGGER.info("[M115] blockIndex FOUND={} tabs={} enableTableFilter={}",
                         blockId, tabs.size(), SyncConfig.ENABLE_TABLE_FILTER.get());
+                com.tacz.guns.GunMod.LOGGER.info("[M156] blockId={} tabs={} indexAll={}",
+                        blockId, tabs.stream().map(t -> t.id().toString()).toList(),
+                        GunSmithTableRecipeIndex.getAll().size());
             }
         });
-        if (diag && recipeKeys.isEmpty()) {
-            com.tacz.guns.GunMod.LOGGER.warn("[M115] blockIndex MISSING for {} -> recipeKeys EMPTY -> all recipes filtered out", blockId);
+        if (recipeKeys.isEmpty() && emptyDiag) {
+            com.tacz.guns.GunMod.LOGGER.warn("[M156] blockIndex MISSING for {} -> recipeKeys EMPTY -> all recipes filtered out", blockId);
         }
 
         List<Pair<Identifier, Identifier>> recipeIds = Lists.newArrayList();
@@ -188,6 +197,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             List<RecipeHolder<GunSmithTableRecipe>> recipeList = GunSmithTableRecipeIndex.getAll();
             Set<String> namespaces = filterList != null ? filterList.namespaceList() : null;
             int diagNs = 0, diagHand = 0, diagName = 0, diagGroup = 0;
+            List<String> groupNoTabSamples = new ArrayList<>();
             for (RecipeHolder<GunSmithTableRecipe> holder : recipeList) {
                 GunSmithTableRecipe recipe = holder.value();
                 Identifier id = holder.id().identifier();
@@ -210,12 +220,32 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                     recipeSortKeys.put(id, getRecipeSortKey(holder));
                 } else {
                     diagGroup++;
+                    // M156：无 tab 的配方必须能看清「是 group 错了还是结果没物化」。
+                    // 注意先问 hasPendingRaw()，否则 getResult() 会顺手重试物化、把现场抹掉。
+                    if (diag && groupNoTabSamples.size() < 8) {
+                        boolean pending = recipe.getResult().hasPendingRaw();
+                        String outDesc = pending ? "<pending>"
+                                : (recipe.getResult().getResult().isEmpty() ? "<empty>"
+                                : net.minecraft.core.registries.BuiltInRegistries.ITEM
+                                        .getKey(recipe.getResult().getResult().getItem()).toString());
+                        groupNoTabSamples.add(id + " group=" + groupName + " out=" + outDesc + " pending=" + pending);
+                    }
                 }
             }
             if (diag) {
                 com.tacz.guns.GunMod.LOGGER.info("[M115] recipes total={} filtered(ns={},hand={},name={},groupNoTab={}) matched={} byHand={}",
                         recipeList.size(), diagNs, diagHand, diagName, diagGroup, recipeIds.size(),
                         filterList != null && filterList.isByHandSelected());
+            }
+            if (diag || (emptyDiag && recipeIds.isEmpty() && !recipeList.isEmpty())) {
+                M156_EMPTY_LOGS++;
+                com.tacz.guns.GunMod.LOGGER.info("[M156] table diag: blockId={} tabs={} indexAll={} matched={} dropped(ns={},hand={},noTab={}) byHand={} enableTableFilter={}",
+                        blockId, recipeKeys.keySet(), recipeList.size(), recipeIds.size(),
+                        diagNs, diagHand, diagGroup,
+                        filterList != null && filterList.isByHandSelected(), SyncConfig.ENABLE_TABLE_FILTER.get());
+                for (String sample : groupNoTabSamples) {
+                    com.tacz.guns.GunMod.LOGGER.info("[M156] no-tab recipe: {}", sample);
+                }
             }
         }
 

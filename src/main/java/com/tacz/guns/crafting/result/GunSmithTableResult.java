@@ -7,6 +7,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JsonOps;
 import com.tacz.guns.GunMod;
+import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.pojo.data.block.TabConfig;
 import com.tacz.guns.resource.pojo.data.recipe.GunResult;
 import net.minecraft.core.HolderLookup;
@@ -138,6 +139,40 @@ public class GunSmithTableResult {
     @Nullable
     private HolderLookup.Provider provider = null;
 
+    /** M156：物化异常只报一次，避免每帧刷屏。 */
+    private static boolean M156_WARNED;
+
+    /** M156: 客户端兜底取注册表视图的开关（专用服务器上永不为 true，避免加载客户端类）。 */
+    private static final boolean CLIENT_SIDE = net.neoforged.fml.loading.FMLEnvironment.getDist()
+            == net.neoforged.api.distmarker.Dist.CLIENT;
+
+    /**
+     * M156：物化前保证有 provider。
+     *
+     * <p>原来的 provider 只有 {@code TagsUpdatedEvent.ServerDataLoad} 这一个来源，
+     * 而 {@link #getGroup()} 既不触发物化、也不会补 provider。只要那条事件因为时序
+     * （更多模组 / 更慢的 reload）没赶上，配方的 group 就永远停在 {@code tacz:empty}，
+     * 工作台界面里 gun/ammo/attachment 全部被当成「无分类」丢掉 —— 只剩模组自带、
+     * JSON 里写死 {@code group} 的那条画。这里补两条兜底来源：</p>
+     * <ul>
+     *   <li>服务端 / 单机：{@link CommonAssetsManager#registryLookup}（server reload 时就有）；</li>
+     *   <li>纯客户端（联机）：当前 level 的 registryAccess。</li>
+     * </ul>
+     */
+    private void ensureProvider() {
+        if (provider != null) {
+            return;
+        }
+        CommonAssetsManager manager = CommonAssetsManager.getInstance();
+        if (manager != null && manager.registryLookup != null) {
+            provider = manager.registryLookup;
+            return;
+        }
+        if (CLIENT_SIDE) {
+            provider = com.tacz.guns.client.util.ClientRegistryAccess.registries();
+        }
+    }
+
     /** M60: 26.3 配方解析期物品默认组件尚未绑定，custom 结果先以模板形式挂起。 */
     @Nullable
     private ItemStackTemplate customTemplate = null;
@@ -172,7 +207,11 @@ public class GunSmithTableResult {
      * 物品默认组件尚未绑定时保持挂起（26.3 抛 NPE），等下一次 {@link #getResult()} 重试。
      */
     private void materializeRaw() {
-        if (raw == null || provider == null) {
+        if (raw == null) {
+            return;
+        }
+        ensureProvider();
+        if (provider == null) {
             return;
         }
         GunSmithTableResult result;
@@ -180,6 +219,14 @@ public class GunSmithTableResult {
             result = RawGunTableResult.init(provider, raw);
         } catch (NullPointerException notBoundYet) {
             // Components not bound yet —— 保持 raw 挂起，稍后重试。
+            return;
+        } catch (RuntimeException other) {
+            // M156：getGroup() 现在会主动触发物化，异常必须就地吞掉 ——
+            // 否则一条坏配方就能把整个工作台界面打崩（原来这里只读字段，永不抛）。
+            if (!M156_WARNED) {
+                M156_WARNED = true;
+                GunMod.LOGGER.warn("[M156] failed to materialise table recipe result, keeping it pending", other);
+            }
             return;
         }
         this.result = result.getResult();
@@ -219,7 +266,25 @@ public class GunSmithTableResult {
         return result;
     }
 
+    /**
+     * M156：取分组前先尝试物化。
+     *
+     * <p>gun / ammo / attachment 的 group 不是 JSON 字段，而是物化后由索引推导
+     * （gun index 的 {@code type} → {@code tacz:rifle} 之类）。原实现直接读字段，
+     * 一旦 {@link #init} 那次物化没成功，分组就永远是 {@code tacz:empty}，
+     * 工作台把它当「无分类配方」丢弃，且不会再有第二次机会。</p>
+     */
     public Identifier getGroup() {
+        materializeRaw();
+        materializeCustom();
         return group;
+    }
+
+    /**
+     * M156 诊断：结果是否还挂在 raw/custom 模板上（即 {@link #init} 那次物化没成功）。
+     * 只读，不触发重试，用于把「group 错」和「根本没物化」区分开。
+     */
+    public boolean hasPendingRaw() {
+        return raw != null || customTemplate != null;
     }
 }
