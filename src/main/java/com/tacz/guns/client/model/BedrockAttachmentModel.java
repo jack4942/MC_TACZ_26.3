@@ -275,6 +275,17 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         this.attachmentItem = attachmentItem;
 
         boolean firstPerson = transformType.firstPerson();
+        // M155：腰射时隐藏目镜后端面 ocular0（scope_body 子树，12 个 cube，
+        // UV 采样到瞄具贴图的不透明像素）。1.20.1 用 renderOcularStencil 的
+        // colorMask(false) 让它只写模板、不出颜色，镜片是透的；26.3 关闭模板
+        // 序列后它成了普通几何，腰射时就是那个挡住视野的大黑八边形。
+        // ADS 时保留：M136 要靠它当镜孔圆外的黑筒壁（圆内由 gun_clip 剔除）。
+        // visible 在每次 submit 按视角重设，不会跨视角残留。
+        ModelRendererWrapper ocular0 = modelMap.get("ocular0");
+        if (ocular0 != null) {
+            ocular0.getModelRenderer().visible = !(firstPerson && isScope
+                    && !FirstPersonRenderEvent.isScopeHoleActive(currentGunItem));
+        }
         // M67：第一人称装了真瞄准镜时登记镜片配置；绘制期还要再判 ADS，
         // 否则腰射也会出现圆孔/暗角。机械瞄具（isSight）不启用镜片特效。
         if (firstPerson && isScope) {
@@ -475,14 +486,17 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         stack.pushPose();
         stack.translate(FirstPersonRenderEvent.SCOPE_ADS_OFFSET_X * aim,
                 FirstPersonRenderEvent.SCOPE_ADS_OFFSET_Y * aim, 0.0F);
-        if (!illuminatedReticlePaths.isEmpty()) {
+        boolean scopeHoleActive = FirstPersonRenderEvent.isScopeHoleActive(currentGunItem);
+        if (!illuminatedReticlePaths.isEmpty() && scopeHoleActive) {
             // M136：照明分划只有几单位宽、摆在「无穷远」，既不糊屏也不需要裁。
             // 必须换回未剔除的类型，否则它会跟着枪体一起被 gun_clip 剔掉。
+            // M155：只在真开镜时画。1.20.1 里分划由模板裁进镜孔，腰射不可见；
+            // 端口少了模板，无条件画会让那根竖线露在瞄具旁边（用户报的「指针线」）。
             RenderType reticleType = ScopeClipRenderTypes.unclipped(renderType);
             for (List<BedrockPart> path : illuminatedReticlePaths) {
                 submitPathOn(stack, path, reticleType, light, overlay, 1.0F, collector);
             }
-        } else if (FirstPersonRenderEvent.isScopeHoleActive(currentGunItem)) {
+        } else if (scopeHoleActive) {
             // M140：没有照明分划的描准镜退回 division 板。它动辄 96～250 单位宽，
             // 原版靠模板裁进眼框；这里用「只保留圆内」的管线裁出同一个形状。
             // 少了这一步，1866 4x / 1873 6x / Retro 2x 只能拿镜片辉光当准星。
