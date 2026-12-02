@@ -194,6 +194,12 @@ neoForge {
                     systemProperty("tacz.dev.autoExit", "true")
                     systemProperty("tacz.dev.keepAlive", "true")
                 }
+                // M157: shoot the lens retreat frame by frame — full ADS, then three
+                // shrinking-progress frames while un-aiming, then one during a reload.
+                if (project.findProperty("taczScopeExitProbe")?.toString()?.toBoolean() == true) {
+                    systemProperty("tacz.dev.scopeExitProbe", "true")
+                    systemProperty("tacz.dev.keepAlive", "true")
+                }
                 // M130: re-enable the ordered stencil segments that carve the ocular
                 // out of the scope body (off since M121).
                 if (project.findProperty("taczScopeStencil")?.toString()?.toBoolean() == true) {

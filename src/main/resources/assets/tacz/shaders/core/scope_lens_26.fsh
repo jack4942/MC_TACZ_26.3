@@ -20,7 +20,7 @@ layout(std140) uniform ScopeLens {
     vec4 Tint;     // rgb, strength
     vec4 Optical;  // distortion, aberration, edgeWidth, vignetteStrength
     vec4 Vision;   // vignetteWidth, visionMode, visionGain, visionNoise
-    vec4 Time;     // sensorTime, thermalReady, unused x2
+    vec4 Time;     // sensorTime, thermalReady, aimProgress, viewFade
     vec4 Rim;      // ringWidth(半径比例), rgb(环底色)
 } lens;
 
@@ -143,14 +143,22 @@ void main() {
     // 这里改用解析环：与镜孔严格同心、宽度按半径比例（随分辨率/窗口自适应），
     // 内外缘各一级羽化。等价于把 1.20.1 的筒壁近似成一条环带 —— 视觉上就是原版那圈
     // 黑边。Rim.x=0 时整段失效（回退到 M136 的「悬空圆」观感）。
+    // M157：镜孔半径随开镜进度收缩（1.20.1 是 rad *= getClientAimingProgress），
+    // 但枪体挖孔（gun_clip.fsh，0.42 NDC）不变 —— 收缩后让出来的那圈必须由筒壁环盖住，
+    // 否则会露出被剔除掉的枪体（一圈"世界色"的洞）。所以环外径取 max(1+rim, 1/progress)：
+    // radial 是以镜孔半径为 1 归一化的，镜孔在 1/progress 处正好还是 0.42 NDC。
+    float progress = max(lens.Time.z, 0.02);
+    // M157：镜内画面整体可见度。换弹时 1.20.1 的镜筒会随模型离开，这里只能淡出等效。
+    float viewFade = clamp(lens.Time.w, 0.0, 1.0);
     float rimWidth = max(lens.Rim.x, 0.0);
-    float softRim = clamp((1.0 + rimWidth - radial) / (feather * 2.0), 0.0, 1.0);
-    float ringMask = clamp(softRim - inside, 0.0, 1.0);
+    float rimOuter = max(1.0 + rimWidth, 1.0 / progress);
+    float softRim = clamp((rimOuter - radial) / (feather * 2.0), 0.0, 1.0);
+    float ringMask = clamp(softRim - inside, 0.0, 1.0) * viewFade;
     // 筒壁的受光：上沿亮、下沿暗，模拟顶光擦过金属环口。
     float up = clamp(-relative.y / max(lens.Lens.w, 0.00001), -1.0, 1.0);
     vec3 rimColor = lens.Rim.yzw * (0.62 + 0.34 * max(up, 0.0));
 
     vec3 result = mix(plain, rimColor, ringMask);
-    result = mix(result, color * (1.0 - edge), inside);
+    result = mix(result, color * (1.0 - edge), inside * viewFade);
     fragColor = vec4(result, 1.0);
 }

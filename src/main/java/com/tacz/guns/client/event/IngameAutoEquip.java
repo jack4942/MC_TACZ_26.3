@@ -10,6 +10,7 @@ import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.client.gameplay.LocalPlayerDataHolder;
 import com.tacz.guns.client.gui.GunSmithTableScreen;
 import com.tacz.guns.client.input.AimKey;
+import com.tacz.guns.client.input.ReloadKey;
 import com.tacz.guns.client.input.ShootKey;
 import com.tacz.guns.client.model.functional.MuzzleFlashRender;
 import com.tacz.guns.client.model.functional.ShellRender;
@@ -121,6 +122,13 @@ public final class IngameAutoEquip {
     private static int stage;
     private static int stageTicks;
     private static String pendingShot;
+    /** M157 dev：收瞄 / 换弹时的镜片退场连拍状态。 */
+    private static final float[] EXIT_PROBE_PROGRESS = {0.78F, 0.52F, 0.26F};
+    private static boolean exitProbeReleased;
+    private static int exitProbeShotIndex = -1;
+    private static int exitProbeLastShotTick = -1;
+    private static int exitProbeReloadAimTick = -1;
+    private static boolean exitProbeReloadShot;
     /**
      * M152 dev：逐帧连拍计数。`pendingShot` 一帧只消费一次，抓不到枪口火光
      * （雪暴粒子只有几十毫秒）与飞行中的弹壳，所以另开一条按渲染帧推进的通道。
@@ -370,6 +378,17 @@ public final class IngameAutoEquip {
                 stageTicks = 0;
                 return;
             }
+            // M157 dev：镜片退场（收瞄虹膜 + 换弹淡出）连拍。
+            if (stageTicks == 1 && Boolean.getBoolean("tacz.dev.scopeExitProbe")) {
+                exitProbeReleased = false;
+                exitProbeShotIndex = -1;
+                exitProbeLastShotTick = -1;
+                exitProbeReloadAimTick = -1;
+                exitProbeReloadShot = false;
+                stage = 92;
+                stageTicks = 0;
+                return;
+            }
             // M74 dev：每轮把时间钉回正午。世界时间会随每次运行推进，夜里看不到 7cm 的弹壳。
             if (!timePinned && minecraft.getSingleplayerServer() != null && minecraft.player != null) {
                 timePinned = true;
@@ -435,6 +454,52 @@ public final class IngameAutoEquip {
                 System.clearProperty("tacz.dev.noHandRender");
                 stage = 3;
                 stageTicks = 0;
+            }
+        } else if (stage == 92) {
+            // M157 dev：镜片退场时序连拍 —— 满进度 1 张、松手后按进度 3 张、换弹中 1 张。
+            // 用来验证「镜孔半径随开镜进度收缩」与「换弹时镜内画面淡出」是否真的生效。
+            if (stageTicks <= AIM_DELAY_TICKS) {
+                AimKey.setControllerAimDown(true);
+                if (minecraft.player != null && !IClientPlayerGunOperator
+                        .fromLocalPlayer(minecraft.player).isAim()) {
+                    aim(minecraft, true);
+                }
+            }
+            if (stageTicks == ADS_SETTLE_TICKS) {
+                pendingShot = "m157-a-adsfull";
+                GunMod.LOGGER.info("[M157] shot a: full ADS, progress={}, isAim={}",
+                        exitProbeProgress(), exitProbeAiming());
+            } else if (stageTicks == ADS_SETTLE_TICKS + 2) {
+                exitProbeReleased = true;
+                exitProbeShotIndex = 0;
+                exitProbeLastShotTick = stageTicks;
+                aim(minecraft, false);
+                GunMod.LOGGER.info("[M157] aim released, progress={}", exitProbeProgress());
+            }
+            if (exitProbeReleased && exitProbeShotIndex >= 0 && exitProbeShotIndex < EXIT_PROBE_PROGRESS.length) {
+                float progress = exitProbeProgress();
+                if (progress <= EXIT_PROBE_PROGRESS[exitProbeShotIndex]
+                        && stageTicks - exitProbeLastShotTick >= 2) {
+                    pendingShot = "m157-b-exit" + (exitProbeShotIndex + 1);
+                    exitProbeLastShotTick = stageTicks;
+                    GunMod.LOGGER.info("[M157] shot b{}: progress={}", exitProbeShotIndex + 1, progress);
+                    exitProbeShotIndex++;
+                }
+            } else if (exitProbeReleased && exitProbeShotIndex >= EXIT_PROBE_PROGRESS.length) {
+                if (exitProbeReloadAimTick < 0) {
+                    exitProbeReloadAimTick = stageTicks;
+                    aim(minecraft, true);
+                    GunMod.LOGGER.info("[M157] re-ADS for reload shot, progress={}", exitProbeProgress());
+                } else if (!exitProbeReloadShot && stageTicks >= exitProbeReloadAimTick + 20) {
+                    exitProbeReloadShot = true;
+                    exitProbeLastShotTick = stageTicks;
+                    GunMod.LOGGER.info("[M157] reload pressed={}, progress={}, isAim={}",
+                            ReloadKey.onReloadPress(), exitProbeProgress(), exitProbeAiming());
+                } else if (exitProbeReloadShot && stageTicks == exitProbeLastShotTick + 3) {
+                    pendingShot = "m157-c-reload";
+                    GunMod.LOGGER.info("[M157] shot c: reloading, progress={}, isAim={}",
+                            exitProbeProgress(), exitProbeAiming());
+                }
             }
         } else if (stage == 3) {
             // M141: HOLD_TO_AIM 下 AimKey 每个 ClientTickEvent.Post 都会按「右键/手柄是否按住」
@@ -1243,8 +1308,19 @@ public final class IngameAutoEquip {
         }
     }
 
-    private static void aim(Minecraft minecraft, boolean aiming) {        if (!(minecraft.player instanceof LocalPlayer localPlayer)) {
-            return;
+    /** M157 dev：当前开镜进度，供退场连拍判断何时取下一张。 */
+    private static float exitProbeProgress() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player == null ? 0.0F
+                : IClientPlayerGunOperator.fromLocalPlayer(mc.player).getClientAimingProgress(1.0F);
+    }
+
+    private static boolean exitProbeAiming() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && IClientPlayerGunOperator.fromLocalPlayer(mc.player).isAim();
+    }
+
+    private static void aim(Minecraft minecraft, boolean aiming) {        if (!(minecraft.player instanceof LocalPlayer localPlayer)) {            return;
         }
         try {
             IClientPlayerGunOperator operator = IClientPlayerGunOperator.fromLocalPlayer(localPlayer);

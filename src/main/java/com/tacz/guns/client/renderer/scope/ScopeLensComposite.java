@@ -19,11 +19,13 @@ import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
+import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.client.resource.pojo.display.attachment.ScopeLensConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.ByteBuffer;
@@ -108,8 +110,29 @@ public final class ScopeLensComposite {
             .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
             .build();
 
-    /** 6 个 vec4：Screen / Lens / Tint / Optical / Vision / Time。std140 下每个 vec4 正好 16 字节。 */
+    /** 7 个 vec4：Screen / Lens / Tint / Optical / Vision / Time / Rim。std140 下每个 vec4 正好 16 字节。 */
     private static final int UBO_SIZE = 7 * 16;
+
+    /**
+     * M157：镜内画面的最低开镜进度。
+     *
+     * <p>必须与 {@code FirstPersonRenderEvent#isScopeHoleActive} 的阈值一致 —— 那边管
+     * 「枪体挖孔」，这边管「镜片合成」，两者是同一块镜孔的两半。之前一边用二值
+     * {@code isAim()}、一边用进度，松手时镜片先灭、镜孔后灭，实机就是两段跳。
+     */
+    private static final float MIN_PROGRESS = 0.02F;
+
+    /** M157：镜内画面可见度每帧逼近的步长。0.22 ≈ 5 帧（80ms）完成淡入淡出。 */
+    private static final float FADE_STEP = 0.22F;
+
+    /**
+     * M157：镜内画面可见度。0 = 完全退场，1 = 完整。
+     *
+     * <p>1.20.1 的镜筒壁与镜片边缘都是<b>模型几何</b>，换弹动画把瞄具带走时，镜框自然
+     * 跟着离开画面；端口的筒壁是解析环（M137），不会跟着模型走。换弹期间把本值压到 0，
+     * 让镜框/镜片退场，等效成 1.20.1 那个观感（世界仍然保持放大，与 1.20.1 一致）。
+     */
+    private static float viewFade = 1.0F;
 
     /**
      * M137：目镜筒边环宽度，单位是<b>镜孔半径的比例</b>（不是屏幕比例）。
@@ -185,15 +208,39 @@ public final class ScopeLensComposite {
         // 生产门禁 isAim() 本身就是可达的，不需要任何渲染层旁路。
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player instanceof LocalPlayer localPlayer ? localPlayer : null;
-        boolean aiming = player != null && IClientPlayerGunOperator.fromLocalPlayer(player).isAim();
+        // M157：门禁改用连续进度，与枪体挖孔同源。1.20.1 的镜孔半径乘了开镜进度
+        // （BedrockAttachmentModel#renderOcularAndDivision：rad *= getClientAimingProgress），
+        // 端口原先写死 0.42，收瞄时圆不缩，于是「瞄具收了镜片没收」。
+        float progress = player == null ? 0.0F
+                : Mth.clamp(IClientPlayerGunOperator.fromLocalPlayer(player).getClientAimingProgress(1.0F), 0.0F, 1.0F);
+        boolean reloading = player != null
+                && IGunOperator.fromLivingEntity(player).getSynReloadState().getStateType().isReloading();
         RenderTarget main = minecraft.gameRenderer == null ? null : minecraft.gameRenderer.mainRenderTarget();
         boolean targetOk = main != null && main.getColorTextureView() != null && main.width > 0 && main.height > 0;
+        boolean eligible = active != null && targetOk && progress > MIN_PROGRESS;
 
-        if (dev && aiming && aimDiagCount++ < 4) {
-            GunMod.LOGGER.info("[M68] lens gate: active={}, aim={}, noLens={}, targetOk={}, segments={}",
-                    active != null, aiming, noLens, targetOk, ScopePass.lastExecutedSegments());
+        if (dev && eligible && aimDiagCount++ < 4) {
+            GunMod.LOGGER.info("[M157] lens gate: active={}, progress={}, reloading={}, noLens={}, targetOk={}, segments={}",
+                    active != null, progress, reloading, noLens, targetOk, ScopePass.lastExecutedSegments());
         }
-        if (noLens || active == null || !aiming || !targetOk) {
+
+        // M157：换弹 → 镜内画面淡出（等效 1.20.1 里镜筒随换弹动画离开），其余情况淡入。
+        float target = eligible && !reloading && !noLens ? 1.0F : 0.0F;
+        viewFade += Mth.clamp(target - viewFade, -FADE_STEP, FADE_STEP);
+        if (!eligible) {
+            // 已经退到阈值以下：孔与镜片都该关，且下次开镜要从完整可见开始。
+            viewFade = 1.0F;
+            return;
+        }
+        // M157：镜内画面再乘一道随开镜进度下降的淡出。
+        //
+        // 枪体挖孔的半径仍是写死的 0.42 NDC（进程内改不了，见 gun_clip.fsh 说明），
+        // 而筒壁环要负责把它盖住 —— 于是进度越低、黑盘越大。1.20.1 的黑区边界是
+        // 目镜板本身（只有目镜那么大），不会涨成一个半屏黑饼。这里用淡出等效：
+        // 0.75 起开始变淡，0.30 全透明，黑盘还没来得及变大就已经化掉了。
+        float picture = Mth.clamp((progress - 0.30F) / 0.45F, 0.0F, 1.0F);
+        float fade = viewFade * picture;
+        if (noLens || fade <= 0.001F) {
             return;
         }
 
@@ -206,7 +253,7 @@ public final class ScopeLensComposite {
         }
 
         try {
-            renderLens(minecraft, main, active);
+            renderLens(minecraft, main, active, progress, viewFade);
         } catch (Throwable t) {
             // 一次完整栈 + 后续 debug：任何单帧失败都退化成「没有镜片特效」，
             // 枪体/镜筒/世界照常可见，绝不让整个渲染帧崩掉。
@@ -220,7 +267,8 @@ public final class ScopeLensComposite {
         }
     }
 
-    private static void renderLens(Minecraft minecraft, RenderTarget main, ScopeLensConfig config) {
+    private static void renderLens(Minecraft minecraft, RenderTarget main, ScopeLensConfig config,
+                                   float progress, float fade) {
         int width = main.width;
         int height = main.height;
         if (sceneCopy == null) {
@@ -248,7 +296,7 @@ public final class ScopeLensComposite {
                 GunMod.LOGGER.info("[M102] thermal target rendered: ready={}", thermalReady);
             }
         }
-        writeUbo(ubo, width, height, config, thermalReady);
+        writeUbo(ubo, width, height, config, thermalReady, progress, fade);
 
         GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         try (RenderPass pass = RenderSystem.getDevice()
@@ -288,14 +336,20 @@ public final class ScopeLensComposite {
         return lensUbo;
     }
 
-    private static void writeUbo(GpuBuffer ubo, int width, int height, ScopeLensConfig config, boolean thermalReady) {
+    private static void writeUbo(GpuBuffer ubo, int width, int height, ScopeLensConfig config,
+                                 boolean thermalReady, float progress, float fade) {
         // 屏幕空间的解析椭圆：纵向半径取 0.21，横向按宽高比换算，保证屏幕上是个正圆。
         //
         // 0.48（M136 首选）的圆直径占屏幕高度 96%，几乎吃掉整屏 —— 枪体、镜筒全都落在
         // 圆内，逐像素剔除后画面里什么也不剩；0.30 仍把镜身剔光。收到 0.21 后，
         // 镜孔约占 42% 屏高，与 1.20.1 官方开镜截图的镜孔占比一致，枪体留在圆外。
         // 改这里必须同步 ScopeClipRenderTypes#HOLE_RADIUS_NDC（= radiusY * 2）。
-        float radiusY = 0.21f;
+        //
+        // M157：半径再乘开镜进度 —— 1.20.1 是 `rad *= getClientAimingProgress`，
+        // 收瞄时镜孔同步收缩（虹膜收拢），镜片/筒壁一起收回。写死在 0.21 就变成
+        // 「枪已经收走、圆形镜框还钉在屏幕中心」，用户报的就是这个。
+        // 枪体挖孔的半径（0.42 NDC）保持不变，筒壁环由 shader 按同一进度补宽盖住。
+        float radiusY = 0.21f * Math.max(progress, MIN_PROGRESS);
         float radiusX = radiusY * (float) height / (float) width;
         int tint = config.getTint();
         float r = ((tint >> 16) & 0xFF) / 255.0f;
@@ -316,7 +370,9 @@ public final class ScopeLensComposite {
                             config.getEdgeWidth(), config.getVignetteStrength())
                     .putVec4(config.getVignetteWidth(), visionMode,
                             config.getVisionGain(), config.getVisionNoise())
-                    .putVec4(sensorTime, thermalReady ? 1.0f : 0.0f, 0.0f, 0.0f)
+                    // M157：Time.z = 开镜进度（shader 用它把筒壁环外径补到镜孔边缘），
+                    // Time.w = 镜内画面可见度（换弹/退场淡出）。
+                    .putVec4(sensorTime, thermalReady ? 1.0f : 0.0f, progress, fade)
                     // M137：目镜筒边环（宽度按半径比例，rgb 为环底色）。
                     .putVec4(RIM_WIDTH_RATIO, RIM_R, RIM_G, RIM_B)
                     .get();
