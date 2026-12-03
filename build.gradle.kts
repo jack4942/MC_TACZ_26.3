@@ -200,6 +200,10 @@ neoForge {
                     systemProperty("tacz.dev.scopeExitProbe", "true")
                     systemProperty("tacz.dev.keepAlive", "true")
                 }
+                // M160: sweep the ADS push-back distance (eye relief). -0.72 is the
+                // M136-accepted baseline; larger values bring the ocular toward the eye.
+                val probeAdsZ = project.findProperty("taczAdsArmZ")?.toString()
+                if (probeAdsZ != null) systemProperty("tacz.dev.adsArmZ", probeAdsZ)
                 // M158: A/B the analytic rim ring. 0 removes it so the frame is whatever
                 // the ocular geometry itself draws — the check for "does the port really
                 // have per-scope frame shapes, or only one circle?".

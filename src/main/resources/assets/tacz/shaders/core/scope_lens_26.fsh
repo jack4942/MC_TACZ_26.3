@@ -179,7 +179,17 @@ void main() {
         rimColor = vec3(1.0, 0.0, 1.0);
     }
 
-    vec3 result = mix(plain, rimColor, ringMask);
+    // M161：镜框之外压暗成瞄具壳体，而不是照常透出世界。
+    //
+    // 1.20.1 的眼点在目镜口上，框外那一片就是镜筒/机匣本身；端口的 ADS 姿态是一臂距离
+    // （M160 实测：把 z 从 -0.72 推到 -0.25 或 -1.0，壳几何都不出现，只有枪体大小变），
+    // 只能在这里等效：把超椭圆轮廓之外的场景色按开镜进度压向筒壁色。
+    // 用 smoothstep 而不是硬切，收瞄时随 viewFade 一起退掉，不会留下矩形黑块。
+    // 过渡带整段藏在镜框内部（ringMask=1 的区域），框外已经是完全压暗 —— 否则框缘
+    // 会露出一条亮色描边。此前把过渡放在框外，实机就是一圈"光晕"。
+    float surround = smoothstep(rimOuter - 0.30, rimOuter - 0.02, contour) * viewFade;
+    vec3 shaded = mix(plain, rimColor * 0.55, surround * 0.85);
+    vec3 result = mix(shaded, rimColor, ringMask);
     result = mix(result, color * (1.0 - edge), inside * viewFade);
     fragColor = vec4(result, 1.0);
 }

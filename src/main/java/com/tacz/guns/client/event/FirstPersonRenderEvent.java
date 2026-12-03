@@ -270,6 +270,11 @@ public class FirstPersonRenderEvent {
         float z = DEV_ARM_Z;
         if (!DEV_ARM_Z_SET) {
             z = Mth.lerp(scopeAimProgress(partialTick), DEV_ARM_Z, SCOPE_ADS_Z);
+            if (System.getProperty("tacz.dev.adsArmZ") != null && !adsArmZLogged
+                    && scopeAimProgress(partialTick) > 0.99F) {
+                adsArmZLogged = true;
+                GunMod.LOGGER.info("[M160] adsArmZ probe: z={}", SCOPE_ADS_Z);
+            }
         }
         poseStack.translate(x, y, z);
     }
@@ -397,7 +402,14 @@ public class FirstPersonRenderEvent {
      * <p>M151 起对<b>所有枪</b>生效，不再只限 {@code isScope}：机瞄 / 红点镜的
      * {@code iron_sight_view} 姿态本就把模型拉向镜头，若开镜也不推远，整把枪会糊到脸上。
      */
-    private static final float SCOPE_ADS_Z = -0.72F;
+    private static final float SCOPE_ADS_Z = Float.parseFloat(
+            System.getProperty("tacz.dev.adsArmZ", "-0.72"));
+
+    /**
+     * M160 dev：眼距扫描的探针 tag。只在 {@code tacz.dev.adsArmZ} 被覆盖时打一次，
+     * 用来把截图和具体 z 值对上，避免「同一批图不知道哪张是哪个值」。
+     */
+    private static boolean adsArmZLogged;
 
     /** 26.3 {@code swingArm} + {@code applyItemArmAttackTransform}，仅 WHACK 挥击类型。 */
     private static void applyVanillaSwing(PoseStack poseStack, HumanoidArm arm, RenderHandEvent event) {
