@@ -27,6 +27,11 @@ public class ClientPreventGunClick {
         if (InteractKey.INTERACT_KEY.isDown()) {
             return;
         }
+        // M162（上游 c096134fe）：交互键和原版「使用物品」同键时，让原版自己处理这一次输入，
+        // 否则这里会把右键的 use 事件也当成"持枪点击"取消掉。
+        if (event.isUseItem() && InteractKey.sharesUseBinding(event.getKeyMapping())) {
+            return;
+        }
         // 只要主手有枪，那么禁止交互
         ItemStack itemInHand = player.getItemInHand(InteractionHand.MAIN_HAND);
         if (itemInHand.getItem() instanceof IGun) {

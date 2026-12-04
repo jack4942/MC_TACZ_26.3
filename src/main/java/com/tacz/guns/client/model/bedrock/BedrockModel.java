@@ -154,7 +154,7 @@ public class BedrockModel {
                 List<Float> size = cube.getSize();
                 @Nullable List<Float> cubeRotation = cube.getRotation();
                 boolean mirror = cube.isMirror();
-                float inflate = cube.getInflate();
+                float inflate = cube.getInflate() + getExtraCubeInflate(bones);
 
                 // 当做普通 cube 存入
                 if (cubeRotation == null) {
@@ -263,7 +263,7 @@ public class BedrockModel {
                 List<Float> uv = cube.getUv();
                 List<Float> size = cube.getSize();
                 boolean mirror = cube.isMirror();
-                float inflate = cube.getInflate();
+                float inflate = cube.getInflate() + getExtraCubeInflate(bones);
 
                 model.cubes.add(new BedrockCubeBox(uv.get(0), uv.get(1),
                         convertOrigin(bones, cube, 0), convertOrigin(bones, cube, 1), convertOrigin(bones, cube, 2),
@@ -286,6 +286,16 @@ public class BedrockModel {
      *
      * @param index 是 xyz 的哪一个，x 是 0，y 是 1，z 是 2
      */
+    /**
+     * M161（上游 4a038593b）：烘焙时为某些骨骼的 cube 追加膨胀量。
+     *
+     * <p>目镜板由多块 cube 拼成，块与块之间在亚像素级会留下缝隙，开镜时漏成黑斑闪烁；
+     * 上游给 ocular 骨骼加了一个极小的膨胀把缝补上。默认 0，不影响其它模型。
+     */
+    protected float getExtraCubeInflate(BonesItem bone) {
+        return 0;
+    }
+
     protected float convertPivot(BonesItem bones, int index) {
         if (bones.getParent() != null) {
             if (index == 1) {

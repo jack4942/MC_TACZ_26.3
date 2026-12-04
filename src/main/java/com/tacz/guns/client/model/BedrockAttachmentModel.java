@@ -17,6 +17,9 @@ import com.tacz.guns.client.resource.pojo.display.attachment.ScopeLensConfig;
 import com.tacz.guns.client.resource.pojo.display.gun.TextShow;
 import com.tacz.guns.client.resource.pojo.model.BedrockModelPOJO;
 import com.tacz.guns.client.resource.pojo.model.BedrockVersion;
+import com.tacz.guns.client.resource.pojo.model.BonesItem;
+import com.tacz.guns.config.ClientConfig;
+import com.tacz.guns.config.client.RenderConfig;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -38,6 +41,9 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     private static final String OCULAR_NODE = "ocular";
     private static final String OCULAR_SIGHT_NODE = "ocular_sight";
     private static final String OCULAR_SCOPE_NODE = "ocular_scope";
+    /** M161（上游 4a038593b）： ocular 膨胀用的同一条骨骼匹配规则。 */
+    private static final Pattern OCULAR_PATTERN = Pattern.compile(
+            "^(" + OCULAR_NODE + "|" + OCULAR_SIGHT_NODE + "|" + OCULAR_SCOPE_NODE + ")(_(\\d+))?$");
     private static final String RANGEFINDER_IMPACT_PREDICTION_NODE = "rangefinder_impact_prediction_pos";
     private static final Pattern LASER_BEAM_PATTERN = Pattern.compile("^laser_beam(_(\\d+))?$");
 
@@ -93,11 +99,9 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             path = getPath(modelMap.get(SCOPE_VIEW_NODE + '_' + i++));
         }
         // 初始化 ocular 的 node path
-        String ocularRegex = "^(" + OCULAR_NODE + "|" + OCULAR_SIGHT_NODE + "|" + OCULAR_SCOPE_NODE + ")(_(\\d+))?$";
-        Pattern ocularPattern = Pattern.compile(ocularRegex);
         TreeMap<Integer, OcularWrapper> map = new TreeMap<>();
         for (Map.Entry<String, ModelRendererWrapper> entry : modelMap.entrySet()) {
-            Matcher matcher = ocularPattern.matcher(entry.getKey());
+            Matcher matcher = OCULAR_PATTERN.matcher(entry.getKey());
             if (matcher.matches()) {
                 int num = 1;
                 String numStr = matcher.group(3);
@@ -139,6 +143,25 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         illuminatedReticlePaths = resolveIlluminatedReticles();
         // M158：目镜几何已就位，取出镜框形状（圆筒→圆、方盒→圆角方、扁镜→宽框）。
         frameShape = ScopeFrameShape.of(ocularNodePaths);
+    }
+
+    /**
+     * M161（上游 4a038593b）：给 ocular 骨骼的 cube 加一点额外膨胀，补上多块 cube 拼
+     * 目镜板时留下的亚像素缝隙（开镜黑斑闪烁）。检查父链，因为子骨骼也要跟着算。
+     */
+    @Override
+    protected float getExtraCubeInflate(BonesItem bone) {
+        if (ClientConfig.CLIENT_CONFIG_SPEC == null || !ClientConfig.CLIENT_CONFIG_SPEC.isLoaded()
+                || !RenderConfig.ENABLE_OCULAR_INFLATE.get()) {
+            return 0;
+        }
+        for (int i = 0; bone != null && i < indexBones.size(); i++) {
+            if (OCULAR_PATTERN.matcher(bone.getName()).matches()) {
+                return RenderConfig.OCULAR_INFLATE.get().floatValue();
+            }
+            bone = indexBones.get(bone.getParent());
+        }
+        return 0;
     }
 
     /**

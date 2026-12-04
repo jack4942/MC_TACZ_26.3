@@ -36,10 +36,23 @@ public class InteractKey {
             TaczKeyCategories.TACZ);
 
     public static boolean onInteractControllerPress(boolean isPress) {
-        return isPress && onInteractPress();
+        return isPress && onInteractPress(true);
     }
 
     public static boolean onInteractPress() {
+        return onInteractPress(false);
+    }
+
+    /**
+     * M162（上游 c096134fe）：交互键与「使用物品」绑到同一个键时，原版本地端会额外
+     * 再触发一次 startUseItem，等于同一个键按下做了两遍。26.3 的 {@link KeyMapping}
+     * 没有 getKeyModifier，改用 {@code same()}（比较键位本身）判定。
+     */
+    public static boolean sharesUseBinding(KeyMapping useKey) {
+        return !useKey.isUnbound() && INTERACT_KEY.same(useKey);
+    }
+
+    private static boolean onInteractPress(boolean fromController) {
         if (!isInGame()) {
             return false;
         }
@@ -55,18 +68,20 @@ public class InteractKey {
         if (hitResult == null) {
             return false;
         }
+        boolean vanillaHandlesUse = !fromController && sharesUseBinding(mc.options.keyUse);
         if (hitResult instanceof BlockHitResult blockHitResult) {
-            interactBlock(blockHitResult, player, mc);
+            interactBlock(blockHitResult, player, mc, vanillaHandlesUse);
             return true;
         }
         if (hitResult instanceof EntityHitResult entityHitResult) {
-            interactEntity(entityHitResult, mc);
+            interactEntity(entityHitResult, mc, vanillaHandlesUse);
             return true;
         }
         return false;
     }
 
-    private static void interactBlock(BlockHitResult blockHitResult, LocalPlayer player, Minecraft mc) {
+    private static void interactBlock(BlockHitResult blockHitResult, LocalPlayer player, Minecraft mc,
+                                      boolean vanillaHandlesUse) {
         BlockPos blockPos = blockHitResult.getBlockPos();
         BlockState block = player.level().getBlockState(blockPos);
         if (block.getBlock() instanceof GunDisplayCaseBlock) {
@@ -76,14 +91,14 @@ public class InteractKey {
             ClientPacketDistributor.sendToServer(new ClientMessageAmmoStorageInteract(blockPos));
             return;
         }
-        if (InteractKeyConfigRead.canInteractBlock(block)) {
+        if (!vanillaHandlesUse && InteractKeyConfigRead.canInteractBlock(block)) {
             mc.startUseItem();
         }
     }
 
-    private static void interactEntity(EntityHitResult entityHitResult, Minecraft mc) {
+    private static void interactEntity(EntityHitResult entityHitResult, Minecraft mc, boolean vanillaHandlesUse) {
         Entity entity = entityHitResult.getEntity();
-        if (InteractKeyConfigRead.canInteractEntity(entity)) {
+        if (!vanillaHandlesUse && InteractKeyConfigRead.canInteractEntity(entity)) {
             mc.startUseItem();
         }
     }
